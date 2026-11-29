@@ -57,6 +57,58 @@ fn software_render() -> bool {
     SOFTWARE_RENDER.load(std::sync::atomic::Ordering::SeqCst)
 }
 
+/// Версия Windows без манифеста: RtlGetVersion из ntdll отдаёт настоящее
+/// число сборки (GetVersionEx в такой сборке врёт про 6.2).
+#[cfg(windows)]
+fn os_version() -> String {
+    #[repr(C)]
+    struct OsVersionInfo {
+        size: u32,
+        major: u32,
+        minor: u32,
+        build: u32,
+        platform: u32,
+        csd: [u16; 128],
+    }
+    #[link(name = "ntdll")]
+    extern "system" {
+        fn RtlGetVersion(info: *mut OsVersionInfo) -> i32;
+    }
+    let mut info = OsVersionInfo {
+        size: std::mem::size_of::<OsVersionInfo>() as u32,
+        major: 0,
+        minor: 0,
+        build: 0,
+        platform: 0,
+        csd: [0; 128],
+    };
+    if unsafe { RtlGetVersion(&mut info) } == 0 {
+        format!("Windows {}.{}.{}", info.major, info.minor, info.build)
+    } else {
+        "Windows".to_string()
+    }
+}
+
+#[cfg(not(windows))]
+fn os_version() -> String {
+    std::env::consts::OS.to_string()
+}
+
+/// «Кто это» в логе: по этим строкам видно, с какой машины прислан файл.
+fn machine_label() -> String {
+    let name = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "?".to_string());
+    let user = std::env::var("USERNAME").unwrap_or_else(|_| "?".to_string());
+    let cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(0);
+    format!(
+        "{name} · пользователь {user} · {} · {} потоков · {}",
+        os_version(),
+        cores,
+        std::env::consts::ARCH
+    )
+}
+
 /// Показать системное окно с ошибкой: у сборки нет консоли, иначе причина
 /// «игра не запускается» нигде не видна.
 #[cfg(windows)]
@@ -94,6 +146,7 @@ fn install_crash_hook() {
 
 fn main() -> eframe::Result<()> {
     logging::startup(&format!("старт, версия {}", env!("CARGO_PKG_VERSION")));
+    logging::startup(&format!("машина: {}", machine_label()));
     install_crash_hook();
     i18n::init();
     let args: Vec<String> = std::env::args().collect();
@@ -235,7 +288,7 @@ fn main() -> eframe::Result<()> {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("ShatMat — фигуры меняют природу")
         .with_inner_size([1240.0, 820.0])
-        .with_min_inner_size([1040.0, 700.0]);
+        .with_min_inner_size([900.0, 620.0]);
 
     if shot_mode {
         viewport = viewport.with_active(false);
@@ -1404,6 +1457,8 @@ pub struct App {
     pulse_on: bool,
     /// Как показывать срубленные фигуры по бокам доски.
     captured_view: CapturedView,
+    /// Свой адрес в локальной сети — показываем в окне сети для подключения.
+    local_ip: Option<String>,
     /// Лёгкий режим: минимум эффектов и ограничение частоты кадров.
     /// Включается сам на программном рендере или принудительно SHATMAT_LITE=1.
     lite: bool,
@@ -1684,6 +1739,7 @@ impl App {
             icon_tex,
             pulse_on: true,
             captured_view: CapturedView::BlackLeft,
+            local_ip: net::local_ip().map(|ip| ip.to_string()),
             lite,
             perf_start: std::time::Instant::now(),
             perf_frames: 0,
@@ -3276,7 +3332,17 @@ impl App {
         let m = smooth(trans);
         let mixed = blend(pal, next, m * 0.7);
 
-        gradient(painter, layout.full, mixed.bg_top, mixed.bg_bottom);
+        if self.lite {
+            // 48 полос градиента на программном рендере стоят дорого:
+            // один ровный цвет читается почти так же.
+            painter.rect_filled(
+                layout.full,
+                0.0,
+                mix(mixed.bg_top, mixed.bg_bottom, 0.5),
+            );
+        } else {
+            gradient(painter, layout.full, mixed.bg_top, mixed.bg_bottom);
+        }
         if self.lite {
             // Каждый большой полупрозрачный круг на программном рендере стоит
             // миллисекунды: оставляем фон и редкие звёзды без анимации.
@@ -3414,7 +3480,7 @@ impl App {
         let board_diag = layout.board.width() * 1.4142;
 
         // тень и рамка
-        for i in 0..6 {
+        for i in 0..if self.lite { 0 } else { 6 } {
             let e = 6.0 + i as f32 * 3.0;
             painter.rect_filled(
                 layout.frame.expand(e),
@@ -3456,7 +3522,8 @@ impl App {
                     0.0
                 };
                 let c = mix(old_c, new_c, local);
-                painter.rect_filled(rect.shrink(1.0), 5.0, c);
+                let radius = if self.lite { 0.0 } else { 5.0 };
+                painter.rect_filled(rect.shrink(1.0), radius, c);
 
                 // координаты
                 let dark_text = luminance(c) > 0.45;
@@ -6877,7 +6944,7 @@ impl App {
         } else {
             let mut h = 16.0 + 44.0 + 16.0 + 74.0 + 16.0;
             if peers_n == 0 {
-                h += 30.0;
+                h += 92.0;
             } else {
                 h += peers_n as f32 * 36.0 + 8.0;
             }
@@ -7090,7 +7157,22 @@ impl App {
                     ui.ctx().copy_text(invite);
                     self.net_status = i18n::tr("Код скопирован").to_string();
                 }
-                y += 30.0 + 14.0;
+                y += 30.0 + 12.0;
+                // Свой адрес: его достаточно ввести на втором компьютере,
+                // если автоматический поиск не сработал.
+                let addr_text = match &self.local_ip {
+                    Some(ip) => i18n::trf("Адрес в сети: {ip}", &[("ip", ip)]),
+                    None => i18n::tr("Адрес в сети: не определён").to_string(),
+                };
+                text_fit(
+                    cp,
+                    Pos2::new(card.left() + pad, vy(y)),
+                    &addr_text,
+                    w,
+                    11.0,
+                    alpha(cur.text_dim, 0.9),
+                );
+                y += 16.0 + 14.0;
 
                 // приветствие — единственное сообщение до начала партии
                 text(
@@ -7138,7 +7220,31 @@ impl App {
                         11.5,
                         cur.text_dim,
                     );
-                    y += 18.0 + 12.0;
+                    y += 16.0;
+                    text_fit(
+                        cp,
+                        Pos2::new(card.left() + pad, vy(y)),
+                        "Нужны обе игры в одной сети, разрешение в брандмауэре (UDP 47772, TCP 47771) и профиль сети «частная».",
+                        w,
+                        10.5,
+                        alpha(cur.text_dim, 0.85),
+                    );
+                    y += 16.0;
+                    if let Some(ip) = &self.local_ip {
+                        text_fit(
+                            cp,
+                            Pos2::new(card.left() + pad, vy(y)),
+                            &i18n::trf(
+                                "Не видит автоматически — введите на другом компьютере адрес {ip}.",
+                                &[("ip", ip)],
+                            ),
+                            w,
+                            10.5,
+                            alpha(cur.accent, 0.9),
+                        );
+                        y += 16.0;
+                    }
+                    y += 10.0;
                 } else {
                     for peer in peers.iter().take(5) {
                         let row =

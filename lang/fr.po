@@ -1444,3 +1444,15 @@ msgstr "Capturées : non"
 
 msgid "СРУБЛЕННЫЕ ФИГУРЫ"
 msgstr "PIÈCES CAPTURÉES"
+
+msgid "Адрес в сети: {ip}"
+msgstr "Adresse réseau : {ip}"
+
+msgid "Адрес в сети: не определён"
+msgstr "Adresse réseau : non détectée"
+
+msgid "Не видит автоматически — введите на другом компьютере адрес {ip}."
+msgstr "Introuvable automatiquement — saisissez {ip} sur l'autre ordinateur."
+
+msgid "Нужны обе игры в одной сети, разрешение в брандмауэре (UDP 47772, TCP 47771) и профиль сети «частная»."
+msgstr "Les deux jeux sur le même réseau, autorisés dans le pare-feu (UDP 47772, TCP 47771) et profil réseau « privé »."

@@ -1444,3 +1444,15 @@ msgstr "Alınanlar: yok"
 
 msgid "СРУБЛЕННЫЕ ФИГУРЫ"
 msgstr "ALINAN TAŞLAR"
+
+msgid "Адрес в сети: {ip}"
+msgstr "Ağ adresi: {ip}"
+
+msgid "Адрес в сети: не определён"
+msgstr "Ağ adresi: bulunamadı"
+
+msgid "Не видит автоматически — введите на другом компьютере адрес {ip}."
+msgstr "Otomatik bulunamadı — diğer bilgisayara {ip} adresini girin."
+
+msgid "Нужны обе игры в одной сети, разрешение в брандмауэре (UDP 47772, TCP 47771) и профиль сети «частная»."
+msgstr "İki oyun da aynı ağda olmalı, güvenlik duvarında izin (UDP 47772, TCP 47771) ve ağ profili «özel» olmalı."

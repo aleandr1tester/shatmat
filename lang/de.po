@@ -1444,3 +1444,15 @@ msgstr "Geschlagen: nein"
 
 msgid "СРУБЛЕННЫЕ ФИГУРЫ"
 msgstr "GESCHLAGENE FIGUREN"
+
+msgid "Адрес в сети: {ip}"
+msgstr "Netzadresse: {ip}"
+
+msgid "Адрес в сети: не определён"
+msgstr "Netzadresse: nicht erkannt"
+
+msgid "Не видит автоматически — введите на другом компьютере адрес {ip}."
+msgstr "Nicht automatisch gefunden — geben Sie {ip} am anderen Computer ein."
+
+msgid "Нужны обе игры в одной сети, разрешение в брандмауэре (UDP 47772, TCP 47771) и профиль сети «частная»."
+msgstr "Beide Spiele im selben Netz, Freigabe in der Firewall (UDP 47772, TCP 47771) und Netzprofil „privat“."

@@ -213,6 +213,17 @@ fn open_discovery_socket() -> io::Result<UdpSocket> {
     Ok(UdpSocket::from(sock))
 }
 
+/// Свой IPv4 в локальной сети: узнаём подключением UDP-сокета к внешнему
+/// адресу (пакеты не уходят). Нужен, чтобы назвать адрес для подключения.
+pub fn local_ip() -> Option<Ipv4Addr> {
+    let probe = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    probe.connect((Ipv4Addr::new(8, 8, 8, 8), 80)).ok()?;
+    match probe.local_addr().ok()? {
+        std::net::SocketAddr::V4(addr) => Some(*addr.ip()),
+        _ => None,
+    }
+}
+
 /// Куда рассылать маяки. Глобальный broadcast сами роутеры часто режут,
 /// поэтому добавляем широковещательный адрес своей подсети: узнаём свой IP
 /// подключением UDP-сокета к внешнему адресу (пакеты при этом не уходят).

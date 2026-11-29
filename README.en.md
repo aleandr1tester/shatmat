@@ -76,6 +76,34 @@ The **Settings** button in the panel:
   (black left -> white left -> hidden) on click;
 - move smoothness: from 0.05 to 0.60 seconds.
 
+## System requirements
+
+- **Windows 10 or 11, 64-bit.** Nothing to install: unpack the archive and run
+  `shatmat.exe`.
+- **OpenGL 3.3** from the graphics card and its driver — any card from about
+  2012 onwards has it. Without OpenGL 3.3 the game shows an error dialog and
+  writes the reason to `logs/startup.log`.
+- Disk space: about 30 MB with the resources; game logs are written next to the
+  game in the `logs` folder.
+- Memory: 4 GB is enough (the game itself takes ~100 MB).
+- Network play: both computers on the same subnet, ports **UDP 47772** and
+  **TCP 47771** allowed in the Windows firewall.
+
+### If the graphics card is older than OpenGL 3.3
+
+For example Intel HD 3000 (2011): its driver only supports OpenGL 3.1. The game
+still runs on a software renderer: put two files from the
+[Mesa for Windows](https://github.com/pal1000/mesa-dist-win/releases) build
+(`x64` folder of `mesa3d-*-release-msvc.7z`) next to `shatmat.exe`:
+
+    opengl32.dll
+    libgallium_wgl.dll
+
+That is software OpenGL (llvmpipe): it works on any CPU, takes ~60 MB, and is
+slower — around 10–20 frames per second. The game enables its lite mode
+automatically (fewer effects, frame cap); force it with `SHATMAT_LITE=1`. The
+folder with these DLLs can be deleted at any time.
+
 ## Rules code
 
 The settings show the code of the current rules — 8 characters like

@@ -49,68 +49,12 @@ enum Mode {
 // Точка входа
 // ---------------------------------------------------------------------------
 
-/// Программный рендер (WARP): картинка есть на любой машине, но очень
-/// медленно — там нужен лёгкий режим без тяжёлых эффектов.
+/// Программный OpenGL (Mesa llvmpipe, swiftshader): картинка есть и без
+/// нормальной видеокарты, но очень медленно — нужен лёгкий режим.
 static SOFTWARE_RENDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn software_render() -> bool {
     SOFTWARE_RENDER.load(std::sync::atomic::Ordering::SeqCst)
-}
-
-/// Настройки wgpu: берём аппаратный адаптер, а если его нет (виртуалка без
-/// 3D-ускорения, удалённый рабочий стол) — программный WARP.
-#[cfg(feature = "compat")]
-fn wgpu_config() -> eframe::egui_wgpu::WgpuConfiguration {
-    use eframe::egui_wgpu::{NativeAdapterSelectorMethod, WgpuSetup, WgpuSetupCreateNew};
-    use eframe::wgpu;
-    let mut cfg = eframe::egui_wgpu::WgpuConfiguration::default();
-    let selector: NativeAdapterSelectorMethod = std::sync::Arc::new(
-        |adapters: &[wgpu::Adapter], surface: Option<&wgpu::Surface<'_>>| {
-            // SHATMAT_ADAPTER=cpu — принудительно программный рендер (WARP):
-            // нужно на машинах, где аппаратный адаптер есть, но рисует плохо.
-            let prefer_cpu = std::env::var("SHATMAT_ADAPTER")
-                .map(|v| {
-                    let v = v.trim().to_ascii_lowercase();
-                    v == "cpu" || v == "warp"
-                })
-                .unwrap_or(false);
-            let mut software = None;
-            for adapter in adapters {
-                let info = adapter.get_info();
-                let supported = surface
-                    .map(|s| adapter.is_surface_supported(s))
-                    .unwrap_or(true);
-                logging::startup(&format!(
-                    "wgpu адаптер: {} | {:?} | {:?} | поверхность={supported}",
-                    info.name, info.backend, info.device_type
-                ));
-                if !supported {
-                    continue;
-                }
-                if info.device_type == wgpu::DeviceType::Cpu {
-                    if prefer_cpu {
-                        return Ok(adapter.clone());
-                    }
-                } else {
-                    if !prefer_cpu {
-                        return Ok(adapter.clone());
-                    }
-                }
-                if software.is_none() {
-                    software = Some(adapter.clone());
-                }
-            }
-            if software.is_some() {
-                SOFTWARE_RENDER.store(true, std::sync::atomic::Ordering::SeqCst);
-            }
-            software.ok_or_else(|| "нет доступного графического адаптера".to_string())
-        },
-    );
-    cfg.wgpu_setup = WgpuSetup::CreateNew(WgpuSetupCreateNew {
-        native_adapter_selector: Some(selector),
-        ..Default::default()
-    });
-    cfg
 }
 
 /// Показать системное окно с ошибкой: у сборки нет консоли, иначе причина
@@ -157,10 +101,6 @@ fn main() -> eframe::Result<()> {
     let mut demo: Option<String> = None;
     let mut write_sounds: Option<PathBuf> = None;
     let mut check_update = false;
-    // Принудительный выбор рендерера: --wgpu (DX12, работает без OpenGL)
-    // или --glow (обычный OpenGL). Без флага решает маркер прошлого запуска.
-    let mut force_wgpu = false;
-    let mut force_glow = false;
     // Турнир ИИ против ИИ без окна: --arena.
     let mut arena_mode = false;
     let mut arena_games = 100usize;
@@ -194,12 +134,6 @@ fn main() -> eframe::Result<()> {
         }
         if args[i] == "--check-update" {
             check_update = true;
-        }
-        if args[i] == "--wgpu" {
-            force_wgpu = true;
-        }
-        if args[i] == "--glow" {
-            force_glow = true;
         }
         if args[i] == "--replay" {
             if let Some(p) = args.get(i + 1) {
@@ -328,46 +262,12 @@ fn main() -> eframe::Result<()> {
         viewport = viewport.with_icon(icon);
     }
 
-    // Прошлый запуск не смог создать OpenGL-контекст — сразу берём DX12.
-    let renderer_marker = logging::logs_dir().join("renderer.txt");
-    if force_glow {
-        let _ = std::fs::remove_file(&renderer_marker);
-    }
-    let marked_wgpu = !force_glow
-        && std::fs::read_to_string(&renderer_marker)
-            .map(|s| s.trim() == "wgpu")
-            .unwrap_or(false);
-    let env_wgpu = std::env::var("SHATMAT_RENDERER")
-        .map(|v| v.trim().eq_ignore_ascii_case("wgpu"))
-        .unwrap_or(false);
-    #[cfg(feature = "compat")]
-    let use_wgpu = force_wgpu || marked_wgpu || env_wgpu;
-    // Основная сборка без DX12: флаг --wgpu просто игнорируется.
-    #[cfg(not(feature = "compat"))]
-    let use_wgpu = {
-        let _ = (force_wgpu, marked_wgpu, env_wgpu);
-        false
-    };
-    logging::startup(if use_wgpu {
-        "рендерер: wgpu (DX12)"
-    } else {
-        "рендерер: glow (OpenGL)"
-    });
-
-    #[allow(unused_mut)]
-    let mut native = eframe::NativeOptions {
+    logging::startup("рендерер: OpenGL");
+    let native = eframe::NativeOptions {
         viewport,
         run_and_return: true,
-        renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
-    #[cfg(feature = "compat")]
-    {
-        if use_wgpu {
-            native.renderer = eframe::Renderer::Wgpu;
-        }
-        native.wgpu_options = wgpu_config();
-    }
 
     #[cfg(target_os = "macos")]
     let native = {
@@ -391,27 +291,8 @@ fn main() -> eframe::Result<()> {
     );
     if let Err(err) = &result {
         logging::startup(&format!("окно не создано: {err}"));
-        #[cfg(feature = "compat")]
-        if !use_wgpu {
-            // OpenGL не завёлся (нет драйвера, виртуалка, RDP). Запоминаем
-            // выбор DX12 и запускаемся заново отдельным процессом: winit
-            // не даёт создать второй цикл событий в том же процессе.
-            let _ = std::fs::create_dir_all(logging::logs_dir());
-            let _ = std::fs::write(&renderer_marker, "wgpu");
-            if let Ok(exe) = std::env::current_exe() {
-                if std::process::Command::new(exe).arg("--wgpu").spawn().is_ok() {
-                    logging::startup("перезапуск с рендерером wgpu");
-                    return Ok(());
-                }
-            }
-        }
         show_error_box(&format!(
-            "ShatMat не смог открыть окно.\n\n{err}\n\n{}\n\nПодробности: logs/startup.log рядом с игрой.",
-            if cfg!(feature = "compat") {
-                "Если DX12 тоже не завёлся, проверьте logs/startup.log."
-            } else {
-                "Похоже, на этой видеокарте нет OpenGL 3.3. Положите рядом с игрой opengl32.dll и libgallium_wgl.dll (Mesa) или возьмите сборку с пометкой compat."
-            }
+            "ShatMat не смог открыть окно.\n\n{err}\n\nПохоже, на этой видеокарте нет OpenGL 3.3.\nПоложите рядом с игрой opengl32.dll и libgallium_wgl.dll (Mesa) — см. README, «Системные требования».\n\nПодробности: logs/startup.log рядом с игрой."
         ));
     }
     result

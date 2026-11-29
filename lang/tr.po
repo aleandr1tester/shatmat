@@ -1456,3 +1456,9 @@ msgstr "Otomatik bulunamadı — diğer bilgisayara {ip} adresini girin."
 
 msgid "Нужны обе игры в одной сети, разрешение в брандмауэре (UDP 47772, TCP 47771) и профиль сети «частная»."
 msgstr "İki oyun da aynı ağda olmalı, güvenlik duvarında izin (UDP 47772, TCP 47771) ve ağ profili «özel» olmalı."
+
+msgid "Ждём соперника…"
+msgstr "Rakip bekleniyor…"
+
+msgid "Ждём соперника: {ip} — пусть введёт этот адрес"
+msgstr "Rakip bekleniyor: {ip} — diğer oyuncu bu adresi girmeli"

@@ -1456,3 +1456,9 @@ msgstr "Introuvable automatiquement — saisissez {ip} sur l'autre ordinateur."
 
 msgid "Нужны обе игры в одной сети, разрешение в брандмауэре (UDP 47772, TCP 47771) и профиль сети «частная»."
 msgstr "Les deux jeux sur le même réseau, autorisés dans le pare-feu (UDP 47772, TCP 47771) et profil réseau « privé »."
+
+msgid "Ждём соперника…"
+msgstr "En attente de l'adversaire…"
+
+msgid "Ждём соперника: {ip} — пусть введёт этот адрес"
+msgstr "En attente de l'adversaire : {ip} — l'autre joueur doit saisir cette adresse"

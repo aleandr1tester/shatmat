@@ -1456,3 +1456,9 @@ msgstr "No se encontró automáticamente: introduzca {ip} en el otro equipo."
 
 msgid "Нужны обе игры в одной сети, разрешение в брандмауэре (UDP 47772, TCP 47771) и профиль сети «частная»."
 msgstr "Ambos juegos en la misma red, permiso en el cortafuegos (UDP 47772, TCP 47771) y perfil de red «privada»."
+
+msgid "Ждём соперника…"
+msgstr "Esperando al rival…"
+
+msgid "Ждём соперника: {ip} — пусть введёт этот адрес"
+msgstr "Esperando al rival: {ip} — que introduzca esta dirección"

@@ -1459,6 +1459,11 @@ pub struct App {
     captured_view: CapturedView,
     /// Свой адрес в локальной сети — показываем в окне сети для подключения.
     local_ip: Option<String>,
+    /// Сколько кадров уже пробовали подогнать окно под экран.
+    fit_tries: u8,
+    /// Измеренная высота содержимого сетевого окна: карточка подгоняется
+    /// по ней, чтобы низ не обрезался при любом наборе строк.
+    net_content_h: f32,
     /// Лёгкий режим: минимум эффектов и ограничение частоты кадров.
     /// Включается сам на программном рендере или принудительно SHATMAT_LITE=1.
     lite: bool,
@@ -1740,6 +1745,8 @@ impl App {
             pulse_on: true,
             captured_view: CapturedView::BlackLeft,
             local_ip: net::local_ip().map(|ip| ip.to_string()),
+            fit_tries: 0,
+            net_content_h: 0.0,
             lite,
             perf_start: std::time::Instant::now(),
             perf_frames: 0,
@@ -6939,17 +6946,20 @@ impl App {
         let hosting = net.hosting();
         let peers = net.peers();
         let peers_n = peers.len().min(5);
-        let content_h = if session {
+        // Первый кадр — оценка по фактическим отступам отрисовки,
+        // дальше берём измеренную высоту (см. конец функции).
+        let estimate_h = if session {
             26.0 + 28.0 + 20.0 + 160.0 + 42.0 + 42.0
         } else {
-            let mut h = 16.0 + 44.0 + 16.0 + 74.0 + 16.0;
-            if peers_n == 0 {
-                h += 92.0;
-            } else {
-                h += peers_n as f32 * 36.0 + 8.0;
-            }
-            h += 16.0 + 42.0 + if self.net_status.is_empty() { 0.0 } else { 20.0 };
+            let mut h = 16.0 + 42.0 + 30.0 + 74.0 + 16.0;
+            h += if peers_n == 0 { 58.0 } else { peers_n as f32 * 36.0 + 8.0 };
+            h += 16.0 + 42.0 + if self.net_status.is_empty() { 0.0 } else { 18.0 };
             h
+        };
+        let content_h = if self.net_content_h > 1.0 {
+            self.net_content_h
+        } else {
+            estimate_h
         };
         let view_max = (layout.full.height() - 200.0).max(200.0);
         let view_h = content_h.min(view_max);
@@ -7011,6 +7021,7 @@ impl App {
         self.net_scroll = self.net_scroll.clamp(0.0, max_off);
         let off = self.net_scroll;
 
+        let mut measured_h = 0.0f32;
         let _ = ui.scope_builder(egui::UiBuilder::new().max_rect(view), |ui| {
             ui.set_clip_rect(view);
             let cp = &ui.painter().clone();
@@ -7094,12 +7105,14 @@ impl App {
                     .text_color(cur.text)
                     .frame(false)
                     .hint_text(i18n::tr("сообщение…"));
-                let resp = ui.put(input_rect.shrink(6.0), field);
+                ui.put(input_rect.shrink2(Vec2::new(6.0, 0.0)), field);
                 let send = Rect::from_min_size(
                     Pos2::new(view.right() - 92.0, vy(y) + 1.0),
                     Vec2::new(92.0, 28.0),
                 );
-                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter)) && resp.has_focus();
+                // Enter проверяем без has_focus(): singleline-поле отдаёт
+                // фокус в момент нажатия, и проверка фокуса давала false.
+                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if button(ui, send, "Отправить", false, &cur, 11.5) || enter {
                     self.net_chat_send();
                 }
@@ -7300,7 +7313,7 @@ impl App {
                     .text_color(cur.text)
                     .frame(false)
                     .hint_text(i18n::tr("IP или код"));
-                ui.put(addr_rect.shrink(6.0), addr_field);
+                ui.put(addr_rect.shrink2(Vec2::new(6.0, 0.0)), addr_field);
                 let go = Rect::from_min_size(
                     Pos2::new(card.left() + pad + input_w + 8.0, vy(y) + 1.0),
                     Vec2::new(go_w, 28.0),
@@ -7317,11 +7330,19 @@ impl App {
                         if let Some(n) = self.net.as_mut() {
                             n.cancel_hosting();
                         }
+                        self.net_status.clear();
                     }
                 } else if button(ui, wait_btn, "Ждать соперника", true, &cur, 11.5) {
                     if let Some(n) = self.net.as_mut() {
                         n.host();
                     }
+                    self.net_status = match &self.local_ip {
+                        Some(ip) => i18n::trf(
+                            "Ждём соперника: {ip} — пусть введёт этот адрес",
+                            &[("ip", ip)],
+                        ),
+                        None => i18n::tr("Ждём соперника…").to_string(),
+                    };
                 }
                 y += 30.0 + 12.0;
 
@@ -7336,7 +7357,12 @@ impl App {
                     );
                 }
             }
+            // Высота карточки на следующий кадр: ровно столько, сколько заняли.
+            measured_h = y;
         });
+        if measured_h > 1.0 {
+            self.net_content_h = measured_h;
+        }
 
         // скроллбар: полупрозрачная дорожка и бегунок, колесо и перетаскивание
         if max_off > 0.5 {
@@ -9023,6 +9049,23 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Первые кадры: если окно выше/шире экрана (ноутбук 1366x768),
+        // уменьшаем его, иначе низ модальных окон уезжает за край.
+        if self.fit_tries < 12 {
+            self.fit_tries += 1;
+            if let Some(monitor) = ctx.input(|i| i.viewport().monitor_size) {
+                let max_w = (monitor.x - 60.0).max(900.0);
+                let max_h = (monitor.y - 110.0).max(620.0);
+                let cur = ctx.screen_rect().size();
+                if cur.x > max_w || cur.y > max_h {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(
+                        cur.x.min(max_w),
+                        cur.y.min(max_h),
+                    )));
+                }
+                self.fit_tries = 12;
+            }
+        }
         let dt = ctx.input(|i| i.stable_dt).min(0.1);
         self.time += dt;
         if !self.perf_logged {

@@ -1462,3 +1462,24 @@ msgstr "Rakip bekleniyor…"
 
 msgid "Ждём соперника: {ip} — пусть введёт этот адрес"
 msgstr "Rakip bekleniyor: {ip} — diğer oyuncu bu adresi girmeli"
+
+msgid "Соперник вышел из игры"
+msgstr "Rakip oyundan çıktı"
+
+msgid "Вы поставили паузу · {side}"
+msgstr "Siz duraklattınız · {side}"
+
+msgid "Вы сняли паузу · {side}"
+msgstr "Siz devam ettiniz · {side}"
+
+msgid "Соперник поставил паузу · {side}"
+msgstr "Rakip duraklattı · {side}"
+
+msgid "Соперник снял паузу · {side}"
+msgstr "Rakip devam etti · {side}"
+
+msgid "пауза · {side}"
+msgstr "duraklatıldı · {side}"
+
+msgid "Пауза · {side} · Space — продолжить"
+msgstr "Duraklatıldı · {side} · devam için Space"

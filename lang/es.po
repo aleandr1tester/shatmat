@@ -1462,3 +1462,24 @@ msgstr "Esperando al rival…"
 
 msgid "Ждём соперника: {ip} — пусть введёт этот адрес"
 msgstr "Esperando al rival: {ip} — que introduzca esta dirección"
+
+msgid "Соперник вышел из игры"
+msgstr "El rival ha salido de la partida"
+
+msgid "Вы поставили паузу · {side}"
+msgstr "Has puesto pausa · {side}"
+
+msgid "Вы сняли паузу · {side}"
+msgstr "Has reanudado · {side}"
+
+msgid "Соперник поставил паузу · {side}"
+msgstr "El rival ha puesto pausa · {side}"
+
+msgid "Соперник снял паузу · {side}"
+msgstr "El rival ha reanudado · {side}"
+
+msgid "пауза · {side}"
+msgstr "pausa · {side}"
+
+msgid "Пауза · {side} · Space — продолжить"
+msgstr "Pausa · {side} · Space para continuar"

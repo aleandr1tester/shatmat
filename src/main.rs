@@ -1639,6 +1639,13 @@ pub struct App {
     net_wait: f32,
     /// Последнее сообщение о состоянии сети в окне.
     net_status: String,
+    /// Последнее взятие в сетевой партии: (клетка взявшей фигуры, клетка жертвы).
+    net_flash: Option<(Square, Square)>,
+    net_flash_t: f32,
+    /// Кто поставил паузу — для подписи на доске и в панели.
+    pause_side: Option<Side>,
+    /// Соперник вышел из игры: партия остановлена, ждать нечего.
+    net_left: bool,
     /// Хеш соперника, пришедший раньше отложенного сумерками хода.
     net_pending_hash: Option<u64>,
     /// Режим «по сети» включён в настройках — до этого чип скрыт.
@@ -1887,6 +1894,10 @@ impl App {
             net_rules: None,
             net_wait: 0.0,
             net_status: String::new(),
+            net_flash: None,
+            net_flash_t: 0.0,
+            pause_side: None,
+            net_left: false,
             net_pending_hash: None,
             net_enabled: matches!(demo.as_deref(), Some("net") | Some("lobby_net")),
         };
@@ -2459,6 +2470,10 @@ impl App {
             self.net_pending_apply = Some((mv, promo));
             return;
         }
+        if let Some(cap) = mv.captured {
+            self.net_flash = Some((mv.to, cap));
+            self.net_flash_t = 2.2;
+        }
         let mark = self.sound_mark();
         self.game.apply(mv);
         if let Some(kind) = promo {
@@ -2472,8 +2487,20 @@ impl App {
     /// Пауза в сетевой партии: свой флаг и сообщение сопернику.
     fn net_set_pause(&mut self, on: bool) {
         self.game.paused = on;
+        if !on {
+            self.net_left = false;
+        }
+        self.pause_side = if on { self.net_side } else { None };
         if self.net_active() {
             self.net_send(net::OutMsg::Pause(on));
+            if let Some(side) = self.pause_side {
+                let side = side_word(side);
+                self.net_status = if on {
+                    i18n::trf("Вы поставили паузу · {side}", &[("side", &side)])
+                } else {
+                    i18n::trf("Вы сняли паузу · {side}", &[("side", &side)])
+                };
+            }
         }
     }
 
@@ -2493,6 +2520,10 @@ impl App {
     fn net_send_move(&mut self, mv: Move, promo: Option<Kind>) {
         if !self.net_active() {
             return;
+        }
+        if let Some(cap) = mv.captured {
+            self.net_flash = Some((mv.to, cap));
+            self.net_flash_t = 2.2;
         }
         self.net_send(net::OutMsg::Move {
             from: mv.from,
@@ -2549,6 +2580,8 @@ impl App {
         self.game.paused = false;
         self.net_pending_move = None;
         self.net_pending_apply = None;
+        self.net_left = false;
+        self.pause_side = None;
         self.twilight_sounded = false;
         self.replay = 0.0;
         self.net_status = i18n::tr("Партия началась").to_string();
@@ -2567,6 +2600,8 @@ impl App {
         self.net_wait = 0.0;
         self.mode = Mode::Hotseat;
         self.game.paused = false;
+        self.pause_side = None;
+        self.net_left = false;
     }
 
     /// События сети за кадр.
@@ -2656,6 +2691,22 @@ impl App {
                 net::NetEvent::Pause(on) => {
                     if self.mode == Mode::Network {
                         self.game.paused = on;
+                        let opponent = match self.net_side {
+                            Some(Side::White) => Side::Black,
+                            Some(Side::Black) => Side::White,
+                            None => self.game.turn.other(),
+                        };
+                        self.pause_side = if on { Some(opponent) } else { None };
+                        let side = side_word(opponent);
+                        self.net_status = if on {
+                            i18n::trf("Соперник поставил паузу · {side}", &[("side", &side)])
+                        } else {
+                            i18n::trf("Соперник снял паузу · {side}", &[("side", &side)])
+                        };
+                        crate::logging::startup(&format!(
+                            "сеть: соперник {} паузу ({side})",
+                            if on { "поставил" } else { "снял" }
+                        ));
                     }
                 }
                 net::NetEvent::Chat(text) => {
@@ -2665,12 +2716,14 @@ impl App {
                 }
                 net::NetEvent::Bye(reason) => {
                     if self.mode == Mode::Network {
-                        self.net_status = i18n::trf(
-                            "Соединение закрыто: {reason}",
-                            &[("reason", &reason)],
-                        );
+                        crate::logging::startup(&format!(
+                            "сеть: соперник вышел из игры ({reason})"
+                        ));
+                        self.net_status = i18n::tr("Соперник вышел из игры").to_string();
                         self.net_close("");
-                        self.finalize_log("прервана (соперник закрыл соединение)");
+                        self.game.paused = true;
+                        self.net_left = true;
+                        self.finalize_log("прервана (соперник вышел из игры)");
                     }
                 }
                 net::NetEvent::ChainEnd => {
@@ -2695,13 +2748,19 @@ impl App {
                         );
                         self.net_resume = true;
                         self.net_retry = 3.0;
-                        self.net_wait = 60.0;
+                        // Ждём не дольше 25 с: если соперник закрыл игру,
+                        // бесконечно «восстанавливать связь» незачем.
+                        self.net_wait = 25.0;
                         self.game.paused = true;
                         self.finalize_log("прервана (связь потеряна)");
                     }
                 }
                 net::NetEvent::Failed(msg) => {
-                    self.net_status = msg;
+                    self.net_status = if self.net_resume && self.net_wait > 0.0 {
+                        i18n::tr("Пытаемся восстановить связь…").to_string()
+                    } else {
+                        msg
+                    };
                 }
             }
         }
@@ -3869,6 +3928,33 @@ impl App {
             }
         }
 
+        // Сеть: показываем последнее взятие так же наглядно, как компьютер
+        // показывает свою жертву — кольцо на взятой клетке и линия от фигуры.
+        if self.mode == Mode::Network && g.trans == 0.0 {
+            if let Some((from, cap)) = self.net_flash {
+                let from_rect = layout.square_rect(from);
+                let cap_rect = layout.square_rect(cap);
+                let pulse = 0.5 + 0.5 * (self.time * 5.0).sin();
+                painter.rect_filled(from_rect.shrink(1.0), 5.0, alpha(pal.accent, 0.18));
+                if cap != from {
+                    painter.line_segment(
+                        [from_rect.center(), cap_rect.center()],
+                        Stroke::new(2.0_f32, alpha(pal.danger, 0.30 + 0.25 * pulse)),
+                    );
+                    painter.circle_stroke(
+                        cap_rect.center(),
+                        layout.cell * 0.46,
+                        Stroke::new(2.0_f32, alpha(pal.danger, 0.35 + 0.35 * pulse)),
+                    );
+                    painter.circle_stroke(
+                        cap_rect.center(),
+                        layout.cell * 0.38,
+                        Stroke::new(1.5_f32, alpha(pal.danger, 0.25 + 0.30 * pulse)),
+                    );
+                }
+            }
+        }
+
         // Компьютер выбрал ход: 2–3 секунды показываем, какую фигуру он берёт.
         if let Some(mv) = self.ai_preview {
             if self.mode == Mode::Computer && g.turn == Side::Black && !g.is_over() {
@@ -4100,11 +4186,22 @@ impl App {
                 pal.text,
                 6.0,
             );
+            let hint = if self.net_left {
+                i18n::tr("Соперник вышел из игры").to_string()
+            } else {
+                match self.pause_side {
+                    Some(side) if self.mode == Mode::Network => i18n::trf(
+                        "Пауза · {side} · Space — продолжить",
+                        &[("side", &side_word(side))],
+                    ),
+                    _ => i18n::tr("Space (клавиша пробел) — продолжить партию").to_string(),
+                }
+            };
             text(
                 painter,
                 Pos2::new(pill.center().x, pill.top() + 64.0),
                 Align2::CENTER_CENTER,
-                "Space (клавиша пробел) — продолжить партию",
+                &hint,
                 12.5,
                 alpha(pal.text_dim, 0.95),
             );
@@ -4816,8 +4913,15 @@ impl App {
         let sub = if g.trans > 0.0 {
             // Во время сумерек подпись не нужна: переход виден по анимации.
             String::new()
+        } else if self.net_left {
+            i18n::tr("Соперник вышел из игры").to_string()
         } else if g.paused {
-            "пауза".to_string()
+            match self.pause_side {
+                Some(side) if self.mode == Mode::Network => {
+                    i18n::trf("пауза · {side}", &[("side", &side_word(side))])
+                }
+                _ => "пауза".to_string(),
+            }
         } else if g.grace_hold() {
             // Последние 5 секунд: фигура в руке — таймер ждёт её хода.
             i18n::tr("таймер ждёт вашего хода").to_string()
@@ -6806,6 +6910,7 @@ impl App {
     // ------------------------- сетевое окно -------------------------
 
     fn net_connect_addr(&mut self, addr: std::net::SocketAddr) {
+        self.net_left = false;
         if let Some(net) = self.net.as_mut() {
             net.connect(addr);
             self.net_status = i18n::trf(
@@ -7333,6 +7438,7 @@ impl App {
                         self.net_status.clear();
                     }
                 } else if button(ui, wait_btn, "Ждать соперника", true, &cur, 11.5) {
+                    self.net_left = false;
                     if let Some(n) = self.net.as_mut() {
                         n.host();
                     }
@@ -9186,8 +9292,12 @@ impl eframe::App for App {
             if self.net_wait <= 0.0 {
                 self.net_resume = false;
                 self.net_last_addr = None;
+                crate::logging::startup("сеть: соперник не вернулся — сеанс закрыт");
+                self.net_status = i18n::tr("Соперник вышел из игры").to_string();
                 self.net_close("связь не восстановилась");
-                self.finalize_log("прервана (связь потеряна)");
+                self.game.paused = true;
+                self.net_left = true;
+                self.finalize_log("прервана (соперник не вернулся)");
             }
         }
         if self.mode == Mode::Network && self.game.trans == 0.0 {
@@ -9209,6 +9319,13 @@ impl eframe::App for App {
         if let Some(net) = &self.net {
             net.set_rules(rulecode::Rules::from_game(&self.game));
             net.set_greeting(self.net_greeting.clone());
+        }
+        // подсветка последнего взятия гаснет через пару секунд
+        if self.net_flash_t > 0.0 {
+            self.net_flash_t -= dt;
+            if self.net_flash_t <= 0.0 {
+                self.net_flash = None;
+            }
         }
         // чат живёт в памяти 60 секунд
         let now = std::time::Instant::now();
@@ -9834,6 +9951,14 @@ fn divider(painter: &egui::Painter, x: f32, y: f32, w: f32, c: Color32) {
 
 /// Нормализует код: верхний регистр, O→0, I/L→1, дефисы и пробелы вон.
 /// None — есть посторонние символы (точка, двоеточие и т.п.): это адрес.
+/// Слово для стороны: «белые» / «чёрные».
+fn side_word(side: Side) -> String {
+    match side {
+        Side::White => i18n::tr("белые").to_string(),
+        Side::Black => i18n::tr("чёрные").to_string(),
+    }
+}
+
 fn normalize_code(raw: &str) -> Option<String> {
     let mut out = String::new();
     for ch in raw.chars() {

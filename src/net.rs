@@ -1087,6 +1087,9 @@ impl Net {
     /// Остановить всё перед выходом.
     pub fn shutdown(&mut self) {
         self.close_session("закрыто");
+        // Даём сеансу отправить «прощай»: иначе соперник увидит обрыв связи,
+        // а не сообщение «соперник вышел из игры».
+        thread::sleep(Duration::from_millis(220));
         self.cancel_hosting();
         if let Some(mut d) = self.discovery.take() {
             d.stop();
@@ -1297,7 +1300,12 @@ fn session_loop(
                 }
             }
             Err(e) => {
-                let _ = tx.send(NetEvent::Disconnected(format!("нет связи: {}", e)));
+                if e.kind() == io::ErrorKind::UnexpectedEof {
+                    // Соперник закрыл игру: это не обрыв связи, реконнект не нужен.
+                    let _ = tx.send(NetEvent::Bye("соперник закрыл игру".into()));
+                } else {
+                    let _ = tx.send(NetEvent::Disconnected(format!("нет связи: {}", e)));
+                }
                 return;
             }
         }

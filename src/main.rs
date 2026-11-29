@@ -59,12 +59,17 @@ fn wgpu_config() -> eframe::egui_wgpu::WgpuConfiguration {
         |adapters: &[wgpu::Adapter], surface: Option<&wgpu::Surface<'_>>| {
             let mut software = None;
             for adapter in adapters {
-                if let Some(surface) = surface {
-                    if !adapter.is_surface_supported(surface) {
-                        continue;
-                    }
-                }
                 let info = adapter.get_info();
+                let supported = surface
+                    .map(|s| adapter.is_surface_supported(s))
+                    .unwrap_or(true);
+                logging::startup(&format!(
+                    "wgpu адаптер: {} | {:?} | {:?} | поверхность={supported}",
+                    info.name, info.backend, info.device_type
+                ));
+                if !supported {
+                    continue;
+                }
                 if info.device_type != wgpu::DeviceType::Cpu {
                     return Ok(adapter.clone());
                 }

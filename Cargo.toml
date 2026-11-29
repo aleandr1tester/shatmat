@@ -1,6 +1,6 @@
 ﻿[package]
 name = "shatmat"
-version = "0.22.6"
+version = "0.22.7"
 edition = "2021"
 description = "ShatMat — фигуры меняют природу"
 license = "PolyForm-Noncommercial-1.0.0"
@@ -14,6 +14,12 @@ resvg = { version = "0.50", default-features = false, features = ["text", "raste
 # Noise_XX: чистый Rust без ring — иначе сборка требует gcc, которого нет.
 snow = { version = "0.10", default-features = false, features = ["use-curve25519", "use-chacha20poly1305", "use-blake2", "use-getrandom"] }
 socket2 = "0.5"
+
+# DX12-бэкенд для запасного рендерера: eframe включает у wgpu только metal
+# и webgpu, поэтому на Windows без OpenGL адаптеров не находилось.
+[target.'cfg(windows)'.dependencies]
+wgpu = { version = "24", default-features = false, features = ["dx12", "wgsl"] }
+
 
 [profile.release]
 opt-level = 2

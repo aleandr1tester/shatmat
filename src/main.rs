@@ -7265,7 +7265,7 @@ impl App {
                         rr(cp, row, 8.0, alpha(Color32::WHITE, 0.04), Stroke::NONE);
                         text_fit(
                             cp,
-                            Pos2::new(card.left() + pad + 10.0, vy(y) + 16.0),
+                            Pos2::new(card.left() + pad + 10.0, vy(y) + 8.0),
                             &format!("{} · {}", net::display_id(&peer.id), peer.addr),
                             w - 130.0,
                             12.0,
@@ -7355,6 +7355,7 @@ impl App {
                         11.5,
                         cur.accent,
                     );
+                    y += 18.0;
                 }
             }
             // Высота карточки на следующий кадр: ровно столько, сколько заняли.

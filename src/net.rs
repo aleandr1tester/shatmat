@@ -980,6 +980,10 @@ impl Net {
         let tx = self.events_tx.clone();
         let state = self.state.clone();
         let stop = self.host_stop.clone();
+        crate::logging::startup(&format!(
+            "сеть: жду подключения на порту {}",
+            TCP_PORT
+        ));
         self.host_thread = Some(thread::spawn(move || {
             host_loop(identity, tx, state, stop);
         }));
@@ -1012,16 +1016,23 @@ impl Net {
         let state = self.state.clone();
         let greeting = self.greeting();
         let rules = self.state.lock().unwrap().rules;
+        crate::logging::startup(&format!("сеть: подключаюсь к {addr}"));
         thread::spawn(move || {
             let stream =
                 match TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT) {
                     Ok(s) => s,
                     Err(e) => {
-                        let _ = tx.send(NetEvent::Failed(format!(
-                            "нет связи с {}: {}",
-                            addr,
-                            e
-                        )));
+                        let msg = match e.kind() {
+                            std::io::ErrorKind::ConnectionRefused => format!(
+                                "соперник не ждёт подключения: пусть нажмёт «Ждать соперника» на своей стороне"
+                            ),
+                            std::io::ErrorKind::TimedOut => format!(
+                                "нет ответа от {addr} за 5 с: проверьте, что игра запущена и порт не блокирует сеть"
+                            ),
+                            _ => format!("нет связи с {addr}: {e}"),
+                        };
+                        crate::logging::startup(&format!("сеть: {msg}"));
+                        let _ = tx.send(NetEvent::Failed(msg));
                         return;
                     }
                 };
@@ -1112,6 +1123,7 @@ fn establish(
     let (noise, their) = match handshake(&mut stream, identity, role, &greeting) {
         Ok(x) => x,
         Err(e) => {
+            crate::logging::startup(&format!("сеть: рукопожатие не удалось: {e}"));
             let _ = tx.send(NetEvent::Failed(format!("рукопожатие не удалось: {}", e)));
             return;
         }
@@ -1138,6 +1150,10 @@ fn establish(
             peer_addr,
         });
     }
+    crate::logging::startup(&format!(
+        "сеть: сеанс установлен с {} ({peer_addr}, {role:?})",
+        their.id
+    ));
     let _ = tx.send(NetEvent::Connected {
         role,
         peer_id: their.id,
@@ -1172,6 +1188,9 @@ fn host_loop(
         }
         match listener.accept() {
             Ok((stream, _)) => {
+                // На Windows принятый от неблокирующего слушателя сокет тоже
+                // неблокирующий: иначе рукопожатие падает с WSAEWOULDBLOCK.
+                let _ = stream.set_nonblocking(false);
                 let (greeting, rules) = {
                     let st = state.lock().unwrap();
                     (st.greeting.clone(), st.rules)
@@ -1316,6 +1335,42 @@ mod tests {
         let (id, port) = parse_beacon(&bytes).expect("маяк читается");
         assert_eq!(id, "ABCD1234");
         assert_eq!(port, TCP_PORT);
+    }
+
+    #[test]
+    #[ignore = "занимает TCP-порт 47771"]
+    fn host_and_join_handshake() {
+        let mut host = Net::new().expect("сеть для хоста");
+        host.host();
+        std::thread::sleep(Duration::from_millis(400));
+        let mut joiner = Net::new().expect("сеть для гостя");
+        joiner.connect(SocketAddr::from(([127, 0, 0, 1], TCP_PORT)));
+
+        let deadline = Instant::now() + Duration::from_secs(8);
+        let (mut host_ok, mut join_ok) = (false, false);
+        while Instant::now() < deadline && !(host_ok && join_ok) {
+            for ev in host.poll() {
+                match ev {
+                    NetEvent::Connected { .. } => host_ok = true,
+                    NetEvent::Failed(msg) => panic!("хост: {msg}"),
+                    _ => {}
+                }
+            }
+            for ev in joiner.poll() {
+                match ev {
+                    NetEvent::Connected { .. } => join_ok = true,
+                    NetEvent::Failed(msg) => panic!("гость: {msg}"),
+                    _ => {}
+                }
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        host.shutdown();
+        joiner.shutdown();
+        assert!(
+            host_ok && join_ok,
+            "сеанс не установился: хост={host_ok}, гость={join_ok}"
+        );
     }
 
     #[test]

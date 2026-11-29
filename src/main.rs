@@ -5522,7 +5522,10 @@ impl App {
                 Pos2::new(card.left() + 10.0, top),
                 Pos2::new(card.right() - 10.0, bottom_limit),
             );
-            if zone.contains(m) && max_off > 0.5 {
+            // Модальные окна перекрывают настройки: колесо не должно
+            // прокручивать карточку под ними.
+            let modal = self.report_open || self.journal || self.logs_window || self.net_window;
+            if zone.contains(m) && max_off > 0.5 && !modal {
                 self.settings_scroll = (self.settings_scroll - wheel * 0.5).clamp(0.0, max_off);
             }
         }
@@ -6728,7 +6731,6 @@ impl App {
         let pad = 22.0;
         let title_h = 26.0;
         let gap = 12.0;
-        let btn_h = 38.0;
         let card_w = 560.0;
         let session = self.net_active();
         let Some(net) = self.net.as_ref() else {
@@ -6750,10 +6752,10 @@ impl App {
                 cur.text_dim,
             );
             let close = Rect::from_min_size(
-                Pos2::new(card.right() - pad - 150.0, card.bottom() - pad - btn_h),
-                Vec2::new(150.0, btn_h),
+                Pos2::new(card.right() - pad - 96.0, card.top() + 14.0),
+                Vec2::new(96.0, 30.0),
             );
-            if button(ui, close, "Закрыть", false, &cur, 13.5) {
+            if button(ui, close, "Закрыть", false, &cur, 12.0) {
                 self.net_window = false;
             }
             return;
@@ -6777,7 +6779,8 @@ impl App {
         let view_max = (layout.full.height() - 200.0).max(200.0);
         let view_h = content_h.min(view_max);
         let max_off = (content_h - view_h).max(0.0);
-        let card_h = pad + title_h + gap + view_h + gap + btn_h + pad;
+        // Нижнего ряда под «Закрыть» больше нет: кнопка ушла в шапку.
+        let card_h = pad + title_h + gap + view_h + pad;
         let half = card_h * 0.5;
         let mut cy = layout.board.center().y;
         let lo = layout.full.top() + 20.0 + half;
@@ -6804,18 +6807,18 @@ impl App {
             15.0,
             cur.accent,
         );
-        // Закрытие — текстовой кнопкой внизу справа, как «Понятно» в правилах.
+        // Закрытие — в правом верхнем углу, как в окне «Сообщить о проблеме».
         let close = Rect::from_min_size(
-            Pos2::new(card.right() - pad - 150.0, card.bottom() - pad - btn_h),
-            Vec2::new(150.0, btn_h),
+            Pos2::new(card.right() - pad - 96.0, card.top() + 14.0),
+            Vec2::new(96.0, 30.0),
         );
-        if button(ui, close, "Закрыть", false, &cur, 13.5) {
+        if button(ui, close, "Закрыть", false, &cur, 12.0) {
             self.net_window = false;
         }
 
         let inner = Rect::from_min_max(
             Pos2::new(card.left() + pad, card.top() + pad + title_h + gap),
-            Pos2::new(card.right() - pad, card.bottom() - pad - btn_h - gap),
+            Pos2::new(card.right() - pad, card.bottom() - pad),
         );
         let sb_w = if max_off > 0.5 { 12.0 } else { 0.0 };
         let view = Rect::from_min_max(
@@ -7703,7 +7706,8 @@ impl App {
 
     fn paint_logs(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(170));
-        let card = Rect::from_center_size(layout.full.center(), Vec2::new(760.0, 580.0));
+        // Высота подобрана под 10 строк списка: остальное прокручивается.
+        let card = Rect::from_center_size(layout.full.center(), Vec2::new(760.0, 476.0));
         self.logs_rect = card;
         let pal = Palette::for_phase(self.game.phase);
         rr(
@@ -7726,12 +7730,20 @@ impl App {
             painter,
             Pos2::new(card.left() + pad, card.top() + 48.0),
             "Выберите партию — откроется просмотр с доской и ходами.",
-            card.width() - pad * 2.0,
+            card.width() - pad * 2.0 - 100.0,
             11.0,
             alpha(pal.text_dim, 0.9),
         );
+        // Закрытие — компактной кнопкой в правом верхнем углу.
+        let close = Rect::from_min_size(
+            Pos2::new(card.right() - pad - 88.0, card.top() + 18.0),
+            Vec2::new(88.0, 28.0),
+        );
+        if button(ui, close, "Закрыть", false, &pal, 11.5) {
+            self.logs_window = false;
+        }
         let list_top = card.top() + 76.0;
-        let list_bottom = card.bottom() - 72.0;
+        let list_bottom = card.bottom() - 60.0;
         let track = Rect::from_min_max(
             Pos2::new(card.left() + pad, list_top),
             Pos2::new(card.right() - pad - 8.0, list_bottom),
@@ -7803,7 +7815,7 @@ impl App {
         }
         // Галка «показывать демо-партии» слева от кнопки закрытия.
         let check = Rect::from_min_size(
-            Pos2::new(card.left() + pad, card.bottom() - 46.0),
+            Pos2::new(card.left() + pad, card.bottom() - 42.0),
             Vec2::new(18.0, 18.0),
         );
         let check_hit = ui.interact(
@@ -7835,13 +7847,6 @@ impl App {
             self.logs_demo = !self.logs_demo;
             self.logs_list = replay::list_logs(self.logs_demo);
             self.logs_scroll = 0.0;
-        }
-        let close = Rect::from_min_size(
-            Pos2::new(card.right() - pad - 150.0, card.bottom() - 54.0),
-            Vec2::new(150.0, 38.0),
-        );
-        if button(ui, close, "Закрыть", false, &pal, 12.5) {
-            self.logs_window = false;
         }
         if let Some(p) = open {
             self.open_log_file(p);

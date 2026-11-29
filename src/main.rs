@@ -49,7 +49,44 @@ enum Mode {
 // Точка входа
 // ---------------------------------------------------------------------------
 
+/// Показать системное окно с ошибкой: у сборки нет консоли, иначе причина
+/// «игра не запускается» нигде не видна.
+#[cfg(windows)]
+fn show_error_box(text: &str) {
+    #[link(name = "user32")]
+    extern "system" {
+        fn MessageBoxW(
+            hwnd: *mut core::ffi::c_void,
+            text: *const u16,
+            caption: *const u16,
+            flags: u32,
+        ) -> i32;
+    }
+    let t: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let c: Vec<u16> = "ShatMat".encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        MessageBoxW(std::ptr::null_mut(), t.as_ptr(), c.as_ptr(), 0x10 /* MB_ICONERROR */);
+    }
+}
+
+#[cfg(not(windows))]
+fn show_error_box(_text: &str) {}
+
+/// Диагностика запуска: пишем в logs/startup.log и, если приложение упало,
+/// показываем окно с причиной.
+fn install_crash_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let text = format!("паника при запуске: {info}");
+        logging::startup(&text);
+        show_error_box(&format!(
+            "ShatMat не смог запуститься.\n\n{info}\n\nПодробности: logs/startup.log рядом с игрой."
+        ));
+    }));
+}
+
 fn main() -> eframe::Result<()> {
+    logging::startup(&format!("старт, версия {}", env!("CARGO_PKG_VERSION")));
+    install_crash_hook();
     i18n::init();
     let args: Vec<String> = std::env::args().collect();
     let mut shot_path: Option<PathBuf> = None;
@@ -236,13 +273,20 @@ fn main() -> eframe::Result<()> {
 
     let shot_for_app = shot_path.clone();
     let demo_for_app = demo.clone();
-    eframe::run_native(
+    let result = eframe::run_native(
         "shatmat",
         native,
         Box::new(move |cc| {
             Ok(Box::new(App::new(cc, shot_for_app.clone(), demo_for_app.clone())))
         }),
-    )
+    );
+    if let Err(err) = &result {
+        logging::startup(&format!("окно не создано: {err}"));
+        show_error_box(&format!(
+            "ShatMat не смог открыть окно.\n\n{err}\n\nПодробности: logs/startup.log рядом с игрой."
+        ));
+    }
+    result
 }
 
 // ---------------------------------------------------------------------------
@@ -1526,6 +1570,16 @@ pub struct App {
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>, shot: Option<PathBuf>, demo: Option<String>) -> Self {
+        if let Some(gl) = cc.gl.as_ref() {
+            unsafe {
+                use eframe::glow::{self, HasContext};
+                logging::startup(&format!(
+                    "GL: {} / {}",
+                    gl.get_parameter_string(glow::VERSION),
+                    gl.get_parameter_string(glow::RENDERER)
+                ));
+            }
+        }
         let mut style = (*cc.egui_ctx.style()).clone();
         style.animation_time = 0.16;
         style.visuals = egui::Visuals::dark();

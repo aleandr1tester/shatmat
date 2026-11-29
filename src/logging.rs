@@ -49,6 +49,22 @@ pub fn now_string() -> String {
     }
 }
 
+/// Диагностика запуска: если игра не стартует, причина пишется сюда.
+pub fn startup(msg: &str) {
+    let dir = logs_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("startup.log");
+    let line = format!("{} {}\n", now_string(), msg);
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
 pub fn logs_dir() -> PathBuf {
     if let Some(dir) = std::env::current_exe()
         .ok()

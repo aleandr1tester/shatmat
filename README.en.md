@@ -85,7 +85,8 @@ The **Settings** button in the panel:
   writes the reason to `logs/startup.log`.
 - Disk space: about 30 MB with the resources; game logs are written next to the
   game in the `logs` folder.
-- Memory: 4 GB is enough (the game itself takes ~100 MB).
+- Memory: the game needs about 130 MB, so even a 1 GB machine has plenty
+  left over.
 - Network play: both computers on the same subnet, ports **UDP 47772** and
   **TCP 47771** allowed in the Windows firewall.
 

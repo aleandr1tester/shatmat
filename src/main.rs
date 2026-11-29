@@ -49,6 +49,14 @@ enum Mode {
 // Точка входа
 // ---------------------------------------------------------------------------
 
+/// Программный рендер (WARP): картинка есть на любой машине, но очень
+/// медленно — там нужен лёгкий режим без тяжёлых эффектов.
+static SOFTWARE_RENDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn software_render() -> bool {
+    SOFTWARE_RENDER.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 /// Настройки wgpu: берём аппаратный адаптер, а если его нет (виртуалка без
 /// 3D-ускорения, удалённый рабочий стол) — программный WARP.
 fn wgpu_config() -> eframe::egui_wgpu::WgpuConfiguration {
@@ -57,6 +65,14 @@ fn wgpu_config() -> eframe::egui_wgpu::WgpuConfiguration {
     let mut cfg = eframe::egui_wgpu::WgpuConfiguration::default();
     let selector: NativeAdapterSelectorMethod = std::sync::Arc::new(
         |adapters: &[wgpu::Adapter], surface: Option<&wgpu::Surface<'_>>| {
+            // SHATMAT_ADAPTER=cpu — принудительно программный рендер (WARP):
+            // нужно на машинах, где аппаратный адаптер есть, но рисует плохо.
+            let prefer_cpu = std::env::var("SHATMAT_ADAPTER")
+                .map(|v| {
+                    let v = v.trim().to_ascii_lowercase();
+                    v == "cpu" || v == "warp"
+                })
+                .unwrap_or(false);
             let mut software = None;
             for adapter in adapters {
                 let info = adapter.get_info();
@@ -70,12 +86,21 @@ fn wgpu_config() -> eframe::egui_wgpu::WgpuConfiguration {
                 if !supported {
                     continue;
                 }
-                if info.device_type != wgpu::DeviceType::Cpu {
-                    return Ok(adapter.clone());
+                if info.device_type == wgpu::DeviceType::Cpu {
+                    if prefer_cpu {
+                        return Ok(adapter.clone());
+                    }
+                } else {
+                    if !prefer_cpu {
+                        return Ok(adapter.clone());
+                    }
                 }
                 if software.is_none() {
                     software = Some(adapter.clone());
                 }
+            }
+            if software.is_some() {
+                SOFTWARE_RENDER.store(true, std::sync::atomic::Ordering::SeqCst);
             }
             software.ok_or_else(|| "нет доступного графического адаптера".to_string())
         },
@@ -1481,6 +1506,14 @@ pub struct App {
     pulse_on: bool,
     /// Как показывать срубленные фигуры по бокам доски.
     captured_view: CapturedView,
+    /// Лёгкий режим: минимум эффектов и ограничение частоты кадров.
+    /// Включается сам на программном рендере или принудительно SHATMAT_LITE=1.
+    lite: bool,
+    /// Замер частоты кадров: один раз пишем в logs/startup.log, чтобы видеть
+    /// скорость на слабых машинах (программный рендер и т.п.).
+    perf_start: std::time::Instant,
+    perf_frames: u32,
+    perf_logged: bool,
     /// Выбранный набор фигур (папка в pieces/ или пак) и список доступных.
     piece_preset: Option<String>,
     piece_presets: Vec<(String, String)>,
@@ -1725,6 +1758,15 @@ impl App {
         // Музыка по умолчанию выключена; включается в настройках.
         let logging_allowed = shot.is_none() && demo.is_none();
         let game_start = None;
+        let lite = software_render()
+            || std::env::var("SHATMAT_LITE")
+                .map(|v| v.trim() == "1")
+                .unwrap_or(false);
+        logging::startup(if lite {
+            "лёгкий режим: включён (без тяжёлых эффектов)"
+        } else {
+            "лёгкий режим: выключен"
+        });
 
         let mut app = App {
             game,
@@ -1737,6 +1779,10 @@ impl App {
             icon_tex,
             pulse_on: true,
             captured_view: CapturedView::BlackLeft,
+            lite,
+            perf_start: std::time::Instant::now(),
+            perf_frames: 0,
+            perf_logged: false,
             piece_preset,
             piece_presets,
             packs,
@@ -3326,6 +3372,23 @@ impl App {
         let mixed = blend(pal, next, m * 0.7);
 
         gradient(painter, layout.full, mixed.bg_top, mixed.bg_bottom);
+        if self.lite {
+            // Каждый большой полупрозрачный круг на программном рендере стоит
+            // миллисекунды: оставляем фон и редкие звёзды без анимации.
+            for i in 0..14u32 {
+                let h1 = hash(i as f32 * 1.31);
+                let h2 = hash(i as f32 * 7.77 + 3.3);
+                painter.circle_filled(
+                    Pos2::new(
+                        layout.full.left() + h1 * layout.full.width(),
+                        layout.full.top() + h2 * layout.full.height(),
+                    ),
+                    0.8,
+                    alpha(Color32::from_rgb(230, 220, 240), 0.16),
+                );
+            }
+            return;
+        }
 
         // мягкие цветные пятна
         let t = self.time;
@@ -8951,6 +9014,17 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let dt = ctx.input(|i| i.stable_dt).min(0.1);
         self.time += dt;
+        if !self.perf_logged {
+            self.perf_frames += 1;
+            let elapsed = self.perf_start.elapsed().as_secs_f32();
+            if self.perf_frames >= 180 && elapsed > 0.5 {
+                logging::startup(&format!(
+                    "скорость: {:.0} кадров в секунду",
+                    self.perf_frames as f32 / elapsed
+                ));
+                self.perf_logged = true;
+            }
+        }
         music::tick();
         if self.review {
             self.game.move_anim = (self.game.move_anim
@@ -9112,7 +9186,14 @@ impl eframe::App for App {
         if self.game.is_over() && !self.log_written {
             self.finalize_log("");
         }
-        ctx.request_repaint();
+        if self.lite {
+            // 20 кадров в секунду: клики обрабатываются сразу, процессор
+            // не занят на 100%, анимация остаётся плавной настолько, насколько
+            // позволяет программный рендер.
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        } else {
+            ctx.request_repaint();
+        }
 
         let layout = Layout::new(ctx);
         self.handle_keys(ctx);

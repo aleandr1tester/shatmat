@@ -196,6 +196,7 @@ impl Discovery {
 /// UDP-сокет на общем порту: SO_REUSEADDR позволяет нескольким копиям игры
 /// на одной машине одновременно получать маяки.
 fn open_discovery_socket() -> io::Result<UdpSocket> {
+    // Ошибку видно в logs/startup.log: без сокета игроков рядом не найти.
     let sock = socket2::Socket::new(
         socket2::Domain::IPV4,
         socket2::Type::DGRAM,
@@ -205,8 +206,34 @@ fn open_discovery_socket() -> io::Result<UdpSocket> {
     let _ = sock.set_broadcast(true);
     let _ = sock.set_nonblocking(true);
     let addr: std::net::SocketAddr = (Ipv4Addr::UNSPECIFIED, UDP_PORT).into();
-    sock.bind(&addr.into())?;
+    if let Err(err) = sock.bind(&addr.into()) {
+        crate::logging::startup(&format!("сеть: UDP-порт {UDP_PORT} занят: {err}"));
+        return Err(err);
+    }
     Ok(UdpSocket::from(sock))
+}
+
+/// Куда рассылать маяки. Глобальный broadcast сами роутеры часто режут,
+/// поэтому добавляем широковещательный адрес своей подсети: узнаём свой IP
+/// подключением UDP-сокета к внешнему адресу (пакеты при этом не уходят).
+fn broadcast_targets() -> Vec<Ipv4Addr> {
+    let mut out = vec![Ipv4Addr::BROADCAST, Ipv4Addr::LOCALHOST];
+    if let Ok(probe) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)) {
+        if probe.connect((Ipv4Addr::new(8, 8, 8, 8), 80)).is_ok() {
+            if let Ok(std::net::SocketAddr::V4(local)) = probe.local_addr() {
+                let o = local.ip().octets();
+                let subnet24 = Ipv4Addr::new(o[0], o[1], o[2], 255);
+                let subnet16 = Ipv4Addr::new(o[0], o[1], 255, 255);
+                if !out.contains(&subnet24) {
+                    out.push(subnet24);
+                }
+                if !out.contains(&subnet16) {
+                    out.push(subnet16);
+                }
+            }
+        }
+    }
+    out
 }
 
 fn discovery_loop(
@@ -216,6 +243,16 @@ fn discovery_loop(
     peers: Arc<Mutex<HashMap<String, PeerInfo>>>,
     stop: Arc<AtomicBool>,
 ) {
+    let targets = broadcast_targets();
+    crate::logging::startup(&format!(
+        "сеть: маяки UDP {} → {}",
+        UDP_PORT,
+        targets
+            .iter()
+            .map(|a| a.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
     let mut last_beacon = Instant::now() - BEACON_EVERY;
     let mut last_prune = Instant::now();
     let mut buf = [0u8; 128];
@@ -225,10 +262,9 @@ fn discovery_loop(
         }
         if last_beacon.elapsed() >= BEACON_EVERY {
             let beacon = encode_beacon(&my_id, tcp_port);
-            let _ = socket.send_to(&beacon, (Ipv4Addr::BROADCAST, UDP_PORT));
-            // Для двух копий на одной машине broadcast может не дойти —
-            // дублируем на loopback.
-            let _ = socket.send_to(&beacon, (Ipv4Addr::LOCALHOST, UDP_PORT));
+            for target in &targets {
+                let _ = socket.send_to(&beacon, (*target, UDP_PORT));
+            }
             last_beacon = Instant::now();
         }
         loop {
@@ -236,12 +272,25 @@ fn discovery_loop(
                 Ok((n, src)) => {
                     if let Some((id, port)) = parse_beacon(&buf[..n]) {
                         if id != my_id {
-                            let info = PeerInfo {
-                                id: id.clone(),
-                                addr: SocketAddr::new(src.ip(), port),
-                                last_seen: Instant::now(),
+                            let addr = SocketAddr::new(src.ip(), port);
+                            let fresh = {
+                                let mut map = peers.lock().unwrap();
+                                let fresh = !map.contains_key(&id);
+                                map.insert(
+                                    id.clone(),
+                                    PeerInfo {
+                                        id: id.clone(),
+                                        addr,
+                                        last_seen: Instant::now(),
+                                    },
+                                );
+                                fresh
                             };
-                            peers.lock().unwrap().insert(id, info);
+                            if fresh {
+                                crate::logging::startup(&format!(
+                                    "сеть: найден игрок рядом {id} {addr}"
+                                ));
+                            }
                         }
                     }
                 }

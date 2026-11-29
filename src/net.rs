@@ -61,6 +61,8 @@ const MSG_PROMO_FREE: u8 = 10;
 const MSG_SYNC: u8 = 11;
 /// Проверка живости связи: обе стороны шлют каждые 5 секунд.
 const MSG_PING: u8 = 12;
+/// Какую фигуру игрок «взял в руку»: чтобы соперник видел выбор, но не ход.
+const MSG_PICKED: u8 = 13;
 
 // ---------------------------------------------------------------------------
 // Личность игрока
@@ -502,6 +504,8 @@ pub enum OutMsg {
     Sync(Vec<u8>),
     /// Внутренний пинг: поддержание связи, в интерфейс не попадает.
     Ping,
+    /// Выбранная (взятая в руку) фигура; None — ничего не выбрано.
+    Picked(Option<Square>),
 }
 
 /// Событие сети → интерфейс.
@@ -539,6 +543,8 @@ pub enum NetEvent {
     Ping,
     Disconnected(String),
     Failed(String),
+    /// Соперник выбрал фигуру: видно, какой фигурой он собирается ходить.
+    Picked(Option<Square>),
 }
 
 fn sq_byte(sq: Square) -> u8 {
@@ -604,6 +610,7 @@ fn encode_out(msg: &OutMsg) -> Vec<u8> {
             b
         }
         OutMsg::Pause(on) => vec![MSG_PAUSE, *on as u8],
+        OutMsg::Picked(sq) => vec![MSG_PICKED, sq.map(sq_byte).unwrap_or(0xFF)],
         OutMsg::Chat(text) => text_msg(MSG_CHAT, text),
         OutMsg::Bye(reason) => text_msg(MSG_BYE, reason),
         OutMsg::ChainEnd => vec![MSG_CHAIN_END],
@@ -664,6 +671,10 @@ fn decode_event(bytes: &[u8]) -> Option<NetEvent> {
             Some(NetEvent::Pause(rest[0] != 0))
         }
         MSG_CHAT => parse_text(rest).map(NetEvent::Chat),
+        MSG_PICKED => {
+            let b = *rest.first()?;
+            Some(NetEvent::Picked(sq_from_byte(b)))
+        }
         MSG_BYE => {
             let reason = parse_text(rest).unwrap_or_default();
             Some(NetEvent::Bye(if reason.is_empty() {

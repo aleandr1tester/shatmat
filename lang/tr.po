@@ -1483,3 +1483,9 @@ msgstr "duraklatıldı · {side}"
 
 msgid "Пауза · {side} · Space — продолжить"
 msgstr "Duraklatıldı · {side} · devam için Space"
+
+msgid "Чат в окне паузы: да"
+msgstr "Duraklatma penceresinde sohbet: açık"
+
+msgid "Чат в окне паузы: нет"
+msgstr "Duraklatma penceresinde sohbet: kapalı"

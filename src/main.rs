@@ -1646,6 +1646,14 @@ pub struct App {
     pause_side: Option<Side>,
     /// Соперник вышел из игры: партия остановлена, ждать нечего.
     net_left: bool,
+    /// Выбранная фигура соперника (он «взял» её в руку) — только отметка, без хода.
+    peer_picked: Option<Square>,
+    /// Что мы последний раз отправили сопернику как выбор.
+    net_pick_sent: Option<Square>,
+    /// Галка «Отображение чата в окне Пауза» (сетевой режим).
+    net_chat_in_pause: bool,
+    /// Фокус в поле чата на паузе — чтобы Space не снимал паузу во время набора.
+    pause_chat_focused: bool,
     /// Хеш соперника, пришедший раньше отложенного сумерками хода.
     net_pending_hash: Option<u64>,
     /// Режим «по сети» включён в настройках — до этого чип скрыт.
@@ -1898,6 +1906,10 @@ impl App {
             net_flash_t: 0.0,
             pause_side: None,
             net_left: false,
+            peer_picked: None,
+            net_pick_sent: None,
+            net_chat_in_pause: false,
+            pause_chat_focused: false,
             net_pending_hash: None,
             net_enabled: matches!(demo.as_deref(), Some("net") | Some("lobby_net")),
         };
@@ -2095,7 +2107,12 @@ impl App {
                 self.guide_demo = None;
             }
         }
-        if space && !self.rules && !self.settings && !self.journal && !self.net_window {
+        // Space не должен снимать паузу, пока печатают в чате на паузе.
+        let typing_chat = self.game.paused
+            && self.mode == Mode::Network
+            && self.net_chat_in_pause
+            && self.pause_chat_focused;
+        if space && !typing_chat && !self.rules && !self.settings && !self.journal && !self.net_window {
             self.net_set_pause(!self.game.paused);
         }
         if r && !self.rules && !self.settings && !self.journal {
@@ -2602,6 +2619,8 @@ impl App {
         self.game.paused = false;
         self.pause_side = None;
         self.net_left = false;
+        self.peer_picked = None;
+        self.net_pick_sent = None;
     }
 
     /// События сети за кадр.
@@ -2686,6 +2705,11 @@ impl App {
                         } else {
                             self.net_check_hash(hash);
                         }
+                    }
+                }
+                net::NetEvent::Picked(sq) => {
+                    if self.mode == Mode::Network {
+                        self.peer_picked = sq;
                     }
                 }
                 net::NetEvent::Pause(on) => {
@@ -3353,7 +3377,7 @@ impl App {
                 let painter = ui.painter().clone();
                 self.paint_background(ctx, &painter, layout);
                 self.paint_header(&painter, layout);
-                self.paint_board(ctx, &painter, layout);
+                self.paint_board(ctx, ui, &painter, layout);
                 self.paint_captured(&painter, layout);
                 if !self.started && !self.review {
                     self.paint_start_frost(ui, &painter, layout);
@@ -3531,7 +3555,13 @@ impl App {
         }
     }
 
-    fn paint_board(&mut self, ctx: &egui::Context, painter: &egui::Painter, layout: &Layout) {
+    fn paint_board(
+        &mut self,
+        ctx: &egui::Context,
+        ui: &mut egui::Ui,
+        painter: &egui::Painter,
+        layout: &Layout,
+    ) {
         // До старта на доске идёт демонстрационная партия ИИ против ИИ.
         // В просмотре показываем разбираемую партию, а не демонстрацию.
         let g = if self.started || self.review {
@@ -3876,6 +3906,36 @@ impl App {
             }
         }
 
+        // Сеть: отметка выбранной фигуры соперника. Как за доской — видно,
+        // какой фигурой он взялся ходить, но не куда.
+        if self.mode == Mode::Network && g.trans == 0.0 {
+            if let Some(sq) = self.peer_picked {
+                if let Some(piece) = g.piece_at(sq) {
+                    let center = layout.square_rect(sq).center();
+                    let size = layout.cell * 1.08;
+                    glow_dot(painter, center, layout.cell * 0.46, pal.accent, 0.26);
+                    if phase == Phase::Chess {
+                        if let Some(art) = self.piece_tex.get(piece.side, piece.kind) {
+                            let rect = Rect::from_center_size(center, Vec2::splat(size * 0.82));
+                            let uv = Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0));
+                            painter.image(
+                                art.mask.id(),
+                                rect,
+                                uv,
+                                alpha(Color32::from_rgb(236, 232, 244), 0.32),
+                            );
+                        }
+                    } else {
+                        painter.circle_filled(
+                            center,
+                            layout.cell * 0.40,
+                            alpha(Color32::WHITE, 0.16),
+                        );
+                    }
+                }
+            }
+        }
+
         // Срубленная фигура плавно тает. В шахматах клетка взятия совпадает
         // с клеткой назначения, поэтому призрак рисуем поверх фигур:
         // атакующий постепенно проявляется сквозь исчезающего противника.
@@ -4167,44 +4227,135 @@ impl App {
 
         // пауза
         if g.paused && !g.is_over() {
-            painter.rect_filled(layout.board, 10.0, Color32::from_black_alpha(130));
-            let pill = Rect::from_center_size(layout.board.center(), Vec2::new(470.0, 104.0));
-            rr(
-                painter,
-                pill,
+            // В сети с включённой галкой на паузе доступен чат: 5 строк.
+            let chat = self.mode == Mode::Network && self.net_chat_in_pause;
+            // Как в предигровом режиме: лёгкая вуаль, а не плотная заливка.
+            painter.rect_filled(
+                layout.board,
+                10.0,
+                Color32::from_black_alpha(if chat { 110 } else { 84 }),
+            );
+            let panel = if chat {
+                Rect::from_center_size(layout.board.center(), Vec2::new(520.0, 300.0))
+            } else {
+                Rect::from_center_size(layout.board.center(), Vec2::new(380.0, 80.0))
+            };
+            painter.rect_filled(
+                panel,
                 18.0,
-                Color32::from_rgb(23, 21, 33),
-                Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.12)),
+                Color32::from_rgba_unmultiplied(20, 18, 28, if chat { 214 } else { 152 }),
+            );
+            painter.rect_stroke(
+                panel,
+                18.0,
+                Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
+                egui::StrokeKind::Inside,
             );
             let title = "ПАУЗА";
-            let tw = art::spaced_width(painter, title, 22.0, 6.0);
+            let title_size = if chat { 18.0 } else { 16.0 };
+            let tw = art::spaced_width(painter, title, title_size, 5.0);
             spaced_text(
                 painter,
-                Pos2::new(pill.center().x - tw * 0.5, pill.top() + 24.0),
+                Pos2::new(panel.center().x - tw * 0.5, panel.top() + 14.0),
                 title,
-                22.0,
+                title_size,
                 pal.text,
-                6.0,
+                5.0,
             );
-            let hint = if self.net_left {
-                i18n::tr("Соперник вышел из игры").to_string()
-            } else {
-                match self.pause_side {
-                    Some(side) if self.mode == Mode::Network => i18n::trf(
-                        "Пауза · {side} · Space — продолжить",
-                        &[("side", &side_word(side))],
-                    ),
-                    _ => i18n::tr("Space (клавиша пробел) — продолжить партию").to_string(),
+            if chat {
+                // последние пять сообщений чата
+                let mut cy = panel.top() + 46.0;
+                let lines: Vec<(String, bool)> = self
+                    .net_chat
+                    .iter()
+                    .rev()
+                    .take(5)
+                    .map(|(msg, mine, _)| (msg.clone(), *mine))
+                    .collect();
+                for (msg, mine) in lines.iter().rev() {
+                    let prefix = if *mine {
+                        i18n::tr("вы").to_string()
+                    } else {
+                        i18n::tr("соперник").to_string()
+                    };
+                    let line = format!("{}: {}", prefix, msg);
+                    let color = if *mine { pal.accent } else { pal.text };
+                    text_fit(
+                        painter,
+                        Pos2::new(panel.left() + 16.0, cy),
+                        &line,
+                        panel.width() - 32.0,
+                        11.5,
+                        color,
+                    );
+                    cy += 18.0;
                 }
-            };
-            text(
-                painter,
-                Pos2::new(pill.center().x, pill.top() + 64.0),
-                Align2::CENTER_CENTER,
-                &hint,
-                12.5,
-                alpha(pal.text_dim, 0.95),
-            );
+                // ввод: поле и кнопка
+                let input = Rect::from_min_size(
+                    Pos2::new(panel.left() + 16.0, panel.bottom() - 48.0),
+                    Vec2::new(panel.width() - 32.0 - 92.0, 30.0),
+                );
+                rr(
+                    painter,
+                    input,
+                    8.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
+                );
+                let field = egui::TextEdit::singleline(&mut self.net_chat_input)
+                    .font(FontId::proportional(12.5))
+                    .text_color(pal.text)
+                    .frame(false)
+                    .hint_text(i18n::tr("сообщение…"));
+                let resp = ui.put(input.shrink2(Vec2::new(8.0, 0.0)), field);
+                let send = Rect::from_min_size(
+                    Pos2::new(input.right() + 8.0, input.top() + 1.0),
+                    Vec2::new(84.0, 28.0),
+                );
+                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter))
+                    && self.pause_chat_focused;
+                let clicked = button(ui, send, "Отправить", false, &pal, 11.0);
+                self.pause_chat_focused = resp.has_focus();
+                if clicked || enter {
+                    // Отправляем вручную: &self.game занят ниже по функции,
+                    // поэтому вызов net_chat_send() здесь не проходит по заимствованиям.
+                    let text = self.net_chat_input.trim().to_string();
+                    if !text.is_empty() {
+                        self.net_chat_input.clear();
+                        self.net_chat
+                            .push((text.clone(), true, std::time::Instant::now()));
+                        self.net_send(net::OutMsg::Chat(text));
+                    }
+                }
+                text_fit(
+                    painter,
+                    Pos2::new(panel.left() + 16.0, panel.bottom() - 14.0),
+                    "Space (клавиша пробел) — продолжить партию",
+                    panel.width() - 32.0,
+                    10.5,
+                    alpha(pal.text_dim, 0.9),
+                );
+            } else {
+                let hint = if self.net_left {
+                    i18n::tr("Соперник вышел из игры").to_string()
+                } else {
+                    match self.pause_side {
+                        Some(side) if self.mode == Mode::Network => i18n::trf(
+                            "Пауза · {side} · Space — продолжить",
+                            &[("side", &side_word(side))],
+                        ),
+                        _ => i18n::tr("Space (клавиша пробел) — продолжить партию").to_string(),
+                    }
+                };
+                text(
+                    painter,
+                    Pos2::new(panel.center().x, panel.bottom() - 26.0),
+                    Align2::CENTER_CENTER,
+                    &hint,
+                    11.5,
+                    alpha(pal.text_dim, 0.95),
+                );
+            }
         }
 
         // сумеречный переход: волна от центра
@@ -6293,6 +6444,18 @@ impl App {
             }
         }
         ly += 46.0;
+        if self.net_enabled {
+            let chat_chip = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 30.0));
+            let label = if self.net_chat_in_pause {
+                "Чат в окне паузы: да"
+            } else {
+                "Чат в окне паузы: нет"
+            };
+            if chip(ui, chat_chip, label, self.net_chat_in_pause, &pal) {
+                self.net_chat_in_pause = !self.net_chat_in_pause;
+            }
+            ly += 38.0;
+        }
         text_fit(
             painter,
             Pos2::new(x, ly),
@@ -9263,6 +9426,14 @@ impl eframe::App for App {
             }
         }
         self.net_poll();
+        // Сопернику видно, какую фигуру мы взяли в руку (без траектории хода).
+        if self.mode == Mode::Network && self.net_active() {
+            let cur = self.game.selected;
+            if cur != self.net_pick_sent {
+                self.net_pick_sent = cur;
+                self.net_send(net::OutMsg::Picked(cur));
+            }
+        }
         if self.net_wait > 0.0 {
             self.net_wait -= dt;
             // автоматическое восстановление: гость долбится сам,

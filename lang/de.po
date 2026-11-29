@@ -1483,3 +1483,9 @@ msgstr "Pause · {side}"
 
 msgid "Пауза · {side} · Space — продолжить"
 msgstr "Pause · {side} · Space zum Fortsetzen"
+
+msgid "Чат в окне паузы: да"
+msgstr "Chat im Pausenfenster: an"
+
+msgid "Чат в окне паузы: нет"
+msgstr "Chat im Pausenfenster: aus"

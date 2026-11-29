@@ -66,6 +66,13 @@ const MSG_PING: u8 = 12;
 // Личность игрока
 // ---------------------------------------------------------------------------
 
+/// Имя компьютера: по нему отличаем копии игры на разных машинах.
+fn machine_name() -> String {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_else(|_| "unknown".into())
+}
+
 /// Постоянная личность: пара ключей Noise и короткий ID.
 #[derive(Clone)]
 pub struct Identity {
@@ -81,17 +88,55 @@ impl Identity {
     /// Загружает ключи из `net/keys.bin` рядом с игрой или создаёт их.
     /// ID выводится из ключа, поэтому отдельного файла ID не нужно.
     pub fn load_or_create(dir: &PathBuf) -> Identity {
-        if let Ok(bytes) = std::fs::read(dir.join("keys.bin")) {
-            if bytes.len() == 64 {
-                let mut private = [0u8; 32];
-                let mut public = [0u8; 32];
-                private.copy_from_slice(&bytes[..32]);
-                public.copy_from_slice(&bytes[32..]);
-                if let Some(id) = id_from_public(&public) {
-                    return Identity { private, public, id };
-                }
+        Self::load_or_create_for(dir, &machine_name())
+    }
+
+    /// То же, но с явным именем машины. Если папку игры скопировали на другой
+    /// компьютер вместе с `net/keys.bin`, у обеих копий оказался бы один ID —
+    /// и в поиске соперника они не увидели бы друг друга. Поэтому ключи,
+    /// созданные на другой машине, заменяются новыми.
+    fn load_or_create_for(dir: &PathBuf, machine: &str) -> Identity {
+        let marker = dir.join("machine.txt");
+        let marker_machine = std::fs::read_to_string(&marker).ok();
+        let same_machine = marker_machine
+            .as_deref()
+            .map(|s| s.trim() == machine)
+            .unwrap_or(false); // без метки не знаем, чьи это ключи — создаём новые
+        if same_machine {
+            if let Some(id) = Self::read_keys(dir) {
+                let _ = std::fs::create_dir_all(dir);
+                let _ = std::fs::write(&marker, machine);
+                return id;
             }
+        } else if let Some(old) = marker_machine {
+            crate::logging::startup(&format!(
+                "сеть: ключи созданы на другой машине ({}) — создаю новый ID",
+                old.trim()
+            ));
+        } else if dir.join("keys.bin").exists() {
+            crate::logging::startup("сеть: у ключей нет метки машины — создаю новый ID");
         }
+        let id = Self::generate_keys(dir);
+        let _ = std::fs::create_dir_all(dir);
+        let _ = std::fs::write(&marker, machine);
+        crate::logging::startup(&format!("сеть: мой ID {}", id.id_display()));
+        id
+    }
+
+    fn read_keys(dir: &PathBuf) -> Option<Identity> {
+        let bytes = std::fs::read(dir.join("keys.bin")).ok()?;
+        if bytes.len() != 64 {
+            return None;
+        }
+        let mut private = [0u8; 32];
+        let mut public = [0u8; 32];
+        private.copy_from_slice(&bytes[..32]);
+        public.copy_from_slice(&bytes[32..]);
+        let id = id_from_public(&public)?;
+        Some(Identity { private, public, id })
+    }
+
+    fn generate_keys(dir: &PathBuf) -> Identity {
         let params: snow::params::NoiseParams =
             NOISE_PATTERN.parse().expect("известный шаблон Noise");
         let kp = Builder::new(params)
@@ -264,6 +309,8 @@ fn discovery_loop(
             .collect::<Vec<_>>()
             .join(", ")
     ));
+    let my_ip = local_ip();
+    let mut warned_clone = false;
     let mut last_beacon = Instant::now() - BEACON_EVERY;
     let mut last_prune = Instant::now();
     let mut buf = [0u8; 128];
@@ -282,6 +329,18 @@ fn discovery_loop(
             match socket.recv_from(&mut buf) {
                 Ok((n, src)) => {
                     if let Some((id, port)) = parse_beacon(&buf[..n]) {
+                        if id == my_id && !warned_clone {
+                            // Тот же ID с чужого адреса — ключи скопированы
+                            // с другой машины. Такой соперник не появится в
+                            // списке, поэтому пишем подсказку в лог.
+                            let own = my_ip.map(std::net::IpAddr::V4);
+                            if own != Some(src.ip()) && !src.ip().is_loopback() {
+                                warned_clone = true;
+                                crate::logging::startup(&format!(
+                                    "сеть: на адресе {src} тот же ID — ключи скопированы с другой машины"
+                                ));
+                            }
+                        }
                         if id != my_id {
                             let addr = SocketAddr::new(src.ip(), port);
                             let fresh = {
@@ -366,7 +425,9 @@ pub struct Greeting {
 }
 
 fn encode_greeting(g: &Greeting) -> Vec<u8> {
-    let code = rulecode::encode(&g.rules);
+    // Код правил для рукопожатия — ровно 8 символов без дефиса:
+    // decode_greeting читает 8 байт, а rulecode::encode отдаёт "XXXX-XXXX".
+    let code = rulecode::encode(&g.rules).replace('-', "");
     let mut b = Vec::with_capacity(21 + MAX_TEXT);
     b.push(GREETING_VERSION);
     b.extend_from_slice(g.id.as_bytes());
@@ -1222,5 +1283,57 @@ fn session_loop(
             }
         }
         thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_rules() -> rulecode::Rules {
+        let game = crate::game::Game::new(60.0);
+        rulecode::Rules::from_game(&game)
+    }
+
+    #[test]
+    fn greeting_roundtrip() {
+        let rules = sample_rules();
+        let g = Greeting {
+            id: "ABCD1234".into(),
+            rules,
+            text: "привет".into(),
+        };
+        let bytes = encode_greeting(&g);
+        let back = decode_greeting(&bytes).expect("приветствие читается");
+        assert_eq!(back.id, g.id);
+        assert_eq!(back.text, g.text);
+        assert_eq!(back.rules, rules);
+    }
+
+    #[test]
+    fn beacon_roundtrip() {
+        let bytes = encode_beacon("ABCD1234", TCP_PORT);
+        let (id, port) = parse_beacon(&bytes).expect("маяк читается");
+        assert_eq!(id, "ABCD1234");
+        assert_eq!(port, TCP_PORT);
+    }
+
+    #[test]
+    fn cloned_keys_get_new_identity() {
+        let dir = std::env::temp_dir().join(format!(
+            "shatmat-net-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let a = Identity::load_or_create_for(&dir, "PC-A");
+        let b = Identity::load_or_create_for(&dir, "PC-B");
+        assert_ne!(a.id, b.id, "копия ключей на другой машине даёт новый ID");
+        let c = Identity::load_or_create_for(&dir, "PC-B");
+        assert_eq!(b.id, c.id, "повторный запуск на той же машине сохраняет ID");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

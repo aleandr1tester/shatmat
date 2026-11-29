@@ -203,7 +203,10 @@ can be disabled in the **Mate · trajectories** setting.
   opponent pastes the code into the connect field: the game finds the peer
   on the network and shows their rules in advance. The connection
   is encrypted (Noise_XX + ChaCha20-Poly1305); keys live in `keys.bin` next
-  to the game. The host plays White and sets the rules — the opponent receives
+  to the game. If you copy the game folder to another computer, fresh keys
+  are created automatically — the second machine gets its own ID, otherwise
+  two copies with the same key would never find each other.
+  The host plays White and sets the rules — the opponent receives
   them as a code when connecting. Before the game there is a short greeting,
   during it — a chat (lives 60 seconds and is never logged). Moves are checked
   against a position hash: if they diverge, the game stops. The connection

@@ -10756,7 +10756,7 @@ fn button_resp(
             Stroke::new(1.0_f32, alpha(Color32::WHITE, if hovered { 0.16 } else { 0.13 })),
         )
     };
-    rr(ui.painter(), rect, 10.0, bg, stroke);
+    rr(ui.painter(), rect, 9.0, bg, stroke);
     // Длинные переводы (немецкий, турецкий) поджимаем, чтобы текст не
     // выходил за кнопку.
     let label = i18n::tr_owned(label.to_string());
@@ -10829,7 +10829,7 @@ fn button_gear(
             Stroke::new(1.0_f32, alpha(Color32::WHITE, if hovered { 0.16 } else { 0.13 })),
         )
     };
-    rr(ui.painter(), rect, 10.0, bg, stroke);
+    rr(ui.painter(), rect, 9.0, bg, stroke);
     let label = i18n::tr_owned(label.to_string());
     let mut font = font;
     let icon_r = 7.0;
@@ -10948,7 +10948,7 @@ fn chip(ui: &mut egui::Ui, rect: Rect, label: &str, selected: bool, pal: &Palett
     } else {
         (alpha(Color32::WHITE, 0.03), alpha(pal.text_dim, 0.9), Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.06)))
     };
-    rr(ui.painter(), rect, 8.0, bg, stroke);
+    rr(ui.painter(), rect, 9.0, bg, stroke);
     let label = i18n::tr_owned(label.to_string());
     let mut galley = ui
         .painter()

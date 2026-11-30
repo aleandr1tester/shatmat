@@ -7158,10 +7158,10 @@ impl App {
                     Pos2::new(right_x, ry),
                     right_w,
                     &i18n::tr_owned("Наследуется от хоста: у соперника будет так же.".to_string()),
-                    11.5,
+                    11.0,
                     alpha(pal.accent, 0.9),
                 );
-                ry += h + 6.0;
+                ry += h + 5.0;
             }
             let h = wrapped_text(
                 painter,
@@ -7171,16 +7171,16 @@ impl App {
                     "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии."
                         .to_string(),
                 ),
-                11.5,
+                11.0,
                 alpha(pal.text_dim, 0.95),
             );
-            ry += h + 4.0;
+            ry += h + 3.0;
             let h = wrapped_text(
                 painter,
                 Pos2::new(right_x, ry),
                 right_w,
                 &i18n::tr_owned("Подключившийся игрок их наследует.".to_string()),
-                11.5,
+                11.0,
                 alpha(pal.text_dim, 0.95),
             );
             ry += h + 10.0;

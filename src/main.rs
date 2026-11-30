@@ -1674,6 +1674,8 @@ pub struct App {
     pause_chat_focused: bool,
     /// Прокрутка ленты чата на паузе: от низа (0) вверх.
     pause_chat_scroll: f32,
+    /// Кеш фоновой текстуры плашки паузы: ключ цветов + сама текстура.
+    pause_grad: Option<(u64, egui::TextureHandle)>,
     /// Отсчёт до отправки часов хоста гостю, с.
     net_clock_t: f32,
     /// Демонстрация: прокрутить настройки к низу (для скриншотов).
@@ -1939,6 +1941,7 @@ impl App {
             net_chat_in_pause: false,
             pause_chat_focused: false,
             pause_chat_scroll: 0.0,
+            pause_grad: None,
             net_clock_t: 0.0,
             demo_scroll_bottom: false,
             net_pending_hash: None,
@@ -3584,7 +3587,7 @@ impl App {
             let pill = Rect::from_center_size(
                 layout.board.center(),
                 if chat_here {
-                    Vec2::new(520.0, 310.0)
+                    Vec2::new(520.0, 160.0)
                 } else {
                     Vec2::new(380.0, 92.0)
                 },
@@ -3811,6 +3814,61 @@ impl App {
         } else {
             None
         }
+    }
+
+    /// Фон плашки паузы: диагональный градиент (левый верх → правый низ)
+    /// с мягкими скруглёнными углами. Рисуется в маленькую текстуру и
+    /// кешируется: так нет швов между полосами и работает прозрачность.
+    fn pause_gradient(
+        ctx: &egui::Context,
+        cache: &mut Option<(u64, egui::TextureHandle)>,
+        top: Color32,
+        bottom: Color32,
+        opacity: f32,
+    ) -> egui::TextureHandle {
+        let pack = |c: Color32| u32::from_le_bytes(c.to_array()) as u64;
+        let key = (pack(top) << 32)
+            ^ pack(bottom)
+            ^ ((opacity * 1000.0) as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        if let Some((k, tex)) = cache {
+            if *k == key {
+                return tex.clone();
+            }
+        }
+        const W: usize = 256;
+        const H: usize = 80;
+        // радиус скругления в пикселях текстуры: 20 px при ширине 520.
+        let r = 10.0_f32;
+        let (wf, hf) = (W as f32, H as f32);
+        let mut pixels = Vec::with_capacity(W * H);
+        for y in 0..H {
+            for x in 0..W {
+                let u = x as f32 + 0.5;
+                let v = y as f32 + 0.5;
+                // расстояние до скруглённого прямоугольника
+                let cx = u.clamp(r, wf - r);
+                let cy = v.clamp(r, hf - r);
+                let d = ((u - cx).powi(2) + (v - cy).powi(2)).sqrt() - r;
+                let coverage = (0.5 - d).clamp(0.0, 1.0);
+                // диагональ: от левого верхнего угла к правому нижнему
+                let t = ((u / wf) * 0.45 + (v / hf) * 0.55).clamp(0.0, 1.0);
+                let c = mix(top, bottom, t);
+                let a = opacity * coverage;
+                pixels.push(Color32::from_rgba_unmultiplied(
+                    c.r(),
+                    c.g(),
+                    c.b(),
+                    (a * 255.0).round() as u8,
+                ));
+            }
+        }
+        let image = egui::ColorImage {
+            size: [W, H],
+            pixels,
+        };
+        let tex = ctx.load_texture("pause_gradient", image, egui::TextureOptions::LINEAR);
+        *cache = Some((key, tex.clone()));
+        tex
     }
 
     fn paint_board(
@@ -4495,37 +4553,51 @@ impl App {
                 }),
             );
             let panel = if chat {
-                Rect::from_center_size(layout.board.center(), Vec2::new(520.0, 310.0))
+                // Половина прежней высоты: заголовок, несколько строк чата
+                // и поле ввода. Всё, что не влезло, листается бегунком.
+                Rect::from_center_size(layout.board.center(), Vec2::new(520.0, 160.0))
             } else {
                 Rect::from_center_size(layout.board.center(), Vec2::new(380.0, 92.0))
             };
-            // Плашка как в предигровом режиме: полупрозрачная тонированная
-            // подложка, акцентная рамка и мягкая тень под ней.
+            // Плашка как в предигровом режиме: мягкая тень под ней.
             painter.rect_filled(
                 panel.translate(Vec2::new(0.0, 10.0)),
                 20.0,
                 Color32::from_black_alpha(48),
             );
-            rr(
-                painter,
+            // Фон — тот же градиент, что у фона игры: во время сумерек цвета
+            // фаз смешиваются точно так же, как фон за доской.
+            let next_pal = Palette::for_phase(g.phase.other());
+            let mixed = blend(pal, next_pal, smooth(g.trans) * 0.7);
+            let tex = Self::pause_gradient(
+                ctx,
+                &mut self.pause_grad,
+                mixed.bg_top,
+                mixed.bg_bottom,
+                if chat {
+                    PAUSE_CHAT_ALPHA
+                } else {
+                    PAUSE_PLAQUE_ALPHA
+                },
+            );
+            painter.image(
+                tex.id(),
+                panel,
+                Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)),
+                Color32::WHITE,
+            );
+            painter.rect_stroke(
                 panel,
                 20.0,
-                alpha(
-                    mix(Color32::from_rgb(10, 12, 20), pal.accent, 0.18),
-                    if chat {
-                        PAUSE_CHAT_ALPHA
-                    } else {
-                        PAUSE_PLAQUE_ALPHA
-                    },
-                ),
                 Stroke::new(1.0_f32, alpha(pal.accent, 0.34)),
+                egui::StrokeKind::Inside,
             );
             // Заголовок — того же кегля и с той же тенью, что у предигровой плашки.
             let title = "Пауза";
             let title_pos = Pos2::new(
                 panel.center().x,
                 if chat {
-                    panel.top() + 34.0
+                    panel.top() + 24.0
                 } else {
                     panel.center().y - 14.0
                 },
@@ -4548,8 +4620,8 @@ impl App {
                 // Лента сообщений: переносим по словам и прокручиваем,
                 // а не сжимаем шрифт под ширину панели.
                 let msg_rect = Rect::from_min_max(
-                    Pos2::new(panel.left() + 16.0, panel.top() + 58.0),
-                    Pos2::new(panel.right() - 26.0, panel.bottom() - 56.0),
+                    Pos2::new(panel.left() + 16.0, panel.top() + 44.0),
+                    Pos2::new(panel.right() - 26.0, panel.bottom() - 46.0),
                 );
                 let font = FontId::proportional(11.5);
                 let mut galleys = Vec::new();
@@ -4614,8 +4686,8 @@ impl App {
                 }
                 // ввод: поле и кнопка
                 let input = Rect::from_min_size(
-                    Pos2::new(panel.left() + 16.0, panel.bottom() - 48.0),
-                    Vec2::new(panel.width() - 32.0 - 92.0, 30.0),
+                    Pos2::new(panel.left() + 16.0, panel.bottom() - 40.0),
+                    Vec2::new(panel.width() - 32.0 - 92.0, 28.0),
                 );
                 rr(
                     painter,
@@ -4642,7 +4714,7 @@ impl App {
                     );
                 }
                 let send = Rect::from_min_size(
-                    Pos2::new(input.right() + 8.0, input.top() + 1.0),
+                    Pos2::new(input.right() + 8.0, input.top()),
                     Vec2::new(84.0, 28.0),
                 );
                 let enter = ui.input(|i| i.key_pressed(egui::Key::Enter))

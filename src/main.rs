@@ -1664,6 +1664,8 @@ pub struct App {
     pause_chat_focused: bool,
     /// Отсчёт до отправки часов хоста гостю, с.
     net_clock_t: f32,
+    /// Демонстрация: прокрутить настройки к низу (для скриншотов).
+    demo_scroll_bottom: bool,
     /// Хеш соперника, пришедший раньше отложенного сумерками хода.
     net_pending_hash: Option<u64>,
     /// Режим «по сети» включён в настройках — до этого чип скрыт.
@@ -1925,6 +1927,7 @@ impl App {
             net_chat_in_pause: false,
             pause_chat_focused: false,
             net_clock_t: 0.0,
+            demo_scroll_bottom: false,
             net_pending_hash: None,
             net_enabled: matches!(demo.as_deref(), Some("net") | Some("lobby_net")),
         };
@@ -1973,7 +1976,7 @@ impl App {
             app.settings = true;
             app.net_enabled = true;
             app.net_chat_in_pause = true;
-            app.settings_scroll = 10000.0;
+            app.demo_scroll_bottom = true;
         }
         if demo.as_deref() == Some("guide_inter") {
             // Скриншоты: интерактивный гид с демонстрацией смены природы.
@@ -7144,36 +7147,40 @@ impl App {
                 self.net_host_black = !self.net_host_black;
             }
             ry += 34.0;
+            // Подсказки одним кеглем, с переносом строк: так читается ровнее,
+            // чем сжатый до ширины колонки мелкий текст.
             if self.net_chat_in_pause {
-                text_fit(
+                let h = wrapped_text(
                     painter,
                     Pos2::new(right_x, ry),
-                    "Наследуется от хоста: у соперника будет так же.",
                     right_w,
-                    10.5,
-                    alpha(pal.accent, 0.85),
+                    &i18n::tr_owned("Наследуется от хоста: у соперника будет так же.".to_string()),
+                    11.5,
+                    alpha(pal.accent, 0.9),
                 );
-                ry += 15.0;
+                ry += h + 6.0;
             }
-            ry += 2.0;
-            text_fit(
+            let h = wrapped_text(
                 painter,
                 Pos2::new(right_x, ry),
-                "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии.",
                 right_w,
-                10.5,
+                &i18n::tr_owned(
+                    "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии."
+                        .to_string(),
+                ),
+                11.5,
                 alpha(pal.text_dim, 0.95),
             );
-            ry += 15.0;
-            text_fit(
+            ry += h + 4.0;
+            let h = wrapped_text(
                 painter,
                 Pos2::new(right_x, ry),
-                "Подключившийся игрок их наследует.",
                 right_w,
-                10.5,
+                &i18n::tr_owned("Подключившийся игрок их наследует.".to_string()),
+                11.5,
                 alpha(pal.text_dim, 0.95),
             );
-            ry += 18.0;
+            ry += h + 10.0;
         }
         if !self.net_enabled {
             text_fit(
@@ -9638,6 +9645,9 @@ impl eframe::App for App {
             }
         }
         let dt = ctx.input(|i| i.stable_dt).min(0.1);
+        if self.demo_scroll_bottom && self.settings {
+            self.settings_scroll = self.settings_content_h;
+        }
         self.time += dt;
         if !self.perf_logged {
             self.perf_frames += 1;

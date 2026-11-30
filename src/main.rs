@@ -26,6 +26,16 @@ use game::{Game, Kind, Move, Phase, Piece, Side, Square};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+// ---------------------------------------------------------------------------
+// Вид плашки паузы — правится здесь.
+// Плотность подложки (0.0 — прозрачная, 1.0 — непрозрачная):
+const PAUSE_PLAQUE_ALPHA: f32 = 0.60;
+/// То же для паузы с чатом: под ней текст сообщений, нужна плотнее.
+const PAUSE_CHAT_ALPHA: f32 = 0.80;
+/// Затемнение доски под плашкой (альфа чёрного поверх поля):
+const PAUSE_VEIL_ALPHA: u8 = 84;
+const PAUSE_CHAT_VEIL_ALPHA: u8 = 110;
+
 /// Как показывать срубленные фигуры по бокам доски.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum CapturedView {
@@ -4478,7 +4488,11 @@ impl App {
             painter.rect_filled(
                 layout.board,
                 10.0,
-                Color32::from_black_alpha(if chat { 110 } else { 84 }),
+                Color32::from_black_alpha(if chat {
+                    PAUSE_CHAT_VEIL_ALPHA
+                } else {
+                    PAUSE_VEIL_ALPHA
+                }),
             );
             let panel = if chat {
                 Rect::from_center_size(layout.board.center(), Vec2::new(520.0, 310.0))
@@ -4498,7 +4512,11 @@ impl App {
                 20.0,
                 alpha(
                     mix(Color32::from_rgb(10, 12, 20), pal.accent, 0.18),
-                    if chat { 0.92 } else { 0.60 },
+                    if chat {
+                        PAUSE_CHAT_ALPHA
+                    } else {
+                        PAUSE_PLAQUE_ALPHA
+                    },
                 ),
                 Stroke::new(1.0_f32, alpha(pal.accent, 0.34)),
             );

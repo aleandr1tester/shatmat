@@ -6656,7 +6656,7 @@ impl App {
         if font_name.chars().count() > 28 {
             font_name = font_name.chars().take(27).collect::<String>() + "…";
         }
-        let font_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 34.0));
+        let font_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 36.0));
         let font_label = i18n::trf("Шрифт: {name}", &[("name", &font_name)]);
         if button(
             ui,
@@ -6671,7 +6671,7 @@ impl App {
                 fonts::apply(ui.ctx(), &self.font_faces, self.font_index);
             }
         }
-        ly += 40.0;
+        ly += 42.0;
         text_fit(
             painter,
             Pos2::new(x, ly),
@@ -7343,7 +7343,7 @@ impl App {
         ry += 16.0;
         group_title(painter, right_x, ry, "Сеть", pal.accent);
         ry += 18.0;
-        let net_btn = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 40.0));
+        let net_btn = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 36.0));
         let net_label = if self.net_enabled {
             "Сетевая игра: включена"
         } else {
@@ -7368,7 +7368,7 @@ impl App {
                 self.mode = Mode::Hotseat;
             }
         }
-        ry += 46.0;
+        ry += 42.0;
         if self.net_enabled {
             let chat_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 30.0));
             let label = if self.net_chat_in_pause {
@@ -7512,9 +7512,9 @@ impl App {
         let upd_btn = Rect::from_min_size(
             Pos2::new(
                 card.right() - pad - 160.0 - 8.0 - 168.0,
-                card.bottom() - pad - 42.0,
+                card.bottom() - pad - 36.0,
             ),
-            Vec2::new(168.0, 42.0),
+            Vec2::new(168.0, 36.0),
         );
         if button(
             ui,
@@ -7532,10 +7532,10 @@ impl App {
         }
 
         let close = Rect::from_min_size(
-            Pos2::new(card.right() - pad - 160.0, card.bottom() - pad - 42.0),
-            Vec2::new(160.0, 42.0),
+            Pos2::new(card.right() - pad - 160.0, card.bottom() - pad - 36.0),
+            Vec2::new(160.0, 36.0),
         );
-        if button(ui, close, "Готово", true, &pal, 14.0) {
+        if button(ui, close, "Готово", true, &pal, 13.5) {
             self.settings = false;
         }
 
@@ -8700,11 +8700,11 @@ impl App {
             );
         }
 
-        let btn_y = card.bottom() - 56.0;
+        let btn_y = card.bottom() - 52.0;
         let gap = 8.0;
         let bw = (w - gap) / 2.0;
-        let send = Rect::from_min_size(Pos2::new(x, btn_y), Vec2::new(bw, 40.0));
-        let copy = Rect::from_min_size(Pos2::new(x + bw + gap, btn_y), Vec2::new(bw, 40.0));
+        let send = Rect::from_min_size(Pos2::new(x, btn_y), Vec2::new(bw, 36.0));
+        let copy = Rect::from_min_size(Pos2::new(x + bw + gap, btn_y), Vec2::new(bw, 36.0));
         let can_send = !self.report_sending;
         let send_label = if self.report_sending {
             i18n::tr("Отправляю…")

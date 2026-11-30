@@ -3593,6 +3593,8 @@ impl App {
                 layout.board.center(),
                 if chat_here {
                     Vec2::new(520.0, 160.0)
+                } else if self.net_left {
+                    Vec2::new(380.0, 74.0)
                 } else {
                     Vec2::new(380.0, 92.0)
                 },
@@ -4561,6 +4563,9 @@ impl App {
                 // Половина прежней высоты: заголовок, несколько строк чата
                 // и поле ввода. Всё, что не влезло, листается бегунком.
                 Rect::from_center_size(layout.board.center(), Vec2::new(520.0, 160.0))
+            } else if self.net_left {
+                // Одна строка без подписи: плашка ниже и с равными отступами.
+                Rect::from_center_size(layout.board.center(), Vec2::new(380.0, 74.0))
             } else {
                 Rect::from_center_size(layout.board.center(), Vec2::new(380.0, 92.0))
             };
@@ -4608,6 +4613,8 @@ impl App {
                 panel.center().x,
                 if chat {
                     panel.top() + 24.0
+                } else if self.net_left {
+                    panel.center().y
                 } else {
                     panel.center().y - 14.0
                 },

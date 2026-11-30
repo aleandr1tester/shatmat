@@ -1633,6 +1633,10 @@ pub struct App {
     update_state: updater::UpdateState,
     /// Наша сторона в сетевой партии.
     net_side: Option<Side>,
+    /// Мы хост (ждём соперника), а не подключившийся.
+    net_is_host: bool,
+    /// Хост играет чёрными: по умолчанию хост — белые.
+    net_host_black: bool,
     /// Ход, применённый локально, но ещё не отправленный (ждёт превращения).
     net_pending_move: Option<Move>,
     /// Ход соперника, пришедший во время сумерек: применяется после смены фазы.
@@ -1905,6 +1909,8 @@ impl App {
     update_check: None,
     update_state: updater::UpdateState::Idle,
             net_side: None,
+            net_is_host: false,
+            net_host_black: false,
             net_pending_move: None,
             net_pending_apply: None,
             net_rules: None,
@@ -1962,6 +1968,12 @@ impl App {
             app.guide_checkers = true;
             app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
+        }
+        if demo.as_deref() == Some("settings_net") {
+            app.settings = true;
+            app.net_enabled = true;
+            app.net_chat_in_pause = true;
+            app.settings_scroll = 10000.0;
         }
         if demo.as_deref() == Some("guide_inter") {
             // Скриншоты: интерактивный гид с демонстрацией смены природы.
@@ -2524,6 +2536,9 @@ impl App {
         if self.net_chat_in_pause {
             flags |= 1;
         }
+        if self.net_host_black {
+            flags |= 2;
+        }
         flags
     }
 
@@ -2663,6 +2678,7 @@ impl App {
             net.close_session(reason);
         }
         self.net_side = None;
+        self.net_is_host = false;
         self.net_pending_move = None;
         self.net_pending_apply = None;
         self.net_pending_hash = None;
@@ -2696,7 +2712,27 @@ impl App {
                             ("rules", &rulecode::encode_compact(&rules)),
                         ],
                     );
-                    self.net_side = Some(role.side());
+                    // Хост задаёт сторону: по умолчанию он белые, но может
+                    // уступить белые сопернику. Гость наследует это решение.
+                    let host_black = if role == net::Role::Host {
+                        self.net_host_black
+                    } else {
+                        peer_settings & 2 != 0
+                    };
+                    self.net_host_black = host_black;
+                    self.net_is_host = role == net::Role::Host;
+                    let my_side = if role == net::Role::Host {
+                        if host_black {
+                            Side::Black
+                        } else {
+                            Side::White
+                        }
+                    } else if host_black {
+                        Side::White
+                    } else {
+                        Side::Black
+                    };
+                    self.net_side = Some(my_side);
                     self.mode = Mode::Network;
                     self.started = true;
                     self.game.paused = false;
@@ -7089,17 +7125,61 @@ impl App {
             if chip(ui, chat_chip, label, self.net_chat_in_pause, &pal) {
                 self.net_chat_in_pause = !self.net_chat_in_pause;
             }
-            ry += 38.0;
+            ry += 34.0;
+            let side_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 30.0));
+            let side_label = if self.net_host_black {
+                "Хост играет: чёрными"
+            } else {
+                "Хост играет: белыми"
+            };
+            // Гость в активном сеансе сторону не выбирает: её задал хост.
+            let can_choose_side = self.net_is_host || !self.net_active();
+            if chip(ui, side_chip, side_label, self.net_host_black, &pal) && can_choose_side {
+                self.net_host_black = !self.net_host_black;
+            }
+            ry += 34.0;
+            if self.net_chat_in_pause {
+                text_fit(
+                    painter,
+                    Pos2::new(right_x, ry),
+                    "Наследуется от хоста: у соперника будет так же.",
+                    right_w,
+                    10.5,
+                    alpha(pal.accent, 0.85),
+                );
+                ry += 15.0;
+            }
+            ry += 2.0;
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии.",
+                right_w,
+                10.5,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 15.0;
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                "Подключившийся игрок их наследует.",
+                right_w,
+                10.5,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 18.0;
         }
-        text_fit(
-            painter,
-            Pos2::new(right_x, ry),
-            "Соперники рядом — без сервера. Включите, чтобы появился режим «по сети».",
-            right_w,
-            11.0,
-            alpha(pal.text_dim, 0.95),
-        );
-        ry += 26.0;
+        if !self.net_enabled {
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                "Соперники рядом — без сервера. Включите, чтобы появился режим «по сети».",
+                right_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 26.0;
+        }
         }
 
             columns_end = ly.max(ry);
@@ -9644,7 +9724,7 @@ impl eframe::App for App {
         }
         // Хост — источник времени в партии: дважды в секунду отдаёт гостю
         // свои таймеры, чтобы у обоих часы и смена природы совпадали.
-        if self.mode == Mode::Network && self.net_active() && self.net_side == Some(Side::White) {
+        if self.mode == Mode::Network && self.net_active() && self.net_is_host {
             self.net_clock_t -= dt;
             if self.net_clock_t <= 0.0 {
                 self.net_clock_t = 0.5;
@@ -9665,8 +9745,8 @@ impl eframe::App for App {
                 self.net_retry -= dt;
                 if self.net_retry <= 0.0 {
                     self.net_retry = 4.0;
-                    let joiner = self.net_side == Some(Side::Black);
-                    let host = self.net_side == Some(Side::White);
+                    let joiner = !self.net_is_host;
+                    let host = self.net_is_host;
                     let addr = self.net_last_addr;
                     if let Some(net) = self.net.as_mut() {
                         if joiner && net.session().is_none() {

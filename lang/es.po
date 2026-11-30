@@ -1498,3 +1498,21 @@ msgstr "Ambos juegos deben estar en la misma red con el perfil de red «privada�
 
 msgid "Разрешение в брандмауэре: UDP 47772, TCP 47771."
 msgstr "Permiso en el cortafuegos: UDP 47772, TCP 47771."
+
+msgid "Наследуется от хоста: у соперника будет так же."
+msgstr "Se hereda del anfitrión: el rival lo tendrá igual."
+
+msgid "«Ждать соперника» — это хост: он задаёт правила, часы и настройки партии."
+msgstr "«Esperar al rival» le convierte en anfitrión: usted fija las reglas, el reloj y los ajustes."
+
+msgid "Подключившийся игрок их наследует."
+msgstr "El jugador que se conecta los hereda."
+
+msgid "Хост играет: белыми"
+msgstr "El anfitrión juega: blancas"
+
+msgid "Хост играет: чёрными"
+msgstr "El anfitrión juega: negras"
+
+msgid "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии."
+msgstr "«Esperar al rival» le convierte en anfitrión: fija reglas, reloj, lado y ajustes."

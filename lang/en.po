@@ -1498,3 +1498,21 @@ msgstr "Both games must be on the same network with the “private” network pr
 
 msgid "Разрешение в брандмауэре: UDP 47772, TCP 47771."
 msgstr "Firewall permission: UDP 47772, TCP 47771."
+
+msgid "Наследуется от хоста: у соперника будет так же."
+msgstr "Inherited from the host: the opponent will have the same."
+
+msgid "«Ждать соперника» — это хост: он задаёт правила, часы и настройки партии."
+msgstr "“Wait for opponent” makes you the host: you set the rules, the clock and the game settings."
+
+msgid "Подключившийся игрок их наследует."
+msgstr "The joining player inherits them."
+
+msgid "Хост играет: белыми"
+msgstr "Host plays: white"
+
+msgid "Хост играет: чёрными"
+msgstr "Host plays: black"
+
+msgid "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии."
+msgstr "“Wait for opponent” makes you the host: you set the rules, the clock, the side and the game settings."

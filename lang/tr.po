@@ -1498,3 +1498,21 @@ msgstr "İki oyun da aynı ağda ve «özel» ağ profilinde olmalı."
 
 msgid "Разрешение в брандмауэре: UDP 47772, TCP 47771."
 msgstr "Güvenlik duvarı izni: UDP 47772, TCP 47771."
+
+msgid "Наследуется от хоста: у соперника будет так же."
+msgstr "Sunucudan (host) devralınır: rakipte de aynı olur."
+
+msgid "«Ждать соперника» — это хост: он задаёт правила, часы и настройки партии."
+msgstr "«Rakibi bekle» sizi host yapar: kuralları, saati ve ayarları siz belirlersiniz."
+
+msgid "Подключившийся игрок их наследует."
+msgstr "Bağlanan oyuncu bunları devralır."
+
+msgid "Хост играет: белыми"
+msgstr "Host oynuyor: beyaz"
+
+msgid "Хост играет: чёрными"
+msgstr "Host oynuyor: siyah"
+
+msgid "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии."
+msgstr "«Rakibi bekle» sizi host yapar: kurallar, saat, taraf ve ayarlar sizin."

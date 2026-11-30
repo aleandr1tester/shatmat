@@ -1498,3 +1498,21 @@ msgstr "Beide Spiele müssen im selben Netz sein, Netzwerkprofil „Privat“."
 
 msgid "Разрешение в брандмауэре: UDP 47772, TCP 47771."
 msgstr "Firewall-Freigabe: UDP 47772, TCP 47771."
+
+msgid "Наследуется от хоста: у соперника будет так же."
+msgstr "Wird vom Host übernommen: beim Gegner ist es genauso."
+
+msgid "«Ждать соперника» — это хост: он задаёт правила, часы и настройки партии."
+msgstr "„Auf Gegner warten“ macht Sie zum Host: Sie bestimmen Regeln, Uhr und Spiel-Einstellungen."
+
+msgid "Подключившийся игрок их наследует."
+msgstr "Der beitretende Spieler übernimmt sie."
+
+msgid "Хост играет: белыми"
+msgstr "Host spielt: Weiß"
+
+msgid "Хост играет: чёрными"
+msgstr "Host spielt: Schwarz"
+
+msgid "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии."
+msgstr "„Auf Gegner warten“ macht Sie zum Host: Sie bestimmen Regeln, Uhr, Seite und Einstellungen."

@@ -1662,6 +1662,8 @@ pub struct App {
     net_chat_in_pause: bool,
     /// Фокус в поле чата на паузе — чтобы Space не снимал паузу во время набора.
     pause_chat_focused: bool,
+    /// Прокрутка ленты чата на паузе: от низа (0) вверх.
+    pause_chat_scroll: f32,
     /// Отсчёт до отправки часов хоста гостю, с.
     net_clock_t: f32,
     /// Демонстрация: прокрутить настройки к низу (для скриншотов).
@@ -1926,6 +1928,7 @@ impl App {
             net_pick_sent: None,
             net_chat_in_pause: false,
             pause_chat_focused: false,
+            pause_chat_scroll: 0.0,
             net_clock_t: 0.0,
             demo_scroll_bottom: false,
             net_pending_hash: None,
@@ -1971,6 +1974,32 @@ impl App {
             app.guide_checkers = true;
             app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
+        }
+        if demo.as_deref() == Some("pause") {
+            app.started = true;
+            app.game.paused = true;
+            app.pause_side = Some(Side::Black);
+            app.mode = Mode::Network;
+        }
+        if demo.as_deref() == Some("pausechat") {
+            app.started = true;
+            app.mode = Mode::Network;
+            app.net_chat_in_pause = true;
+            app.game.paused = true;
+            app.pause_side = Some(Side::Black);
+            app.peer_picked = Some((2, 7));
+            let now = std::time::Instant::now();
+            app.net_chat = vec![
+                ("отойду на минуту, поставь паузу".to_string(), false, now),
+                ("ок, поставил".to_string(), true, now),
+                (
+                    "как думаешь, что лучше — развивать коня или сразу давить пешкой на ферзевом фланге?".to_string(),
+                    false,
+                    now,
+                ),
+                ("давай сначала коня, потом посмотрим".to_string(), true, now),
+                ("хорошо".to_string(), false, now),
+            ];
         }
         if matches!(
             demo.as_deref(),
@@ -3540,7 +3569,16 @@ impl App {
             return;
         }
         if self.game.paused {
-            let pill = Rect::from_center_size(layout.board.center(), Vec2::new(470.0, 104.0));
+            // Размер плашки должен совпадать с той, что рисуется на доске.
+            let chat_here = self.mode == Mode::Network && self.net_chat_in_pause;
+            let pill = Rect::from_center_size(
+                layout.board.center(),
+                if chat_here {
+                    Vec2::new(520.0, 310.0)
+                } else {
+                    Vec2::new(380.0, 92.0)
+                },
+            );
             if pill.contains(pos) {
                 self.net_set_pause(false);
             }
@@ -3935,7 +3973,6 @@ impl App {
                 if let Some(piece) = g.piece_at(sq) {
                     let mut center = layout.square_rect(sq).center();
                     let mut size = base_size;
-                    let mut moving = false;
                     if let Some((from, to, t)) = anim {
                         if sq == to {
                             center = lerp_pos(
@@ -3944,14 +3981,10 @@ impl App {
                                 t,
                             );
                             size *= 1.0 + 0.06 * (std::f32::consts::PI * t).sin();
-                            moving = true;
                         }
                     }
                     if g.selected == Some(sq) && g.trans == 0.0 {
                         center.y -= layout.cell * 0.035;
-                    }
-                    if moving {
-                        glow_dot(painter, center, layout.cell * 0.34, pal.accent, 0.32);
                     }
                     if g.selected == Some(sq) {
                         glow_dot(
@@ -4132,7 +4165,9 @@ impl App {
                                 art.mask.id(),
                                 rect,
                                 uv,
-                                alpha(Color32::from_rgb(236, 232, 244), 0.32),
+                                // Тёмно-серый оттенок: фигура заметно «взята
+                                // в руку», но не выглядит выбеленной.
+                                alpha(Color32::from_rgb(122, 126, 138), 0.34),
                             );
                         }
                     } else {
@@ -4446,43 +4481,62 @@ impl App {
                 Color32::from_black_alpha(if chat { 110 } else { 84 }),
             );
             let panel = if chat {
-                Rect::from_center_size(layout.board.center(), Vec2::new(520.0, 300.0))
+                Rect::from_center_size(layout.board.center(), Vec2::new(520.0, 310.0))
             } else {
-                Rect::from_center_size(layout.board.center(), Vec2::new(380.0, 80.0))
+                Rect::from_center_size(layout.board.center(), Vec2::new(380.0, 92.0))
             };
+            // Плашка как в предигровом режиме: полупрозрачная тонированная
+            // подложка, акцентная рамка и мягкая тень под ней.
             painter.rect_filled(
-                panel,
-                18.0,
-                Color32::from_rgba_unmultiplied(20, 18, 28, if chat { 214 } else { 152 }),
+                panel.translate(Vec2::new(0.0, 10.0)),
+                20.0,
+                Color32::from_black_alpha(48),
             );
-            painter.rect_stroke(
-                panel,
-                18.0,
-                Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
-                egui::StrokeKind::Inside,
-            );
-            let title = "Пауза";
-            let title_size = if chat { 18.0 } else { 16.0 };
-            let tw = art::spaced_width(painter, title, title_size, 5.0);
-            spaced_text(
+            rr(
                 painter,
-                Pos2::new(panel.center().x - tw * 0.5, panel.top() + 14.0),
+                panel,
+                20.0,
+                alpha(
+                    mix(Color32::from_rgb(10, 12, 20), pal.accent, 0.18),
+                    if chat { 0.92 } else { 0.60 },
+                ),
+                Stroke::new(1.0_f32, alpha(pal.accent, 0.34)),
+            );
+            // Заголовок — того же кегля и с той же тенью, что у предигровой плашки.
+            let title = "Пауза";
+            let title_pos = Pos2::new(
+                panel.center().x,
+                if chat {
+                    panel.top() + 34.0
+                } else {
+                    panel.center().y - 14.0
+                },
+            );
+            painter.text(
+                title_pos + Vec2::new(0.0, 1.4),
+                Align2::CENTER_CENTER,
                 title,
-                title_size,
-                pal.text,
-                5.0,
+                FontId::proportional(22.0),
+                Color32::from_black_alpha(150),
+            );
+            painter.text(
+                title_pos,
+                Align2::CENTER_CENTER,
+                title,
+                FontId::proportional(22.0),
+                Color32::from_rgb(246, 243, 252),
             );
             if chat {
-                // последние пять сообщений чата
-                let mut cy = panel.top() + 46.0;
-                let lines: Vec<(String, bool)> = self
-                    .net_chat
-                    .iter()
-                    .rev()
-                    .take(5)
-                    .map(|(msg, mine, _)| (msg.clone(), *mine))
-                    .collect();
-                for (msg, mine) in lines.iter().rev() {
+                // Лента сообщений: переносим по словам и прокручиваем,
+                // а не сжимаем шрифт под ширину панели.
+                let msg_rect = Rect::from_min_max(
+                    Pos2::new(panel.left() + 16.0, panel.top() + 58.0),
+                    Pos2::new(panel.right() - 26.0, panel.bottom() - 56.0),
+                );
+                let font = FontId::proportional(11.5);
+                let mut galleys = Vec::new();
+                let mut total_h = 0.0f32;
+                for (msg, mine, _) in &self.net_chat {
                     let prefix = if *mine {
                         i18n::tr("вы").to_string()
                     } else {
@@ -4490,15 +4544,55 @@ impl App {
                     };
                     let line = format!("{}: {}", prefix, msg);
                     let color = if *mine { pal.accent } else { pal.text };
-                    text_fit(
-                        painter,
-                        Pos2::new(panel.left() + 16.0, cy),
-                        &line,
-                        panel.width() - 32.0,
-                        11.5,
-                        color,
+                    let galley = painter.layout(line, font.clone(), color, msg_rect.width());
+                    total_h += galley.size().y + 4.0;
+                    galleys.push(galley);
+                }
+                let max_scroll = (total_h - msg_rect.height()).max(0.0);
+                // Колесо над лентой листает историю.
+                if max_scroll > 0.5 {
+                    let hovered = ui
+                        .input(|i| i.pointer.latest_pos())
+                        .map(|pos| msg_rect.contains(pos))
+                        .unwrap_or(false);
+                    if hovered {
+                        let wheel = ui.input(|i| i.raw_scroll_delta.y);
+                        if wheel.abs() > 0.1 {
+                            self.pause_chat_scroll =
+                                (self.pause_chat_scroll - wheel * 0.6).clamp(0.0, max_scroll);
+                        }
+                    }
+                }
+                self.pause_chat_scroll = self.pause_chat_scroll.clamp(0.0, max_scroll);
+                let clip = painter.with_clip_rect(msg_rect);
+                // Снизу вверх: свежие сообщения всегда у нижнего края.
+                let mut cy = msg_rect.bottom() + self.pause_chat_scroll;
+                for galley in galleys.iter().rev() {
+                    let h = galley.size().y;
+                    cy -= h;
+                    if cy + h > msg_rect.top() - 6.0 && cy < msg_rect.bottom() + 6.0 {
+                        clip.galley(Pos2::new(msg_rect.left(), cy), galley.clone(), pal.text);
+                    }
+                    cy -= 4.0;
+                }
+                // Бегунок, когда история не влезает.
+                if max_scroll > 0.5 {
+                    let track = Rect::from_min_max(
+                        Pos2::new(panel.right() - 20.0, msg_rect.top()),
+                        Pos2::new(panel.right() - 16.0, msg_rect.bottom()),
                     );
-                    cy += 18.0;
+                    painter.rect_filled(track, 2.0, alpha(Color32::WHITE, 0.08));
+                    let thumb_h = (msg_rect.height() / total_h * track.height()).max(20.0);
+                    let thumb_y = track.top()
+                        + (self.pause_chat_scroll / max_scroll) * (track.height() - thumb_h);
+                    painter.rect_filled(
+                        Rect::from_min_size(
+                            Pos2::new(track.left(), thumb_y),
+                            Vec2::new(track.width(), thumb_h),
+                        ),
+                        2.0,
+                        alpha(pal.accent, 0.55),
+                    );
                 }
                 // ввод: поле и кнопка
                 let input = Rect::from_min_size(
@@ -4515,9 +4609,20 @@ impl App {
                 let field = egui::TextEdit::singleline(&mut self.net_chat_input)
                     .font(FontId::proportional(12.5))
                     .text_color(pal.text)
-                    .frame(false)
-                    .hint_text(i18n::tr("сообщение…"));
+                    .frame(false);
                 let resp = ui.put(input.shrink2(Vec2::new(8.0, 0.0)), field);
+                // Подсказку рисуем сами: штатная подсказка TextEdit сидит
+                // у верхнего края поля и выглядит съехавшей.
+                if self.net_chat_input.is_empty() {
+                    text(
+                        painter,
+                        Pos2::new(input.left() + 10.0, input.center().y),
+                        Align2::LEFT_CENTER,
+                        "сообщение…",
+                        11.5,
+                        alpha(pal.text_dim, 0.75),
+                    );
+                }
                 let send = Rect::from_min_size(
                     Pos2::new(input.right() + 8.0, input.top() + 1.0),
                     Vec2::new(84.0, 28.0),
@@ -4549,13 +4654,12 @@ impl App {
                         _ => i18n::tr("Нажмите пробел, чтобы продолжить").to_string(),
                     }
                 };
-                text(
-                    painter,
-                    Pos2::new(panel.center().x, panel.bottom() - 26.0),
+                painter.text(
+                    Pos2::new(panel.center().x, panel.center().y + 20.0),
                     Align2::CENTER_CENTER,
                     &hint,
-                    11.5,
-                    alpha(pal.text_dim, 0.95),
+                    FontId::proportional(12.0),
+                    Color32::from_rgb(226, 222, 240),
                 );
             }
         }

@@ -3832,11 +3832,16 @@ impl App {
         top: Color32,
         bottom: Color32,
         opacity: f32,
+        size: Vec2,
+        radius: f32,
     ) -> egui::TextureHandle {
         let pack = |c: Color32| u32::from_le_bytes(c.to_array()) as u64;
         let key = (pack(top) << 32)
             ^ pack(bottom)
-            ^ ((opacity * 1000.0) as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            ^ ((opacity * 1000.0) as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ ((size.x.round() as u64) << 20)
+            ^ ((size.y.round() as u64) << 8)
+            ^ ((radius * 10.0) as u64);
         if let Some((k, tex)) = cache {
             if *k == key {
                 return tex.clone();
@@ -3844,18 +3849,21 @@ impl App {
         }
         const W: usize = 256;
         const H: usize = 80;
-        // радиус скругления в пикселях текстуры: 20 px при ширине 520.
-        let r = 10.0_f32;
+        // Радиусы в пикселях текстуры считаем из реального размера плашки:
+        // иначе при растяжении углы не совпадают с рамкой и выглядят «квадратнее».
         let (wf, hf) = (W as f32, H as f32);
+        let rx = (radius / size.x * wf).clamp(0.5, wf * 0.5);
+        let ry = (radius / size.y * hf).clamp(0.5, hf * 0.5);
         let mut pixels = Vec::with_capacity(W * H);
         for y in 0..H {
             for x in 0..W {
                 let u = x as f32 + 0.5;
                 let v = y as f32 + 0.5;
-                // расстояние до скруглённого прямоугольника
-                let cx = u.clamp(r, wf - r);
-                let cy = v.clamp(r, hf - r);
-                let d = ((u - cx).powi(2) + (v - cy).powi(2)).sqrt() - r;
+                // расстояние до скруглённого прямоугольника (эллиптические углы)
+                let cx = u.clamp(rx, wf - rx);
+                let cy = v.clamp(ry, hf - ry);
+                let e = (((u - cx) / rx).powi(2) + ((v - cy) / ry).powi(2)).sqrt();
+                let d = (e - 1.0) * rx.min(ry);
                 let coverage = (0.5 - d).clamp(0.0, 1.0);
                 // диагональ: от левого верхнего угла к правому нижнему
                 let t = ((u / wf) * 0.45 + (v / hf) * 0.55).clamp(0.0, 1.0);
@@ -4589,6 +4597,8 @@ impl App {
                 } else {
                     PAUSE_PLAQUE_ALPHA
                 },
+                panel.size(),
+                20.0,
             );
             painter.image(
                 tex.id(),
@@ -5173,6 +5183,8 @@ impl App {
             mixed.bg_top,
             mixed.bg_bottom,
             PAUSE_PLAQUE_ALPHA,
+            label.size(),
+            20.0,
         );
         painter.image(
             tex.id(),
@@ -5794,11 +5806,12 @@ impl App {
         // нижние элементы: Играть/Пауза (с заливкой) и Новая партия рядом.
         let gap = 8.0;
         let half = (w - gap) * 0.5;
-        let bottom_y = p.bottom() - 46.0;
-        let play_btn = Rect::from_min_size(Pos2::new(x, bottom_y), Vec2::new(half, 46.0));
+        // Высота как у остальных кнопок сайдера: один ритм по всей панели.
+        let bottom_y = p.bottom() - 36.0;
+        let play_btn = Rect::from_min_size(Pos2::new(x, bottom_y), Vec2::new(half, 36.0));
         let new_btn = Rect::from_min_size(
             Pos2::new(x + half + gap, bottom_y),
-            Vec2::new(half, 46.0),
+            Vec2::new(half, 36.0),
         );
         let row_y = bottom_y - 10.0 - 36.0;
         let rules_btn = Rect::from_min_size(Pos2::new(x, row_y), Vec2::new(half, 36.0));
@@ -6178,15 +6191,15 @@ impl App {
                 self.settings = true;
                 self.rules = false;
             }
-            if button(ui, play_btn, "Новая партия", true, &cur, 14.5) {
+            if button(ui, play_btn, "Новая партия", true, &cur, 13.5) {
                 self.new_game();
             }
             if self.final_ply.is_some() {
                 // Листаем прямо здесь: кнопка возвращает к итоговой позиции.
-                if button(ui, new_btn, "К концу", true, &cur, 14.5) {
+                if button(ui, new_btn, "К концу", true, &cur, 13.5) {
                     self.exit_final_view();
                 }
-            } else if button(ui, new_btn, "Просмотр", false, &cur, 14.5) {
+            } else if button(ui, new_btn, "Просмотр", false, &cur, 13.5) {
                 self.start_review();
             }
             return;
@@ -6217,7 +6230,7 @@ impl App {
             pause_label,
             true,
             &cur,
-            14.5,
+            13.5,
             i18n::tr("Space — игра/пауза"),
         ).clicked() {
             if !self.started {
@@ -6232,7 +6245,7 @@ impl App {
             "Новая партия",
             false,
             &cur,
-            14.5,
+            13.5,
             i18n::tr("R — новая партия"),
         ).clicked() {
             self.new_game();
@@ -9663,14 +9676,15 @@ impl App {
         y += 18.0;
 
         // Кнопки — внизу панели, как у обычной партии.
-        let second_y = p.bottom() - 46.0;
-        let first_y = second_y - 46.0;
+        // Те же 36 px, что у остальных кнопок сайдера.
+        let second_y = p.bottom() - 36.0;
+        let first_y = second_y - 36.0 - 8.0;
         let gap = 8.0;
         let half = (w - gap) * 0.5;
         let back_btn = Rect::from_min_size(Pos2::new(x, first_y), Vec2::new(half, 36.0));
         let fwd_btn = Rect::from_min_size(Pos2::new(x + half + gap, first_y), Vec2::new(half, 36.0));
-        let start_btn = Rect::from_min_size(Pos2::new(x, second_y), Vec2::new(half, 46.0));
-        let close_btn = Rect::from_min_size(Pos2::new(x + half + gap, second_y), Vec2::new(half, 46.0));
+        let start_btn = Rect::from_min_size(Pos2::new(x, second_y), Vec2::new(half, 36.0));
+        let close_btn = Rect::from_min_size(Pos2::new(x + half + gap, second_y), Vec2::new(half, 36.0));
 
         let list_rect = Rect::from_min_max(
             Pos2::new(x, y),

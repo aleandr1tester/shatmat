@@ -1492,3 +1492,9 @@ msgstr "Chat im Pausenfenster: aus"
 
 msgid "взяли: белые {w}, чёрные {b}"
 msgstr "geschlagen: Weiß {w}, Schwarz {b}"
+
+msgid "Нужны обе игры в одной сети и профиль сети «частная»."
+msgstr "Beide Spiele müssen im selben Netz sein, Netzwerkprofil „Privat“."
+
+msgid "Разрешение в брандмауэре: UDP 47772, TCP 47771."
+msgstr "Firewall-Freigabe: UDP 47772, TCP 47771."

@@ -1492,3 +1492,9 @@ msgstr "Chat en la ventana de pausa: no"
 
 msgid "взяли: белые {w}, чёрные {b}"
 msgstr "capturas: blancas {w}, negras {b}"
+
+msgid "Нужны обе игры в одной сети и профиль сети «частная»."
+msgstr "Ambos juegos deben estar en la misma red con el perfil de red «privada»."
+
+msgid "Разрешение в брандмауэре: UDP 47772, TCP 47771."
+msgstr "Permiso en el cortafuegos: UDP 47772, TCP 47771."

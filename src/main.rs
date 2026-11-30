@@ -6243,9 +6243,11 @@ impl App {
             alpha(pal.text_dim, 0.75),
         );
         ly += 15.0;
+        // Две кнопки в один ряд: включение логов и список партий.
         let log_on = self.log_enabled;
-        let log_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 36.0));
-        if button(
+        let log_w = (left_w - 8.0) * 0.5;
+        let log_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(log_w, 30.0));
+        if chip(
             ui,
             log_btn,
             if log_on {
@@ -6255,7 +6257,6 @@ impl App {
             },
             log_on,
             &pal,
-            12.5,
         ) {
             self.log_enabled = !log_on;
             if self.log_enabled && self.logging_allowed && self.game_start.is_none() {
@@ -6263,7 +6264,17 @@ impl App {
                 self.log_written = false;
             }
         }
+        let open_logs_btn =
+            Rect::from_min_size(Pos2::new(x + log_w + 8.0, ly), Vec2::new(log_w, 30.0));
+        if chip(ui, open_logs_btn, "Открыть логи", false, &pal) {
+            self.open_logs();
+        }
         ly += 38.0;
+        let report_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 30.0));
+        if chip(ui, report_btn, "Сообщить о проблеме", false, &pal) {
+            self.open_report();
+        }
+        ly += 36.0;
         text_fit(
             painter,
             Pos2::new(x, ly),
@@ -6273,26 +6284,16 @@ impl App {
             alpha(pal.text_dim, 0.95),
         );
         ly += 20.0;
-        let open_logs_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 32.0));
-        if button(ui, open_logs_btn, "Открыть логи", false, &pal, 11.5) {
-            self.open_logs();
-        }
-        ly += 36.0;
-        let report_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 32.0));
-        if button(ui, report_btn, "Сообщить о проблеме", false, &pal, 11.5) {
-            self.open_report();
-        }
-        ly += 38.0;
 
         ly += 6.0;
         divider(painter, x, ly, left_w, pal.text_dim);
         ly += 16.0;
         group_title(painter, x, ly, "Оформление", pal.accent);
-        // Пульсация — отдельной строкой во всю ширину: размер кнопки
-        // такой же, как у остальных, и ничего не жмётся к заголовку.
+        // Пульсация — такой же компактной галкой, как «Взятие: да»
+        // и прочие переключатели в правой колонке.
         ly += 20.0;
-        let pulse_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 34.0));
-        if button(
+        let pulse_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 30.0));
+        if chip(
             ui,
             pulse_btn,
             if self.pulse_on {
@@ -6302,11 +6303,10 @@ impl App {
             },
             self.pulse_on,
             &pal,
-            12.5,
         ) {
             self.pulse_on = !self.pulse_on;
         }
-        ly += 40.0;
+        ly += 38.0;
         text(
             painter,
             Pos2::new(x, ly),
@@ -7330,7 +7330,11 @@ impl App {
             26.0 + 28.0 + 20.0 + 160.0 + 42.0 + 42.0
         } else {
             let mut h = 16.0 + 42.0 + 30.0 + 74.0 + 16.0;
-            h += if peers_n == 0 { 58.0 } else { peers_n as f32 * 36.0 + 8.0 };
+            h += if peers_n == 0 {
+                78.0
+            } else {
+                peers_n as f32 * 36.0 + 8.0
+            };
             h += 16.0 + 42.0 + if self.net_status.is_empty() { 0.0 } else { 18.0 };
             h
         };
@@ -7603,24 +7607,34 @@ impl App {
                 );
                 y += 16.0;
                 if peers.is_empty() {
+                    // Подсказки того же кегля, что и «Адрес в сети» выше.
                     text_fit(
                         cp,
                         Pos2::new(card.left() + pad, vy(y)),
                         &i18n::tr("Пока никого. Откройте игру на другом компьютере.").to_string(),
                         w,
-                        11.5,
-                        cur.text_dim,
+                        11.0,
+                        alpha(cur.text_dim, 0.9),
                     );
-                    y += 16.0;
+                    y += 17.0;
                     text_fit(
                         cp,
                         Pos2::new(card.left() + pad, vy(y)),
-                        "Нужны обе игры в одной сети, разрешение в брандмауэре (UDP 47772, TCP 47771) и профиль сети «частная».",
+                        "Нужны обе игры в одной сети и профиль сети «частная».",
                         w,
-                        10.5,
-                        alpha(cur.text_dim, 0.85),
+                        11.0,
+                        alpha(cur.text_dim, 0.9),
                     );
-                    y += 16.0;
+                    y += 17.0;
+                    text_fit(
+                        cp,
+                        Pos2::new(card.left() + pad, vy(y)),
+                        "Разрешение в брандмауэре: UDP 47772, TCP 47771.",
+                        w,
+                        11.0,
+                        alpha(cur.text_dim, 0.9),
+                    );
+                    y += 17.0;
                     if let Some(ip) = &self.local_ip {
                         text_fit(
                             cp,
@@ -7630,10 +7644,10 @@ impl App {
                                 &[("ip", ip)],
                             ),
                             w,
-                            10.5,
+                            11.0,
                             alpha(cur.accent, 0.9),
                         );
-                        y += 16.0;
+                        y += 17.0;
                     }
                     y += 10.0;
                 } else {

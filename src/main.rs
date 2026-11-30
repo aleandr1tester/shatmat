@@ -1994,6 +1994,11 @@ impl App {
             app.pause_side = Some(Side::Black);
             app.mode = Mode::Network;
         }
+        if demo.as_deref() == Some("left") {
+            app.started = true;
+            app.game.paused = true;
+            app.net_left = true;
+        }
         if demo.as_deref() == Some("pausechat") {
             app.started = true;
             app.mode = Mode::Network;
@@ -4593,7 +4598,12 @@ impl App {
                 egui::StrokeKind::Inside,
             );
             // Заголовок — того же кегля и с той же тенью, что у предигровой плашки.
-            let title = "Пауза";
+            // Если соперник вышел, плашка и есть это сообщение.
+            let title = if self.net_left {
+                i18n::tr("Соперник вышел из игры")
+            } else {
+                "Пауза"
+            };
             let title_pos = Pos2::new(
                 panel.center().x,
                 if chat {
@@ -4732,17 +4742,13 @@ impl App {
                         self.net_send(net::OutMsg::Chat(text));
                     }
                 }
-            } else {
-                let hint = if self.net_left {
-                    i18n::tr("Соперник вышел из игры").to_string()
-                } else {
-                    match self.pause_side {
-                        Some(side) if self.mode == Mode::Network => i18n::trf(
-                            "Пауза · {side} · Нажмите пробел, чтобы продолжить",
-                            &[("side", &side_word(side))],
-                        ),
-                        _ => i18n::tr("Нажмите пробел, чтобы продолжить").to_string(),
-                    }
+            } else if !self.net_left {
+                let hint = match self.pause_side {
+                    Some(side) if self.mode == Mode::Network => i18n::trf(
+                        "Пауза · {side} · Нажмите пробел, чтобы продолжить",
+                        &[("side", &side_word(side))],
+                    ),
+                    _ => i18n::tr("Нажмите пробел, чтобы продолжить").to_string(),
                 };
                 painter.text(
                     Pos2::new(panel.center().x, panel.center().y + 20.0),
@@ -5045,7 +5051,7 @@ impl App {
     // ------------------------- панель -------------------------
 
     fn paint_start_frost(
-        &self,
+        &mut self,
         ui: &mut egui::Ui,
         painter: &egui::Painter,
         layout: &Layout,
@@ -5134,22 +5140,44 @@ impl App {
             ),
         );
         // Полупрозрачная тонированная плашка: доска с демонстрацией видна сквозь неё.
-        let pal = Palette::for_phase(if self.started {
+        let phase = if self.started {
             self.game.phase
         } else {
             self.demo.phase
-        });
+        };
+        let pal = Palette::for_phase(phase);
         painter.rect_filled(
             label.translate(Vec2::new(0.0, 10.0)),
             20.0,
             Color32::from_black_alpha(48),
         );
-        rr(
-            painter,
+        // Фон плашки — тот же градиент, что у фона игры и у плашки паузы:
+        // в сумерках цвета фаз смешиваются ровно так же.
+        let next_pal = Palette::for_phase(phase.other());
+        let trans = if self.started {
+            self.game.trans
+        } else {
+            self.demo.trans
+        };
+        let mixed = blend(pal, next_pal, smooth(trans) * 0.7);
+        let tex = Self::pause_gradient(
+            ui.ctx(),
+            &mut self.pause_grad,
+            mixed.bg_top,
+            mixed.bg_bottom,
+            PAUSE_PLAQUE_ALPHA,
+        );
+        painter.image(
+            tex.id(),
+            label,
+            Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)),
+            Color32::WHITE,
+        );
+        painter.rect_stroke(
             label,
             20.0,
-            alpha(mix(Color32::from_rgb(10, 12, 20), pal.accent, 0.18), 0.55),
             Stroke::new(1.0_f32, alpha(pal.accent, 0.34)),
+            egui::StrokeKind::Inside,
         );
         // Тени под текстом: плашка полупрозрачная, буквы должны читаться
         // и на светлых клетках доски.

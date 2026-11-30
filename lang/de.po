@@ -57,8 +57,8 @@ msgstr "Matt nach der Dämmerung"
 msgid "ПАУЗА"
 msgstr "PAUSE"
 
-msgid "Space (клавиша пробел) — продолжить партию"
-msgstr "Space (Leertaste) — Partie fortsetzen"
+msgid "Нажмите пробел, чтобы продолжить"
+msgstr "Leertaste drücken, um fortzufahren"
 
 msgid "ПАРТИЯ ЕЩЁ НЕ НАЧАТА"
 msgstr "PARTIE NOCH NICHT BEGONNEN"
@@ -1481,11 +1481,14 @@ msgstr "Der Gegner hat fortgesetzt · {side}"
 msgid "пауза · {side}"
 msgstr "Pause · {side}"
 
-msgid "Пауза · {side} · Space — продолжить"
-msgstr "Pause · {side} · Space zum Fortsetzen"
+msgid "Пауза · {side} · Нажмите пробел, чтобы продолжить"
+msgstr "Pause · {side} · Leertaste drücken, um fortzufahren"
 
 msgid "Чат в окне паузы: да"
 msgstr "Chat im Pausenfenster: an"
 
 msgid "Чат в окне паузы: нет"
 msgstr "Chat im Pausenfenster: aus"
+
+msgid "взяли: белые {w}, чёрные {b}"
+msgstr "geschlagen: Weiß {w}, Schwarz {b}"

@@ -57,8 +57,8 @@ msgstr "checkmate after twilight"
 msgid "ПАУЗА"
 msgstr "PAUSED"
 
-msgid "Space (клавиша пробел) — продолжить партию"
-msgstr "Space (spacebar) — resume the game"
+msgid "Нажмите пробел, чтобы продолжить"
+msgstr "Press Space to resume"
 
 msgid "ПАРТИЯ ЕЩЁ НЕ НАЧАТА"
 msgstr "GAME NOT STARTED YET"
@@ -1481,11 +1481,14 @@ msgstr "The opponent resumed · {side}"
 msgid "пауза · {side}"
 msgstr "paused · {side}"
 
-msgid "Пауза · {side} · Space — продолжить"
-msgstr "Paused · {side} · Space to resume"
+msgid "Пауза · {side} · Нажмите пробел, чтобы продолжить"
+msgstr "Paused · {side} · Press Space to resume"
 
 msgid "Чат в окне паузы: да"
 msgstr "Chat in the pause window: on"
 
 msgid "Чат в окне паузы: нет"
 msgstr "Chat in the pause window: off"
+
+msgid "взяли: белые {w}, чёрные {b}"
+msgstr "captures: white {w}, black {b}"

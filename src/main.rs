@@ -1530,6 +1530,10 @@ pub struct App {
     rules_code_msg: String,
     review: bool,
     review_saved: Option<Game>,
+    /// Сторона каждого полухода в списке просмотра: белые/чёрные.
+    review_sides: Vec<Option<Side>>,
+    /// Вторая строка статистики: сколько взяли белые и чёрные.
+    review_side_stats: String,
     review_ply: usize,
     /// Прокрутка журнала ходов в панели (0 — верх).
     panel_scroll: f32,
@@ -1826,6 +1830,8 @@ impl App {
             rules_code_msg: String::new(),
             review: false,
             review_saved: None,
+            review_sides: Vec::new(),
+            review_side_stats: String::new(),
             review_ply: 0,
             panel_scroll: 0.0,
             panel_seen_moves: 0,
@@ -1937,6 +1943,29 @@ impl App {
             app.guide_kind = Kind::Pawn;
             app.guide_checkers = false;
             app.guide_damka = false;
+            app.guide_demo = None;
+        }
+        if demo.as_deref() == Some("guide_chess") {
+            // Скриншоты: гид сразу на вкладке «Шахматы» с доской.
+            app.guide = true;
+            app.guide_section = 1;
+            app.guide_checkers = false;
+            app.guide_kind = Kind::Pawn;
+            app.guide_demo = None;
+        }
+        if demo.as_deref() == Some("guide_shashki") {
+            app.guide = true;
+            app.guide_section = 2;
+            app.guide_checkers = true;
+            app.guide_kind = Kind::Pawn;
+            app.guide_demo = None;
+        }
+        if demo.as_deref() == Some("guide_inter") {
+            // Скриншоты: интерактивный гид с демонстрацией смены природы.
+            app.guide = true;
+            app.guide_section = 3;
+            app.guide_rules = true;
+            app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
         }
         if demo.as_deref() == Some("guide_checkers") {
@@ -2236,6 +2265,7 @@ impl App {
         self.ai_after_twilight = false;
         self.review = false;
         self.review_saved = None;
+        self.review_return = None;
         self.review_ply = 0;
         self.twilight_sounded = false;
         self.replay = 0.0;
@@ -2796,6 +2826,12 @@ impl App {
             return;
         }
         let saved = self.game.clone();
+        // Куда вернуться после просмотра: к той же партии в прежнем состоянии.
+        // Раньше возврат не запоминался, и на доске оставалась просмотровая
+        // копия со статусом «идёт» — завершённую партию можно было двигать.
+        if self.review_return.is_none() {
+            self.review_return = Some(saved.clone());
+        }
         let mut view = saved.clone();
         view.status = game::Status::Playing;
         view.selected = None;
@@ -2804,10 +2840,14 @@ impl App {
         view.trans = 0.0;
         view.paused = false;
         view.pending_promotion = None;
-        let (lines, switches, phases) = Self::build_review_lines(&saved);
+        let (lines, switches, phases, sides) = Self::build_review_lines(&saved);
         self.review_lines = lines;
         self.review_switch = switches;
         self.review_phases = phases;
+        self.review_sides = sides;
+        let (stats, side_stats) = Self::review_stats_for(&saved);
+        self.review_stats = stats;
+        self.review_side_stats = side_stats;
         self.review_result = match &saved.status {
             game::Status::Win { side, reason } => i18n::trf(
                 "ПОБЕДА {side}",
@@ -2817,7 +2857,6 @@ impl App {
             _ => i18n::tr("ПРОСМОТР ПАРТИИ").to_string(),
         };
         self.review_saved = Some(saved);
-        self.review_stats.clear();
         self.review = true;
         self.game = view;
         self.review_ply = 0;
@@ -2831,7 +2870,8 @@ impl App {
     fn exit_review(&mut self) {
         self.review_saved.take();
         if let Some(back) = self.review_return.take() {
-            // Просматривали чужой лог — возвращаемся к своей партии.
+            // Возвращаемся к партии в том состоянии, в котором её оставили:
+            // завершённая остаётся завершённой, живая — продолжается.
             self.game = back;
         }
         self.review = false;
@@ -3099,10 +3139,14 @@ impl App {
                 ("f", &flips.to_string()),
             ],
         );
-        let (lines, switches, phases) = Self::build_review_lines(&view);
+        let (lines, switches, phases, sides) = Self::build_review_lines(&view);
         self.review_lines = lines;
         self.review_switch = switches;
         self.review_phases = phases;
+        self.review_sides = sides;
+        let (stats, side_stats) = Self::review_stats_for(&view);
+        self.review_stats = stats;
+        self.review_side_stats = side_stats;
         self.review_result = i18n::tr("ПРОСМОТР ЛОГА").to_string();
         self.review_saved = Some(view.clone());
         self.review = true;
@@ -3202,13 +3246,17 @@ impl App {
     /// различать ход и полуход, и природа хода — как в файле лога:
     /// «1.1 e2-e4 · шахматы», «7.4 h2-g3 · шашки». Ход, сменивший природу,
     /// помечается стрелкой.
-    fn build_review_lines(saved: &Game) -> (Vec<String>, Vec<bool>, Vec<Option<Phase>>) {
+    fn build_review_lines(
+        saved: &Game,
+    ) -> (Vec<String>, Vec<bool>, Vec<Option<Phase>>, Vec<Option<Side>>) {
         let mut out = Vec::with_capacity(saved.history.len() + 1);
         let mut switches = Vec::with_capacity(saved.history.len() + 1);
         let mut phases = Vec::with_capacity(saved.history.len() + 1);
+        let mut sides = Vec::with_capacity(saved.history.len() + 1);
         out.push(i18n::tr("0. Начальная позиция").to_string());
         switches.push(false);
         phases.push(None);
+        sides.push(None);
         let mut full_move = 0usize;
         let mut prev_phase: Option<Phase> = None;
         for (i, r) in saved.history.iter().enumerate() {
@@ -3227,9 +3275,57 @@ impl App {
             out.push(format!("{ply}.{full_move} {mv}"));
             switches.push(switched);
             phases.push(Some(r.phase));
+            sides.push(Some(r.side));
             prev_phase = Some(r.phase);
         }
-        (out, switches, phases)
+        (out, switches, phases, sides)
+    }
+
+    /// Статистика партии для панели просмотра: целом и по сторонам.
+    fn review_stats_for(view: &Game) -> (String, String) {
+        let mut chess_plies = 0usize;
+        let mut check_plies = 0usize;
+        let mut caps_chess = 0usize;
+        let mut caps_check = 0usize;
+        let mut flips = 0usize;
+        let mut prev: Option<Phase> = None;
+        for r in &view.history {
+            if r.phase == Phase::Chess {
+                chess_plies += 1;
+            } else {
+                check_plies += 1;
+            }
+            if r.captured.is_some() {
+                if r.phase == Phase::Chess {
+                    caps_chess += 1;
+                } else {
+                    caps_check += 1;
+                }
+            }
+            if prev.is_some() && prev != Some(r.phase) {
+                flips += 1;
+            }
+            prev = Some(r.phase);
+        }
+        let stats = i18n::trf(
+            "ходов {n} · шахматы {c}, шашки {k} · взятия {cc}/{ck} · смен {f}",
+            &[
+                ("n", &view.history.len().to_string()),
+                ("c", &chess_plies.to_string()),
+                ("k", &check_plies.to_string()),
+                ("cc", &caps_chess.to_string()),
+                ("ck", &caps_check.to_string()),
+                ("f", &flips.to_string()),
+            ],
+        );
+        let sides = i18n::trf(
+            "взяли: белые {w}, чёрные {b}",
+            &[
+                ("w", &view.captured_by_white.to_string()),
+                ("b", &view.captured_by_black.to_string()),
+            ],
+        );
+        (stats, sides)
     }
 
     fn review_labels(&self) -> Vec<String> {
@@ -3273,8 +3369,9 @@ impl App {
     }
 
     fn handle_pointer(&mut self, ctx: &egui::Context, layout: &Layout) {
-        // В листании финальной партии доска — только просмотр.
-        if self.final_ply.is_some() {
+        // В листании финальной партии и в просмотре доска — только чтение:
+        // иначе можно выбрать фигуру и применить ход к чужой позиции.
+        if self.review || self.final_ply.is_some() {
             return;
         }
         if self.review {
@@ -3371,19 +3468,34 @@ impl App {
     }
 
     fn draw(&mut self, ctx: &egui::Context, layout: &Layout) {
+        // Модальное окно перекрывает игру: клик вне окна закрывает его
+        // (handle_pointer), но не должен попадать ни в панель, ни на доску —
+        // иначе тот же клик заново открывает настройки или двигает фигуру.
+        let modal = self.guide
+            || self.journal
+            || self.logs_window
+            || self.report_open
+            || self.settings
+            || self.net_window
+            || self.rules;
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(Color32::from_rgb(8, 8, 13)))
             .show(ctx, |ui| {
                 let painter = ui.painter().clone();
-                self.paint_background(ctx, &painter, layout);
-                self.paint_header(&painter, layout);
-                self.paint_board(ctx, ui, &painter, layout);
-                self.paint_captured(&painter, layout);
-                if !self.started && !self.review {
-                    self.paint_start_frost(ui, &painter, layout);
-                }
-                self.paint_panel(ui, &painter, layout);
-                self.paint_promotion(ui, &painter, layout);
+                ui.scope(|ui| {
+                    if modal {
+                        ui.disable();
+                    }
+                    self.paint_background(ctx, &painter, layout);
+                    self.paint_header(&painter, layout);
+                    self.paint_board(ctx, ui, &painter, layout);
+                    self.paint_captured(&painter, layout);
+                    if !self.started && !self.review {
+                        self.paint_start_frost(ui, &painter, layout);
+                    }
+                    self.paint_panel(ui, &painter, layout);
+                    self.paint_promotion(ui, &painter, layout);
+                });
                 if self.settings {
                     self.paint_settings(ui, &painter, layout);
                 }
@@ -4251,7 +4363,7 @@ impl App {
                 Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
                 egui::StrokeKind::Inside,
             );
-            let title = "ПАУЗА";
+            let title = "Пауза";
             let title_size = if chat { 18.0 } else { 16.0 };
             let tw = art::spaced_width(painter, title, title_size, 5.0);
             spaced_text(
@@ -4330,7 +4442,7 @@ impl App {
                 text_fit(
                     painter,
                     Pos2::new(panel.left() + 16.0, panel.bottom() - 14.0),
-                    "Space (клавиша пробел) — продолжить партию",
+                    "Нажмите пробел, чтобы продолжить",
                     panel.width() - 32.0,
                     10.5,
                     alpha(pal.text_dim, 0.9),
@@ -4341,10 +4453,10 @@ impl App {
                 } else {
                     match self.pause_side {
                         Some(side) if self.mode == Mode::Network => i18n::trf(
-                            "Пауза · {side} · Space — продолжить",
+                            "Пауза · {side} · Нажмите пробел, чтобы продолжить",
                             &[("side", &side_word(side))],
                         ),
-                        _ => i18n::tr("Space (клавиша пробел) — продолжить партию").to_string(),
+                        _ => i18n::tr("Нажмите пробел, чтобы продолжить").to_string(),
                     }
                 };
                 text(
@@ -5418,7 +5530,7 @@ impl App {
         let view_h = rows_fit * line_h;
         if view_h >= line_h && !g.history.is_empty() {
             // Тот же вид, что в просмотре лога: «полуход.ход» и природа хода.
-            let (all_lines, _switched, all_phases) = Self::build_review_lines(g);
+            let (all_lines, _switched, all_phases, _sides) = Self::build_review_lines(g);
             let lines = &all_lines[1..];
             let phases = &all_phases[1..];
             let content_h = lines.len() as f32 * line_h;
@@ -6411,61 +6523,6 @@ impl App {
         }
         ly += 54.0;
         }
-        {
-        // Сеть: режим «по сети» скрыт, пока не включён здесь. Блок стоит
-        // в левой колонке — рядом с остальными настройками программы.
-        divider(painter, x, ly, left_w, pal.text_dim);
-        ly += 16.0;
-        group_title(painter, x, ly, "Сеть", pal.accent);
-        ly += 18.0;
-        let net_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 40.0));
-        let net_label = if self.net_enabled {
-            "Сетевая игра: включена"
-        } else {
-            "Сетевая игра: выключена"
-        };
-        if button(ui, net_btn, net_label, self.net_enabled, &pal, 12.5) {
-            self.net_enabled = !self.net_enabled;
-            if self.net_enabled {
-                // Сеть поднимается по требованию — здесь же ОС спросит
-                // разрешение на доступ к частным сетям.
-                if !self.net_ensure() {
-                    self.net_enabled = false;
-                    self.net_status = i18n::tr("Сеть недоступна").to_string();
-                }
-            } else {
-                if self.net_active() {
-                    self.net_close("сетевой режим выключен");
-                }
-                if let Some(mut n) = self.net.take() {
-                    n.shutdown();
-                }
-                self.mode = Mode::Hotseat;
-            }
-        }
-        ly += 46.0;
-        if self.net_enabled {
-            let chat_chip = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 30.0));
-            let label = if self.net_chat_in_pause {
-                "Чат в окне паузы: да"
-            } else {
-                "Чат в окне паузы: нет"
-            };
-            if chip(ui, chat_chip, label, self.net_chat_in_pause, &pal) {
-                self.net_chat_in_pause = !self.net_chat_in_pause;
-            }
-            ly += 38.0;
-        }
-        text_fit(
-            painter,
-            Pos2::new(x, ly),
-            "Соперники рядом — без сервера. Включите, чтобы появился режим «по сети».",
-            left_w,
-            11.0,
-            alpha(pal.text_dim, 0.95),
-        );
-        ly += 26.0;
-        }
 
 
         // правая колонка: правила партии и их код для обмена
@@ -6941,8 +6998,61 @@ impl App {
             );
             ry += 16.0;
         }
+                // Сеть: режим «по сети» скрыт, пока не включён здесь. Блок живёт
+        // в правой колонке, под кодом правил — там же, где остальные данные
+        // для обмена с соперником.
+        divider(painter, right_x, ry, right_w, pal.text_dim);
+        ry += 16.0;
+        group_title(painter, right_x, ry, "Сеть", pal.accent);
+        ry += 18.0;
+        let net_btn = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 40.0));
+        let net_label = if self.net_enabled {
+            "Сетевая игра: включена"
+        } else {
+            "Сетевая игра: выключена"
+        };
+        if button(ui, net_btn, net_label, self.net_enabled, &pal, 12.5) {
+            self.net_enabled = !self.net_enabled;
+            if self.net_enabled {
+                // Сеть поднимается по требованию — здесь же ОС спросит
+                // разрешение на доступ к частным сетям.
+                if !self.net_ensure() {
+                    self.net_enabled = false;
+                    self.net_status = i18n::tr("Сеть недоступна").to_string();
+                }
+            } else {
+                if self.net_active() {
+                    self.net_close("сетевой режим выключен");
+                }
+                if let Some(mut n) = self.net.take() {
+                    n.shutdown();
+                }
+                self.mode = Mode::Hotseat;
+            }
         }
-
+        ry += 46.0;
+        if self.net_enabled {
+            let chat_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 30.0));
+            let label = if self.net_chat_in_pause {
+                "Чат в окне паузы: да"
+            } else {
+                "Чат в окне паузы: нет"
+            };
+            if chip(ui, chat_chip, label, self.net_chat_in_pause, &pal) {
+                self.net_chat_in_pause = !self.net_chat_in_pause;
+            }
+            ry += 38.0;
+        }
+        text_fit(
+            painter,
+            Pos2::new(right_x, ry),
+            "Соперники рядом — без сервера. Включите, чтобы появился режим «по сети».",
+            right_w,
+            11.0,
+            alpha(pal.text_dim, 0.95),
+        );
+        ry += 26.0;
+        }
 
             columns_end = ly.max(ry);
         });
@@ -8701,8 +8811,8 @@ impl App {
             Pos2::new(left_x, card.top() + 104.0),
             Align2::LEFT_TOP,
             "ДЕМОНСТРАЦИЯ",
-            9.0,
-            alpha(pal.text_dim, 0.75),
+            11.5,
+            alpha(pal.text_dim, 0.85),
         );
         self.paint_rule_board(painter, board, pal, scene, self.rule_t);
         let right_x = board.right() + 26.0;
@@ -8810,7 +8920,8 @@ impl App {
         };
         for y in 0..8 {
             for x in 0..8 {
-                let light = (x + y) % 2 == 0;
+                // Как на игровой доске: y считается снизу, a1 — тёмная.
+                let light = (x + y) % 2 == 1;
                 let fill = if light {
                     Color32::from_rgb(205, 195, 214)
                 } else {
@@ -8986,33 +9097,27 @@ impl App {
         let cell = rect.width() / 8.0;
         let checkers = self.guide_checkers;
         let (start, dests) = guide_squares(self.guide_kind, checkers, self.guide_damka);
+        // Координаты фигур — как в партии: первый ряд снизу, восьмой сверху.
+        let sq_rect = |(x, y): Square| {
+            Rect::from_min_size(
+                Pos2::new(
+                    rect.left() + x as f32 * cell,
+                    rect.bottom() - (y as f32 + 1.0) * cell,
+                ),
+                Vec2::splat(cell),
+            )
+        };
         for y in 0..8 {
             for x in 0..8 {
-                let r = Rect::from_min_size(
-                    Pos2::new(
-                        rect.left() + x as f32 * cell,
-                        rect.top() + y as f32 * cell,
-                    ),
-                    Vec2::splat(cell),
-                );
-                let light = (x + y) % 2 == 0;
+                let light = (x + y) % 2 == 1;
                 let fill = if light {
                     Color32::from_rgb(205, 195, 214)
                 } else {
                     Color32::from_rgb(84, 100, 142)
                 };
-                painter.rect_filled(r, 0.0, fill);
+                painter.rect_filled(sq_rect((x, y)), 0.0, fill);
             }
         }
-        let sq_rect = |(x, y): Square| {
-            Rect::from_min_size(
-                Pos2::new(
-                    rect.left() + x as f32 * cell,
-                    rect.top() + y as f32 * cell,
-                ),
-                Vec2::splat(cell),
-            )
-        };
         painter.rect_stroke(
             sq_rect(start).shrink(1.0),
             3.0,
@@ -9135,6 +9240,17 @@ impl App {
             );
             y += 14.0;
         }
+        if !self.review_side_stats.is_empty() {
+            text_fit(
+                painter,
+                Pos2::new(x, y),
+                &self.review_side_stats,
+                w,
+                9.5,
+                alpha(cur.text_dim, 0.95),
+            );
+            y += 14.0;
+        }
         y += 4.0;
         divider(painter, x, y, w, cur.text_dim);
         y += 10.0;
@@ -9199,6 +9315,32 @@ impl App {
                                 ..Default::default()
                             },
                         );
+                        if let Some(side) = self.review_sides.get(i).copied().flatten() {
+                            let side_name = side_word(side);
+                            let side_color = if side == Side::White {
+                                Color32::from_rgb(238, 234, 224)
+                            } else {
+                                Color32::from_rgb(156, 160, 170)
+                            };
+                            job.append(
+                                " · ",
+                                0.0,
+                                egui::TextFormat {
+                                    font_id: font.clone(),
+                                    color: alpha(cur.text_dim, 0.8),
+                                    ..Default::default()
+                                },
+                            );
+                            job.append(
+                                &side_name,
+                                0.0,
+                                egui::TextFormat {
+                                    font_id: font.clone(),
+                                    color: side_color,
+                                    ..Default::default()
+                                },
+                            );
+                        }
                         if let Some(ph) = self.review_phases.get(i).copied().flatten() {
                             let ph_pal = Palette::for_phase(ph);
                             job.append(

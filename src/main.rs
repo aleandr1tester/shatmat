@@ -7020,9 +7020,14 @@ impl App {
             15.0,
             pal.accent,
         );
-        // Компактная иконка вместо широкой кнопки: место для кода, подсказка при наведении.
+        // Компактная иконка вместо широкой кнопки: ставим её сразу за кодом,
+        // чтобы не приходилось искать её у дальнего края колонки.
+        let code_w = painter
+            .layout_no_wrap(code.clone(), FontId::proportional(15.0), pal.accent)
+            .size()
+            .x;
         let copy_btn = Rect::from_min_size(
-            Pos2::new(right_x + right_w - 26.0, ry + (code_row_h - 26.0) * 0.5),
+            Pos2::new(right_x + code_w + 8.0, ry + (code_row_h - 26.0) * 0.5),
             Vec2::new(26.0, 26.0),
         );
         let copy_resp = ui.interact(
@@ -7070,7 +7075,8 @@ impl App {
                 }
             }
         }
-        ry += 30.0;
+        // Отступ до разделителя: иначе поле и кнопка липнут к линии.
+        ry += 30.0 + 10.0;
         if !self.rules_code_msg.is_empty() {
             text_fit(
                 painter,
@@ -7655,18 +7661,25 @@ impl App {
                 );
                 y += 16.0;
                 self.net_code_view = invite.clone();
+                // Поле без рамки: сдвигаем на его внутренний отступ, чтобы
+                // текст кода начинался на одной линии с подписью «МОЙ КОД».
                 let code_rect = Rect::from_min_size(
-                    Pos2::new(card.left() + pad, vy(y)),
-                    Vec2::new(w - 36.0, 30.0),
+                    Pos2::new(card.left() + pad - 6.0, vy(y)),
+                    Vec2::new(w - 30.0, 30.0),
                 );
                 let code_field = egui::TextEdit::singleline(&mut self.net_code_view)
                     .font(FontId::proportional(14.0))
                     .text_color(cur.text)
                     .frame(false);
                 ui.put(code_rect, code_field);
-                // Та же компактная иконка, что в настройках: код + подсказка.
+                // Компактная иконка копирования — сразу за кодом, а не у края.
+                let code_w = ui
+                    .painter()
+                    .layout_no_wrap(invite.clone(), FontId::proportional(14.0), cur.text)
+                    .size()
+                    .x;
                 let copy = Rect::from_min_size(
-                    Pos2::new(view.right() - 26.0, vy(y) + 2.0),
+                    Pos2::new(card.left() + pad + code_w + 10.0, vy(y) + 2.0),
                     Vec2::new(26.0, 26.0),
                 );
                 let copy_resp = ui.interact(
@@ -7869,7 +7882,7 @@ impl App {
                         None => i18n::tr("Ждём соперника…").to_string(),
                     };
                 }
-                y += 30.0 + 12.0;
+                y += 30.0 + 6.0;
 
                 if !self.net_status.is_empty() {
                     text_fit(

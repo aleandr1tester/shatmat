@@ -1972,11 +1972,14 @@ impl App {
             app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
         }
-        if demo.as_deref() == Some("settings_net") {
+        if matches!(
+            demo.as_deref(),
+            Some("settings_net") | Some("settings_net_bottom")
+        ) {
             app.settings = true;
             app.net_enabled = true;
             app.net_chat_in_pause = true;
-            app.demo_scroll_bottom = true;
+            app.demo_scroll_bottom = demo.as_deref() == Some("settings_net_bottom");
         }
         if demo.as_deref() == Some("guide_inter") {
             // Скриншоты: интерактивный гид с демонстрацией смены природы.

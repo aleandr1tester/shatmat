@@ -206,13 +206,25 @@ can be disabled in the **Mate · trajectories** setting.
   to the game. If you copy the game folder to another computer, fresh keys
   are created automatically — the second machine gets its own ID, otherwise
   two copies with the same key would never find each other.
-  The host plays White and sets the rules — the opponent receives
-  them as a code when connecting. Before the game there is a short greeting,
-  during it — a chat (lives 60 seconds and is never logged). Moves are checked
-  against a position hash: if they diverge, the game stops. The connection
-  is maintained automatically: a ping every 5 seconds detects a drop, and
-  for 60 seconds after it both sides try to restore the connection on their
-  own — the game then continues where it stopped, nothing to press.
+  **The host is whoever presses “Wait for opponent”** and sets the rules,
+  the move time, the side and the game settings: by default the host plays
+  White but may give White to the opponent (“Host plays: black”). The joining
+  player inherits all of it and cannot change it — the settings say so.
+
+  **The host owns the clock.** Twice a second it sends its timers to the guest,
+  so the countdown, the nature switch and the turn change match for both.
+
+  **Chat.** Before the game there is a short greeting, during it — a chat
+  (lives 60 seconds and is never logged). If the host enabled “Chat in the
+  pause window”, the pause plaque shows a five-line feed with an input field:
+  write why you paused. Long messages wrap by words and the history scrolls
+  with the wheel. The guest inherits this setting from the host.
+
+  **Connection lost?** Moves are checked against a position hash: if they
+  diverge, the game stops. A ping every 5 seconds detects a drop, and for
+  25 seconds after it both sides try to restore the connection on their own —
+  the game continues where it stopped, nothing to press. If the opponent closed
+  the game, a plaque “The opponent left the game” appears instead of waiting.
 
 ## Starting position
 

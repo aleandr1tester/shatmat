@@ -1984,6 +1984,12 @@ impl App {
         if self.report_open {
             return;
         }
+        // Пока текст набирают в поле (чат, приветствие, код правил), горячие
+        // клавиши игры молчат: иначе «h» открывает гид, «r» начинает партию,
+        // а пробел ставит паузу прямо во время набора.
+        if ctx.wants_keyboard_input() {
+            return;
+        }
         if self.review {
             // Стрелки листают партию: влево/вверх — назад, вправо/вниз —
             // вперёд; Home/End — к началу и к концу, Esc — закрыть.
@@ -2126,7 +2132,12 @@ impl App {
                 self.game.deselect();
             }
         }
-        if h && !self.settings && !self.journal {
+        let dialog_open = self.settings
+            || self.journal
+            || self.net_window
+            || self.logs_window
+            || self.report_open;
+        if h && !dialog_open {
             if self.guide {
                 self.guide = false;
             } else {
@@ -2144,7 +2155,7 @@ impl App {
         if space && !typing_chat && !self.rules && !self.settings && !self.journal && !self.net_window {
             self.net_set_pause(!self.game.paused);
         }
-        if r && !self.rules && !self.settings && !self.journal {
+        if r && !dialog_open && !self.rules {
             self.new_game();
         }
     }

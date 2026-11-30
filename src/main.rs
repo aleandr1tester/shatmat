@@ -1658,6 +1658,8 @@ pub struct App {
     net_chat_in_pause: bool,
     /// Фокус в поле чата на паузе — чтобы Space не снимал паузу во время набора.
     pause_chat_focused: bool,
+    /// Отсчёт до отправки часов хоста гостю, с.
+    net_clock_t: f32,
     /// Хеш соперника, пришедший раньше отложенного сумерками хода.
     net_pending_hash: Option<u64>,
     /// Режим «по сети» включён в настройках — до этого чип скрыт.
@@ -1916,6 +1918,7 @@ impl App {
             net_pick_sent: None,
             net_chat_in_pause: false,
             pause_chat_focused: false,
+            net_clock_t: 0.0,
             net_pending_hash: None,
             net_enabled: matches!(demo.as_deref(), Some("net") | Some("lobby_net")),
         };
@@ -2515,6 +2518,15 @@ impl App {
         self.net_session().is_some()
     }
 
+    /// Флаги настроек для приветствия: сейчас это только чат в окне паузы.
+    fn net_settings_flags(&self) -> u8 {
+        let mut flags = 0u8;
+        if self.net_chat_in_pause {
+            flags |= 1;
+        }
+        flags
+    }
+
     fn net_send(&self, msg: net::OutMsg) {
         if let Some(n) = &self.net {
             n.send(msg);
@@ -2670,7 +2682,13 @@ impl App {
         let events = net.poll();
         for ev in events {
             match ev {
-                net::NetEvent::Connected { role, peer_id, rules, text } => {
+                net::NetEvent::Connected {
+                    role,
+                    peer_id,
+                    rules,
+                    text,
+                    peer_settings,
+                } => {
                     self.net_status = i18n::trf(
                         "Соединение установлено: {id} · правила {rules}",
                         &[
@@ -2683,6 +2701,19 @@ impl App {
                     self.started = true;
                     self.game.paused = false;
                     self.net_rules = Some(rules);
+                    // Гость наследует настройки хоста: иначе у одного чат на
+                    // паузе включён, у другого нет — и окна выглядят по-разному.
+                    if role == net::Role::Joiner {
+                        let inherited = peer_settings & 1 != 0;
+                        if self.net_chat_in_pause != inherited {
+                            self.net_chat_in_pause = inherited;
+                        }
+                        crate::logging::startup(&format!(
+                            "сеть: настройки хоста — чат в окне паузы {}",
+                            if inherited { "включён" } else { "выключен" }
+                        ));
+                    }
+                    self.net_clock_t = 0.0;
                     if !text.is_empty() {
                         self.net_chat.push((text, false, std::time::Instant::now()));
                     }
@@ -2745,6 +2776,20 @@ impl App {
                             self.net_pending_hash = Some(hash);
                         } else {
                             self.net_check_hash(hash);
+                        }
+                    }
+                }
+                net::NetEvent::Clock {
+                    phase,
+                    phase_left,
+                    move_left,
+                } => {
+                    // Гость не спорит с хостом: подтягиваем таймеры к его.
+                    if self.mode == Mode::Network && self.net_side == Some(Side::Black) {
+                        let host_phase = if phase == 0 { Phase::Chess } else { Phase::Checkers };
+                        if host_phase == self.game.phase {
+                            self.game.phase_left = phase_left as f32 / 10.0;
+                            self.game.move_left = move_left as f32 / 10.0;
                         }
                     }
                 }
@@ -4450,14 +4495,6 @@ impl App {
                         self.net_send(net::OutMsg::Chat(text));
                     }
                 }
-                text_fit(
-                    painter,
-                    Pos2::new(panel.left() + 16.0, panel.bottom() - 14.0),
-                    "Нажмите пробел, чтобы продолжить",
-                    panel.width() - 32.0,
-                    10.5,
-                    alpha(pal.text_dim, 0.9),
-                );
             } else {
                 let hint = if self.net_left {
                     i18n::tr("Соперник вышел из игры").to_string()
@@ -7195,7 +7232,9 @@ impl App {
 
     fn net_connect_addr(&mut self, addr: std::net::SocketAddr) {
         self.net_left = false;
+        let flags = self.net_settings_flags();
         if let Some(net) = self.net.as_mut() {
+            net.set_settings(flags);
             net.connect(addr);
             self.net_status = i18n::trf(
                 "Подключение к {addr}…",
@@ -7737,7 +7776,9 @@ impl App {
                     }
                 } else if button(ui, wait_btn, "Ждать соперника", true, &cur, 11.5) {
                     self.net_left = false;
+                    let flags = self.net_settings_flags();
                     if let Some(n) = self.net.as_mut() {
+                        n.set_settings(flags);
                         n.host();
                     }
                     self.net_status = match &self.local_ip {
@@ -9599,6 +9640,21 @@ impl eframe::App for App {
             if cur != self.net_pick_sent {
                 self.net_pick_sent = cur;
                 self.net_send(net::OutMsg::Picked(cur));
+            }
+        }
+        // Хост — источник времени в партии: дважды в секунду отдаёт гостю
+        // свои таймеры, чтобы у обоих часы и смена природы совпадали.
+        if self.mode == Mode::Network && self.net_active() && self.net_side == Some(Side::White) {
+            self.net_clock_t -= dt;
+            if self.net_clock_t <= 0.0 {
+                self.net_clock_t = 0.5;
+                let phase = if self.game.phase == Phase::Chess { 0u8 } else { 1u8 };
+                let ds = |v: f32| (v.max(0.0) * 10.0).round().min(65000.0) as u16;
+                self.net_send(net::OutMsg::Clock {
+                    phase,
+                    phase_left: ds(self.game.phase_left),
+                    move_left: ds(self.game.move_left),
+                });
             }
         }
         if self.net_wait > 0.0 {

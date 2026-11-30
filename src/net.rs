@@ -63,6 +63,8 @@ const MSG_SYNC: u8 = 11;
 const MSG_PING: u8 = 12;
 /// Какую фигуру игрок «взял в руку»: чтобы соперник видел выбор, но не ход.
 const MSG_PICKED: u8 = 13;
+/// Часы партии от хоста: гость подстраивает таймеры под хоста, а не живёт сам.
+const MSG_CLOCK: u8 = 14;
 
 // ---------------------------------------------------------------------------
 // Личность игрока
@@ -424,6 +426,9 @@ pub struct Greeting {
     pub id: String,
     pub rules: rulecode::Rules,
     pub text: String,
+    /// Флаги настроек игрока (бит 0 — чат в окне паузы). Гость наследует
+    /// настройки хоста, чтобы у обоих было одинаковое поведение.
+    pub settings: u8,
 }
 
 fn encode_greeting(g: &Greeting) -> Vec<u8> {
@@ -437,6 +442,8 @@ fn encode_greeting(g: &Greeting) -> Vec<u8> {
     let text = truncate_utf8(&g.text, MAX_TEXT);
     b.extend_from_slice(&(text.len() as u16).to_le_bytes());
     b.extend_from_slice(text);
+    // Флаги настроек — в хвосте: старые сборки их просто не читают.
+    b.push(g.settings);
     b
 }
 
@@ -456,10 +463,12 @@ fn decode_greeting(bytes: &[u8]) -> io::Result<Greeting> {
         return Err(bad("приветствие"));
     }
     let text = std::str::from_utf8(&rest[..text_len]).map_err(|_| bad("текст"))?;
+    let settings = rest.get(text_len).copied().unwrap_or(0);
     Ok(Greeting {
         id: id.to_string(),
         rules,
         text: text.to_string(),
+        settings,
     })
 }
 
@@ -506,6 +515,12 @@ pub enum OutMsg {
     Ping,
     /// Выбранная (взятая в руку) фигура; None — ничего не выбрано.
     Picked(Option<Square>),
+    /// Часы партии: хост присылает свои таймеры, гость по ним выравнивается.
+    Clock {
+        phase: u8,
+        phase_left: u16,
+        move_left: u16,
+    },
 }
 
 /// Событие сети → интерфейс.
@@ -516,6 +531,8 @@ pub enum NetEvent {
         peer_id: String,
         rules: rulecode::Rules,
         text: String,
+        /// Флаги настроек соперника: гость наследует настройки хоста.
+        peer_settings: u8,
     },
     Seed(u64),
     Move {
@@ -545,6 +562,12 @@ pub enum NetEvent {
     Failed(String),
     /// Соперник выбрал фигуру: видно, какой фигурой он собирается ходить.
     Picked(Option<Square>),
+    /// Часы партии от хоста (в десятых долях секунды).
+    Clock {
+        phase: u8,
+        phase_left: u16,
+        move_left: u16,
+    },
 }
 
 fn sq_byte(sq: Square) -> u8 {
@@ -611,6 +634,16 @@ fn encode_out(msg: &OutMsg) -> Vec<u8> {
         }
         OutMsg::Pause(on) => vec![MSG_PAUSE, *on as u8],
         OutMsg::Picked(sq) => vec![MSG_PICKED, sq.map(sq_byte).unwrap_or(0xFF)],
+        OutMsg::Clock {
+            phase,
+            phase_left,
+            move_left,
+        } => {
+            let mut b = vec![MSG_CLOCK, *phase];
+            b.extend_from_slice(&phase_left.to_le_bytes());
+            b.extend_from_slice(&move_left.to_le_bytes());
+            b
+        }
         OutMsg::Chat(text) => text_msg(MSG_CHAT, text),
         OutMsg::Bye(reason) => text_msg(MSG_BYE, reason),
         OutMsg::ChainEnd => vec![MSG_CHAIN_END],
@@ -674,6 +707,19 @@ fn decode_event(bytes: &[u8]) -> Option<NetEvent> {
         MSG_PICKED => {
             let b = *rest.first()?;
             Some(NetEvent::Picked(sq_from_byte(b)))
+        }
+        MSG_CLOCK => {
+            if rest.len() < 5 {
+                return None;
+            }
+            let phase = rest[0];
+            let phase_left = u16::from_le_bytes([rest[1], rest[2]]);
+            let move_left = u16::from_le_bytes([rest[3], rest[4]]);
+            Some(NetEvent::Clock {
+                phase,
+                phase_left,
+                move_left,
+            })
         }
         MSG_BYE => {
             let reason = parse_text(rest).unwrap_or_default();
@@ -913,6 +959,8 @@ struct NetState {
     session: Option<SessionInfo>,
     greeting: String,
     rules: rulecode::Rules,
+    /// Флаги настроек, которые уходят в приветствии.
+    settings: u8,
 }
 
 impl Default for NetState {
@@ -923,6 +971,7 @@ impl Default for NetState {
             session: None,
             greeting: String::new(),
             rules: rulecode::Rules::from_game(&crate::game::Game::new(20.0)),
+            settings: 0,
         }
     }
 }
@@ -977,6 +1026,11 @@ impl Net {
         self.state.lock().unwrap().rules = rules;
     }
 
+    /// Флаги настроек для приветствия: гость их наследует от хоста.
+    pub fn set_settings(&self, flags: u8) {
+        self.state.lock().unwrap().settings = flags;
+    }
+
     pub fn session(&self) -> Option<SessionInfo> {
         self.state.lock().unwrap().session.clone()
     }
@@ -1026,7 +1080,10 @@ impl Net {
         let tx = self.events_tx.clone();
         let state = self.state.clone();
         let greeting = self.greeting();
-        let rules = self.state.lock().unwrap().rules;
+        let (rules, settings) = {
+            let st = self.state.lock().unwrap();
+            (st.rules, st.settings)
+        };
         crate::logging::startup(&format!("сеть: подключаюсь к {addr}"));
         thread::spawn(move || {
             let stream =
@@ -1047,7 +1104,16 @@ impl Net {
                         return;
                     }
                 };
-            establish(stream, &identity, Role::Joiner, &greeting, rules, tx, state);
+            establish(
+                stream,
+                &identity,
+                Role::Joiner,
+                &greeting,
+                rules,
+                settings,
+                tx,
+                state,
+            );
         });
     }
 
@@ -1126,6 +1192,7 @@ fn establish(
     role: Role,
     greeting_text: &str,
     rules: rulecode::Rules,
+    settings: u8,
     tx: Sender<NetEvent>,
     state: Arc<Mutex<NetState>>,
 ) {
@@ -1133,6 +1200,7 @@ fn establish(
         id: identity.id.clone(),
         rules,
         text: greeting_text.to_string(),
+        settings,
     };
     let (noise, their) = match handshake(&mut stream, identity, role, &greeting) {
         Ok(x) => x,
@@ -1173,6 +1241,7 @@ fn establish(
         peer_id: their.id,
         rules: their.rules,
         text: their.text,
+        peer_settings: their.settings,
     });
 }
 
@@ -1205,11 +1274,20 @@ fn host_loop(
                 // На Windows принятый от неблокирующего слушателя сокет тоже
                 // неблокирующий: иначе рукопожатие падает с WSAEWOULDBLOCK.
                 let _ = stream.set_nonblocking(false);
-                let (greeting, rules) = {
+                let (greeting, rules, settings) = {
                     let st = state.lock().unwrap();
-                    (st.greeting.clone(), st.rules)
+                    (st.greeting.clone(), st.rules, st.settings)
                 };
-                establish(stream, &identity, Role::Host, &greeting, rules, tx.clone(), state.clone());
+                establish(
+                    stream,
+                    &identity,
+                    Role::Host,
+                    &greeting,
+                    rules,
+                    settings,
+                    tx.clone(),
+                    state.clone(),
+                );
             }
             Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {}
             Err(e) => {
@@ -1340,12 +1418,14 @@ mod tests {
             id: "ABCD1234".into(),
             rules,
             text: "привет".into(),
+            settings: 0b01,
         };
         let bytes = encode_greeting(&g);
         let back = decode_greeting(&bytes).expect("приветствие читается");
         assert_eq!(back.id, g.id);
         assert_eq!(back.text, g.text);
         assert_eq!(back.rules, rules);
+        assert_eq!(back.settings, 0b01, "флаги настроек доезжают до соперника");
     }
 
     #[test]

@@ -7370,7 +7370,13 @@ impl App {
         }
         ry += 42.0;
         if self.net_enabled {
-            let chat_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 30.0));
+            // Две настройки в один ряд: по половине ширины колонки.
+            let half_chip = (right_w - 8.0) * 0.5;
+            let chat_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(half_chip, 30.0));
+            let side_chip = Rect::from_min_size(
+                Pos2::new(right_x + half_chip + 8.0, ry),
+                Vec2::new(half_chip, 30.0),
+            );
             let label = if self.net_chat_in_pause {
                 "Чат в окне паузы: да"
             } else {
@@ -7379,8 +7385,6 @@ impl App {
             if chip(ui, chat_chip, label, self.net_chat_in_pause, &pal) {
                 self.net_chat_in_pause = !self.net_chat_in_pause;
             }
-            ry += 34.0;
-            let side_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 30.0));
             let side_label = if self.net_host_black {
                 "Хост играет: чёрными"
             } else {

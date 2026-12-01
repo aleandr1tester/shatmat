@@ -1988,6 +1988,22 @@ impl App {
             app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
         }
+        if demo.as_deref() == Some("panelend") {
+            // Скриншот: послеигровая панель с журналом ходов.
+            app.started = true;
+            for _ in 0..14 {
+                if app.game.is_over() {
+                    break;
+                }
+                if let Some(mv) = app.game.all_moves().first().copied() {
+                    app.game.apply(mv);
+                }
+            }
+            app.game.status = game::Status::Win {
+                side: Side::Black,
+                reason: "король взят".to_string(),
+            };
+        }
         if demo.as_deref() == Some("pause") {
             app.started = true;
             app.game.paused = true;
@@ -4046,6 +4062,50 @@ impl App {
             );
         }
 
+        // Все тонированные клетки-зоны рисуем ПОД фигурами: заливка помечает
+        // клетку и не должна накрывать стоящую на ней фигуру. Обводки, кольца
+        // и точки-подсказки остаются сверху — они не закрывают силуэт.
+        if self.mode == Mode::Network && g.trans == 0.0 {
+            if let Some((from, _)) = self.net_flash {
+                painter.rect_filled(
+                    layout.square_rect(from).shrink(1.0),
+                    5.0,
+                    alpha(pal.accent, 0.18),
+                );
+            }
+        }
+        if let Some(mv) = self.ai_preview {
+            if self.mode == Mode::Computer && g.turn == Side::Black && !g.is_over() {
+                painter.rect_filled(
+                    layout.square_rect(mv.from).shrink(1.0),
+                    5.0,
+                    alpha(pal.accent, 0.18),
+                );
+                painter.rect_filled(
+                    layout.square_rect(mv.to).shrink(1.0),
+                    5.0,
+                    alpha(pal.accent, 0.14),
+                );
+            }
+        }
+        for mv in &g.legal {
+            if mv.captured.is_some() {
+                painter.rect_filled(
+                    layout.square_rect(mv.to).shrink(1.0),
+                    5.0,
+                    alpha(pal.danger, 0.16),
+                );
+            }
+        }
+        if let Some(k) = g.check_square() {
+            let t = 0.5 + 0.5 * (self.time * 4.0).sin();
+            painter.rect_filled(
+                layout.square_rect(k).shrink(1.0),
+                5.0,
+                alpha(pal.danger, 0.14 + 0.10 * t),
+            );
+        }
+
         // фигуры
         let anim = self.active_move_anim(g);
         for r in 0..8usize {
@@ -4323,7 +4383,6 @@ impl App {
                 let from_rect = layout.square_rect(from);
                 let cap_rect = layout.square_rect(cap);
                 let pulse = 0.5 + 0.5 * (self.time * 5.0).sin();
-                painter.rect_filled(from_rect.shrink(1.0), 5.0, alpha(pal.accent, 0.18));
                 if cap != from {
                     painter.line_segment(
                         [from_rect.center(), cap_rect.center()],
@@ -4347,9 +4406,6 @@ impl App {
         if let Some(mv) = self.ai_preview {
             if self.mode == Mode::Computer && g.turn == Side::Black && !g.is_over() {
                 let from_rect = layout.square_rect(mv.from);
-                let to_rect = layout.square_rect(mv.to);
-                painter.rect_filled(from_rect.shrink(1.0), 5.0, alpha(pal.accent, 0.18));
-                painter.rect_filled(to_rect.shrink(1.0), 5.0, alpha(pal.accent, 0.14));
                 if let Some(cap) = mv.captured {
                     let rect = layout.square_rect(cap);
                     let pulse = 0.5 + 0.5 * (self.time * 5.0).sin();
@@ -4513,7 +4569,6 @@ impl App {
         for mv in &g.legal {
             let rect = layout.square_rect(mv.to);
             if mv.captured.is_some() {
-                painter.rect_filled(rect.shrink(1.0), 5.0, alpha(pal.danger, 0.16));
                 painter.rect_stroke(
                     rect.shrink(4.0),
                     5.0,
@@ -4544,7 +4599,6 @@ impl App {
         if let Some(k) = g.check_square() {
             let rect = layout.square_rect(k);
             let t = 0.5 + 0.5 * (self.time * 4.0).sin();
-            painter.rect_filled(rect.shrink(1.0), 5.0, alpha(pal.danger, 0.14 + 0.10 * t));
             painter.rect_stroke(
                 rect.shrink(2.0),
                 5.0,
@@ -5862,9 +5916,10 @@ impl App {
         let view_h = rows_fit * line_h;
         if view_h >= line_h && !g.history.is_empty() {
             // Тот же вид, что в просмотре лога: «полуход.ход» и природа хода.
-            let (all_lines, _switched, all_phases, _sides) = Self::build_review_lines(g);
+            let (all_lines, _switched, all_phases, all_sides) = Self::build_review_lines(g);
             let lines = &all_lines[1..];
             let phases = &all_phases[1..];
+            let sides = &all_sides[1..];
             let content_h = lines.len() as f32 * line_h;
             let max_off = (content_h - view_h).max(0.0);
             // Новый ход — прокручиваем к концу, как в чате.
@@ -5921,6 +5976,33 @@ impl App {
                         ..Default::default()
                     },
                 );
+                // Чья это фигура: как в разборе лога — « · белые · шахматы».
+                if let Some(side) = sides.get(idx).copied().flatten() {
+                    let side_name = side_word(side);
+                    let side_color = if side == Side::White {
+                        Color32::from_rgb(238, 234, 224)
+                    } else {
+                        Color32::from_rgb(156, 160, 170)
+                    };
+                    job.append(
+                        " · ",
+                        0.0,
+                        egui::TextFormat {
+                            font_id: font.clone(),
+                            color: alpha(cur.text_dim, 0.6),
+                            ..Default::default()
+                        },
+                    );
+                    job.append(
+                        &side_name,
+                        0.0,
+                        egui::TextFormat {
+                            font_id: font.clone(),
+                            color: side_color,
+                            ..Default::default()
+                        },
+                    );
+                }
                 if let Some(ph) = phases.get(idx).copied().flatten() {
                     let ph_pal = Palette::for_phase(ph);
                     job.append(

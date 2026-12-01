@@ -204,6 +204,8 @@ fn main() -> eframe::Result<()> {
     let mut arena_draw_plies = 20usize;
     let mut arena_out = PathBuf::from("arena.csv");
     let mut replay_path: Option<PathBuf> = None;
+    // --lang en — язык на один запуск (скриншоты, тесты), выбор не сохраняется.
+    let mut lang_arg: Option<String> = None;
     let mut i = 1;
     while i < args.len() {
         if args[i] == "--screenshot" {
@@ -221,6 +223,12 @@ fn main() -> eframe::Result<()> {
         if args[i] == "--write-sounds" {
             if let Some(p) = args.get(i + 1) {
                 write_sounds = Some(PathBuf::from(p));
+                i += 1;
+            }
+        }
+        if args[i] == "--lang" {
+            if let Some(p) = args.get(i + 1) {
+                lang_arg = Some(p.clone());
                 i += 1;
             }
         }
@@ -285,6 +293,11 @@ fn main() -> eframe::Result<()> {
             }
         }
         i += 1;
+    }
+    if let Some(code) = lang_arg.as_deref() {
+        if let Some(lang) = i18n::Lang::from_code(code) {
+            i18n::set_lang_session(lang);
+        }
     }
     if let Some(path) = replay_path {
         replay::run(&path);

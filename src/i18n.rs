@@ -155,11 +155,55 @@ pub fn current() -> Lang {
 /// Вызывается при старте до отрисовки. Битый или отсутствующий файл не
 /// ошибка: игра просто остаётся на русском.
 pub fn init() {
+    // Порядок выбора: сохранённый выбор игрока → язык системы → русский.
+    // Так на английской Windows игра сразу открывается по-английски, но
+    // явный выбор в настройках всегда главнее.
     let lang = std::fs::read_to_string(lang_dir().join("current.txt"))
         .ok()
         .and_then(|s| Lang::from_code(&s))
+        .or_else(system_lang)
         .unwrap_or(Lang::Ru);
     set_lang(lang);
+}
+
+/// Основной язык интерфейса системы, если игра его поддерживает.
+///
+/// На Windows это `GetUserDefaultUILanguage` (без лишних зависимостей,
+/// напрямую из kernel32). На остальных платформах — переменная `LANG`,
+/// чтобы будущие сборки под Linux/Android вели себя так же.
+#[cfg(target_os = "windows")]
+pub fn system_lang() -> Option<Lang> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetUserDefaultUILanguage() -> u16;
+    }
+    let primary = unsafe { GetUserDefaultUILanguage() } & 0x3ff;
+    match primary {
+        0x19 => Some(Lang::Ru),
+        0x09 => Some(Lang::En),
+        0x0a => Some(Lang::Es),
+        0x07 => Some(Lang::De),
+        0x0c => Some(Lang::Fr),
+        0x1f => Some(Lang::Tr),
+        _ => None,
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn system_lang() -> Option<Lang> {
+    let value = std::env::var("LANG").ok()?;
+    let code = value.get(0..2)?;
+    Lang::from_code(code)
+}
+
+/// Переключает язык только на этот запуск, не записывая `current.txt`.
+///
+/// Нужно для `--lang en` в автоматических скриншотах и тестах: после такого
+/// запуска выбор игрока в настройках не меняется.
+pub fn set_lang_session(lang: Lang) {
+    LANG.store(lang as u8, Ordering::Relaxed);
+    let map = load_catalog(lang);
+    *catalog().lock().unwrap() = map;
 }
 
 /// Переключает язык и перезагружает каталог.

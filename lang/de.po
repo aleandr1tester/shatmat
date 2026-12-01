@@ -1526,3 +1526,6 @@ msgstr "„Auf Gegner warten“ macht Sie zum Host: Sie bestimmen Regeln, Uhr, S
 
 msgid "— «Дамки: все»: фигуры на последнем ряду стали дамками"
 msgstr "— „Damen: alle“: Figuren auf der letzten Reihe wurden Damen"
+
+msgid "Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/."
+msgstr "Eigene Klänge — sounds (WAV/MP3), Musik — music/theme.wav, Figuren — Pakete in packs/."

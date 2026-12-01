@@ -1526,3 +1526,6 @@ msgstr "“Wait for opponent” makes you the host: you set the rules, the clock
 
 msgid "— «Дамки: все»: фигуры на последнем ряду стали дамками"
 msgstr "— «Checker kings: all»: pieces on the last rank became checker kings"
+
+msgid "Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/."
+msgstr "Your own sounds — sounds (WAV/MP3), music — music/theme.wav, pieces — packs in packs/."

@@ -1526,3 +1526,6 @@ msgstr "«Rakibi bekle» sizi host yapar: kurallar, saat, taraf ve ayarlar sizin
 
 msgid "— «Дамки: все»: фигуры на последнем ряду стали дамками"
 msgstr "— «Dama: hepsi»: son sıradaki taşlar dama oldu"
+
+msgid "Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/."
+msgstr "Kendi sesleriniz — sounds (WAV/MP3), müzik — music/theme.wav, taşlar — packs/ içindeki paketler."

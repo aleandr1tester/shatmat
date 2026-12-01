@@ -7743,7 +7743,7 @@ impl App {
         text_fit(
             painter,
             Pos2::new(x, summary_y + 26.0),
-            "Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/.",
+            i18n::tr("Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/."),
             w,
             11.0,
             alpha(pal.text_dim, 0.95),

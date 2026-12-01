@@ -1526,3 +1526,6 @@ msgstr "« Attendre l'adversaire » fait de vous l'hôte : règles, horloge, cam
 
 msgid "— «Дамки: все»: фигуры на последнем ряду стали дамками"
 msgstr "— « Dames : toutes » : les pièces de la dernière rangée sont devenues des dames"
+
+msgid "Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/."
+msgstr "Vos sons — sounds (WAV/MP3), musique — music/theme.wav, pièces — packs dans packs/."

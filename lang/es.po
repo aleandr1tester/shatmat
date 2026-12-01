@@ -1526,3 +1526,6 @@ msgstr "«Esperar al rival» le convierte en anfitrión: fija reglas, reloj, lad
 
 msgid "— «Дамки: все»: фигуры на последнем ряду стали дамками"
 msgstr "— «Damas: todas»: las piezas de la última fila se convirtieron en damas"
+
+msgid "Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/."
+msgstr "Tus sonidos — sounds (WAV/MP3), música — music/theme.wav, piezas — paquetes en packs/."

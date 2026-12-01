@@ -93,13 +93,13 @@ fn machine_name() -> String {
         .unwrap_or_else(|_| "unknown".into())
 }
 
-/// Постоянная личность: пара ключей Noise и короткий ID.
+/// Постоянная личность: приватный ключ Noise и короткий ID.
+///
+/// Открытый ключ отдельным полем не хранится: он нужен только в момент
+/// чтения или создания файла, чтобы вывести ID, и после этого не читается.
 #[derive(Clone)]
 pub struct Identity {
     pub private: [u8; 32],
-    /// Открытый ключ Noise — уже проверяется в рукопожатии.
-    #[allow(dead_code)]
-    pub public: [u8; 32],
     /// 8 символов base32 из первых байт открытого ключа.
     pub id: String,
 }
@@ -157,7 +157,7 @@ impl Identity {
         private.copy_from_slice(&bytes[..32]);
         public.copy_from_slice(&bytes[32..]);
         let id = id_from_public(&public)?;
-        Some(Identity { private, public, id })
+        Some(Identity { private, id })
     }
 
     /// Генерирует новую пару ключей и сохраняет её в `keys.bin`.
@@ -180,7 +180,7 @@ impl Identity {
         let _ = std::fs::create_dir_all(dir);
         let _ = std::fs::write(dir.join("keys.bin"), bytes);
         let id = id_from_public(&public).expect("валидный ключ");
-        Identity { private, public, id }
+        Identity { private, id }
     }
 
     /// ID для показа: `XXXX-XXXX`.
@@ -602,9 +602,8 @@ pub enum NetEvent {
         promo: Option<Kind>,
     },
     Hash {
-        /// Полуход — для протокола; сверка идёт по хешу позиции.
-        #[allow(dead_code)]
-        ply: u32,
+        /// Хеш позиции после хода. Номер полухода в событии не нужен:
+        /// сверка идёт по хешу, а он и так однозначен для позиции.
         hash: u64,
     },
     Pause(bool),
@@ -772,10 +771,11 @@ fn decode_event(bytes: &[u8]) -> Option<NetEvent> {
             })
         }
         MSG_HASH => {
-            let (ply, rest) = rest.split_first_chunk::<4>()?;
+            // Номер полухода передаётся в кадре ради единообразия протокола,
+            // но для сверки не нужен: позицию определяет хеш.
+            let (_ply, rest) = rest.split_first_chunk::<4>()?;
             let (hash, _) = rest.split_first_chunk::<8>()?;
             Some(NetEvent::Hash {
-                ply: u32::from_le_bytes(*ply),
                 hash: u64::from_le_bytes(*hash),
             })
         }
@@ -1068,9 +1068,6 @@ fn verify_peer(noise: &TransportState, claimed_id: &str) -> Result<(), String> {
 /// Сведения об активном сеансе.
 #[derive(Clone, Debug)]
 pub struct SessionInfo {
-    /// Роль в сеансе: сторона уже выводится из неё в интерфейсе.
-    #[allow(dead_code)]
-    pub role: Role,
     pub peer_id: String,
     pub peer_addr: SocketAddr,
 }
@@ -1391,7 +1388,6 @@ fn establish(
         st.outbox = Some(out_tx);
         st.stop = Some(stop);
         st.session = Some(SessionInfo {
-            role,
             peer_id: their.id.clone(),
             peer_addr,
         });

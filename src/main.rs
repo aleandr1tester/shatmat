@@ -80,6 +80,10 @@ enum Mode {
 /// нормальной видеокарты, но очень медленно — нужен лёгкий режим.
 static SOFTWARE_RENDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Работает ли игра на программном OpenGL (Mesa llvmpipe, swiftshader).
+///
+/// Флаг выставляется один раз при старте по строке `GL: ...` и дальше только
+/// читается: от него зависят эффекты и ограничение частоты кадров.
 fn software_render() -> bool {
     SOFTWARE_RENDER.load(std::sync::atomic::Ordering::SeqCst)
 }
@@ -765,6 +769,12 @@ impl PackInfo {
     }
 }
 
+/// Собирает список паков из папки `packs`.
+///
+/// Пак — это папка с подпапками `pieces`, `sounds`, `music`; пустые папки
+/// тоже считаются паком, чтобы можно было заменить только один вид ресурсов.
+/// Стандартный набор (`standard`) в список выбора не попадает: он всегда
+/// доступен как запасной вариант.
 fn discover_packs() -> Vec<PackInfo> {
     let dir = packs_dir();
     let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -850,6 +860,10 @@ fn saved_pack(kind: &str) -> Option<String> {
     None
 }
 
+/// Сохраняет выбор пака в `packs/current.txt`, не теряя остальные строки.
+///
+/// Файл плоский, вида `pieces=standard`: так его можно править руками,
+/// а отсутствие строки означает «по умолчанию».
 fn save_pack(kind: &str, name: Option<&str>) {
     let path = packs_dir().join("current.txt");
     let _ = std::fs::create_dir_all(packs_dir());
@@ -976,6 +990,7 @@ fn saved_preset() -> Option<String> {
     }
 }
 
+/// Сохраняет выбранный набор фигур — это тот же пак, только вид `pieces`.
 fn save_preset(name: Option<&str>) {
     save_pack("pieces", name);
 }
@@ -2994,7 +3009,7 @@ impl App {
                         self.net_apply_move(from, to, captured, promo);
                     }
                 }
-                net::NetEvent::Hash { ply: _, hash } => {
+                net::NetEvent::Hash { hash } => {
                     if self.mode == Mode::Network {
                         if self.net_pending_apply.is_some() {
                             // ход ещё в очереди сумерек — сравним после его применения
@@ -10472,6 +10487,7 @@ fn text_fit(painter: &egui::Painter, pos: Pos2, s: &str, max_w: f32, size: f32, 
     painter.galley(pos, galley, color);
 }
 
+/// Как `text_fit`, но текст прижат правым краем к `pos.x`.
 fn text_fit_right(
     painter: &egui::Painter,
     pos: Pos2,
@@ -10490,6 +10506,7 @@ fn text_fit_right(
     painter.galley(pos - Vec2::new(w, 0.0), galley, color);
 }
 
+/// Название фигуры в нижнем регистре для фраз («съедена пешка»).
 fn piece_ru(kind: Kind) -> &'static str {
     match kind {
         Kind::Pawn => i18n::tr("пешка"),
@@ -10501,6 +10518,7 @@ fn piece_ru(kind: Kind) -> &'static str {
     }
 }
 
+/// Название фигуры с заглавной — для заголовков окон подсказок.
 fn piece_title_ru(kind: Kind) -> &'static str {
     match kind {
         Kind::Pawn => "Пешка",
@@ -10512,6 +10530,10 @@ fn piece_title_ru(kind: Kind) -> &'static str {
     }
 }
 
+/// Текст подсказки для шашечной фазы: (как ходит, как бьёт).
+///
+/// Дамка и король описываются отдельно: у них полёт по диагонали, и общее
+/// описание пешки было бы неверным.
 fn guide_checkers_text(kind: Kind, damka: bool) -> (&'static str, &'static str) {
     if damka {
         return (
@@ -10531,6 +10553,7 @@ fn guide_checkers_text(kind: Kind, damka: bool) -> (&'static str, &'static str) 
     )
 }
 
+/// Текст подсказки для выбранной природы фигур: (как ходит, как бьёт).
 fn guide_text(kind: Kind, checkers: bool) -> (&'static str, &'static str) {
     if checkers {
         return match kind {
@@ -10591,6 +10614,10 @@ fn guide_capture(kind: Kind, checkers: bool, damka: bool) -> (Square, Square, Sq
     }
 }
 
+/// Клетки для демонстрации: откуда и куда может пойти фигура.
+///
+/// Повторяет правила ходов, а не берёт их из `Game`: в подсказке показывается
+/// идеальная доска без фигур, и строить для неё партию было бы избыточно.
 fn guide_squares(kind: Kind, checkers: bool, damka: bool) -> (Square, Vec<Square>) {
     let mut out = Vec::new();
     if checkers {
@@ -11025,6 +11052,7 @@ fn strip_code(s: &str) -> String {
     s.chars().filter(|c| *c != '-').collect()
 }
 
+/// Кнопка: рисует и возвращает true, если по ней кликнули в этом кадре.
 fn button(
     ui: &mut egui::Ui,
     rect: Rect,
@@ -11170,6 +11198,7 @@ fn button_gear(
     resp.clicked()
 }
 
+/// Ползунок длительности: тянется мышью и возвращает новое значение.
 fn time_slider(
     ui: &mut egui::Ui,
     painter: &egui::Painter,
@@ -11245,6 +11274,7 @@ fn draw_copy_icon(ui: &mut egui::Ui, rect: Rect, pal: &Palette, hovered: bool) {
     );
 }
 
+/// Переключатель-«чип»: выбран/не выбран, возвращает true при клике.
 fn chip(ui: &mut egui::Ui, rect: Rect, label: &str, selected: bool, pal: &Palette) -> bool {
     // В ID входит и X, и Y: иначе одинаковые подписи в разных строках
     // (например, один пак в списках звуков и музыки) конфликтуют.
@@ -11278,6 +11308,7 @@ fn chip(ui: &mut egui::Ui, rect: Rect, label: &str, selected: bool, pal: &Palett
     resp.clicked()
 }
 
+/// Маленькая плашка-метка у правого верхнего края (например, «сеть»).
 fn badge(painter: &egui::Painter, right_top: Pos2, label: &str, color: Color32, active: bool, size: f32) {
     let label = i18n::tr_owned(label.to_string());
     let galley = painter.layout_no_wrap(label.clone(), FontId::proportional(size), Color32::WHITE);

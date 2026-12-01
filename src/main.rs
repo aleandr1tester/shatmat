@@ -4165,6 +4165,20 @@ impl App {
             );
         }
 
+        // Взятие в цепочке: клетка фигуры, которая продолжает бой. Рисуется
+        // до фигур, как и остальные подсветки полей: иначе рамка ложится
+        // поверх шашки, когда та ещё едет в эту клетку (анимация хода).
+        if let Some(chain) = g.chain {
+            let rect = layout.square_rect(chain);
+            let t = 0.5 + 0.5 * (self.time * 5.0).sin();
+            painter.rect_stroke(
+                rect.shrink(2.0),
+                5.0,
+                Stroke::new(2.5_f32, alpha(pal.accent, 0.6 + 0.4 * t)),
+                egui::StrokeKind::Inside,
+            );
+        }
+
         // наведение
         let hover_sq = ctx
             .input(|i| i.pointer.hover_pos())
@@ -4717,18 +4731,6 @@ impl App {
                 painter.circle_filled(c, r, alpha(pal.accent, 0.55));
                 painter.circle_stroke(c, r, Stroke::new(1.0_f32, alpha(pal.accent, 0.8)));
             }
-        }
-
-        // взятие в цепочке: подсветить фигуру, которая бьёт
-        if let Some(chain) = g.chain {
-            let rect = layout.square_rect(chain);
-            let t = 0.5 + 0.5 * (self.time * 5.0).sin();
-            painter.rect_stroke(
-                rect.shrink(2.0),
-                5.0,
-                Stroke::new(2.5_f32, alpha(pal.accent, 0.6 + 0.4 * t)),
-                egui::StrokeKind::Inside,
-            );
         }
 
         // шах

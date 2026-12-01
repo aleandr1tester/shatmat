@@ -3,10 +3,24 @@
 //! Папка `sounds` рядом с программой — точка замены: положите туда свои
 //! `move.wav`, `capture.wav` и `twilight.wav`, и они будут играть вместо
 //! встроенных. Если файла нет, звук синтезируется в памяти.
+//!
+//! Два движка намеренно разделены:
+//! - короткие звуки (ход, взятие, победа) — через `PlaySound`, асинхронно,
+//!   без канала: они не должны мешать друг другу;
+//! - сумерки — через отдельный MCI-канал, потому что звук длинный и его
+//!   нельзя обрывать коротким «тыком».
+//!
+//! Встроенные звуки синтезируются в PCM 16 бит / моно / 22,05 кГц — тот же
+//! формат, в который приводится любой пользовательский файл (включая MP3).
+//! Благодаря этому `PlaySound` играет всё одинаково и не зависит от кодеков
+//! системы.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// Выключены ли эффекты. Атомарный флаг, потому что читается из потока
+/// отрисовки, а переключается из настроек.
 static ENABLED: AtomicBool = AtomicBool::new(true);
+/// Разрешено ли подхватывать пользовательские файлы из `sounds`.
 static USE_FILES: AtomicBool = AtomicBool::new(true);
 
 /// Включает или выключает звуковые эффекты (музыка управляется отдельно).
@@ -17,6 +31,7 @@ pub fn set_enabled(on: bool) {
     }
 }
 
+/// Включены ли звуковые эффекты.
 pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
@@ -26,10 +41,12 @@ pub fn set_use_files(on: bool) {
     USE_FILES.store(on, Ordering::Relaxed);
 }
 
+/// Используются ли пользовательские файлы из `sounds`.
 pub fn use_files() -> bool {
     USE_FILES.load(Ordering::Relaxed)
 }
 
+/// Останавливает всё, что звучит: общий канал PlaySound и канал сумерек.
 fn stop() {
     #[cfg(windows)]
     imp::stop();
@@ -60,7 +77,10 @@ mod imp {
     const SND_FILENAME: u32 = 0x0008;
     // SND_LOOP намеренно не используем: каждый звук играет один раз.
 
+    /// Частота дискретизации всех звуков: встроенных и приведённых
+    /// пользовательских. Одна на всех — чтобы микширование не расходилось.
     const RATE: u32 = 22_050;
+    /// Длительность встроенного звука сумерек, секунды.
     const TWILIGHT_SECS: f32 = 1.6;
     /// Имена пользовательских звуков: сначала ищется `.wav`, затем `.mp3`.
     const MOVE_FILE: &str = "move";
@@ -81,10 +101,12 @@ mod imp {
     /// поэтому звук хода или взятия не обрывает длинную «музыку» перехода.
     const TWILIGHT_ALIAS: &str = "shatmat_twilight";
 
+    /// Строка команды MCI в UTF-16 с завершающим нулём.
     fn wide(cmd: &str) -> Vec<u16> {
         cmd.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
+    /// Отправляет команду MCI без запроса ответа. Возвращает код ошибки.
     fn mci(cmd: &str) -> u32 {
         let cmd = wide(cmd);
         unsafe { mciSendStringW(cmd.as_ptr(), std::ptr::null_mut(), 0, std::ptr::null_mut()) }
@@ -214,6 +236,17 @@ mod imp {
         duration
     }
 
+    /// Проигрывает звук: пользовательский файл, если он есть, иначе встроенный.
+    ///
+    /// Порядок решений:
+    /// 1. Звук выключен — молчим.
+    /// 2. Разрешены файлы и в `sounds` есть подходящий — играем его из памяти.
+    ///    Из памяти, а не по имени, специально: так `PlaySound` не может
+    ///    зациклить файл по метаданным smpl/inst.
+    /// 3. Файл не разобрался как WAV — один раз пробуем отдать его системе
+    ///    как есть (вдруг это не RIFF, а что-то, что Windows понимает).
+    /// 4. Ничего не вышло — играем встроенный звук, синтезированный один раз
+    ///    и закэшированный в `cache`.
     fn play(file: &str, cache: &'static OnceLock<Vec<u8>>, samples: fn() -> Vec<i16>) {
         if !super::enabled() {
             return;
@@ -271,6 +304,7 @@ mod imp {
         play_memory(wav);
     }
 
+    /// Играет PCM прямо из памяти — без файла и без его метаданных.
     fn play_memory(bytes: &[u8]) {
         unsafe {
             PlaySoundW(
@@ -394,6 +428,10 @@ mod imp {
     }
 
     /// Создаёт папку `sounds` и недостающие стандартные файлы.
+    ///
+    /// Нужна, чтобы пользователь увидел, какие файлы можно заменить:
+    /// рядом появляются `move.wav`, `capture.wav` и остальные. Существующие
+    /// файлы не трогаются — это может быть пользовательская замена.
     pub fn prepare() {
         let dir = sounds_dir();
         let _ = std::fs::create_dir_all(&dir);
@@ -404,6 +442,9 @@ mod imp {
     }
 
     /// Записывает все стандартные звуки (для сборки релиза).
+    ///
+    /// В отличие от `prepare`, перезаписывает файлы: при сборке дистрибутива
+    /// нужны именно свежие версии.
     pub fn write_defaults(dir: &Path) {
         let _ = std::fs::create_dir_all(dir);
         let _ = std::fs::write(dir.join("move.wav"), wav_bytes(&move_samples()));
@@ -412,6 +453,11 @@ mod imp {
         let _ = std::fs::write(dir.join("win.wav"), wav_bytes(&win_samples()));
     }
 
+    /// Пишет стандартный звук, только если его ещё нет.
+    ///
+    /// Если рядом лежит `name.mp3`, WAV не создаётся вовсе: иначе штатный
+    /// файл перекрыл бы пользовательский MP3, потому что при равных именах
+    /// MP3 проверяется первым.
     fn write_missing(dir: &Path, name: &str, samples: &[i16]) {
         // Если пользователь положил MP3 с тем же именем, стандартный WAV
         // не создаём: иначе он перекрыл бы пользовательский звук.
@@ -424,6 +470,11 @@ mod imp {
         }
     }
 
+    /// Каталог звуков: каталог пака, затем `sounds` рядом с exe,
+    /// затем относительный `sounds`.
+    ///
+    /// Папка рядом с exe создаётся при первом обращении, поэтому `prepare`
+    /// не обязателен — он нужен только чтобы сразу заполнить её файлами.
     fn sounds_dir() -> PathBuf {
         if let Some(cell) = SOUNDS_ROOT.get() {
             if let Ok(guard) = cell.lock() {
@@ -444,6 +495,12 @@ mod imp {
         PathBuf::from("sounds")
     }
 
+    /// Длительность WAV по заголовку: `data` делим на `byte rate`.
+    ///
+    /// Читается вручную, без библиотек: нужны только два chunk'а — `fmt `
+    /// с байтовой скоростью и `data` с длиной. Если `fmt ` идёт после
+    /// `data` (так тоже бывает), функция вернёт None — такие файлы просто
+    /// не участвуют в защите от повторного запуска сумерек.
     fn wav_duration(wav: &[u8]) -> Option<Duration> {
         if wav.len() < 12 || &wav[0..4] != b"RIFF" || &wav[8..12] != b"WAVE" {
             return None;
@@ -471,6 +528,11 @@ mod imp {
         None
     }
 
+    /// Собирает WAV-файл из сэмплов вручную: 44-байтная шапка PCM
+    /// (RIFF/fmt /data) плюс сами сэмплы little-endian.
+    ///
+    /// Формат фиксирован: 16 бит, моно, `RATE`. Такой файл понимает
+    /// `PlaySound` без каких-либо кодеков.
     fn wav_bytes(samples: &[i16]) -> Vec<u8> {
         let data_len = (samples.len() * 2) as u32;
         let mut out = Vec::with_capacity(44 + data_len as usize);
@@ -558,6 +620,9 @@ mod imp {
 
     fn twilight_samples() -> Vec<i16> {
         // 1,6 с: нарастающая и стихающая шумовая волна с низким гулом.
+        // Белый шум сглаживается однополюсным фильтром (lp += (white - lp)*0.025),
+        // получается глухой «ветер»; огибающая — половина синуса, поэтому
+        // звук плавно нарастает и уходит в тишину без щелчка.
         let dur = TWILIGHT_SECS;
         let n = (RATE as f32 * dur) as usize;
         let mut v = Vec::with_capacity(n);
@@ -667,21 +732,27 @@ mod imp {
 #[cfg(windows)]
 pub use imp::{capture, piece_move, prepare, set_sounds_root, twilight, win, write_defaults};
 
+/// Заглушки для не-Windows: звук требует WinMM, поэтому все вызовы пустые.
 #[cfg(not(windows))]
 pub fn piece_move() {}
 
+/// Заглушка для не-Windows.
 #[cfg(not(windows))]
 pub fn capture() {}
 
+/// Заглушка для не-Windows.
 #[cfg(not(windows))]
 pub fn twilight() {}
 
+/// Заглушка для не-Windows.
 #[cfg(not(windows))]
 pub fn win() {}
 
+/// Заглушка для не-Windows.
 #[cfg(not(windows))]
 pub fn set_sounds_root(_dir: Option<std::path::PathBuf>) {}
 
+/// Заглушка для не-Windows.
 #[cfg(not(windows))]
 pub fn prepare() {}
 

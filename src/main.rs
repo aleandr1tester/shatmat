@@ -11364,6 +11364,8 @@ mod tests {
     }
 
 
+    /// Затемнение фигуры не должно трогать альфу: полупрозрачные пиксели
+    /// остаются полупрозрачными, иначе силуэт на доске «обрезался» бы.
     #[test]
     fn darken_keeps_alpha_and_dims_bright_pixels() {
         let mut px = vec![200u8, 210, 90, 255, 40, 40, 40, 128];
@@ -11377,6 +11379,8 @@ mod tests {
         assert_eq!(px[7], 128, "альфа не меняется у полупрозрачных");
     }
 
+    /// Короткий лог целиком уезжает в ссылку: всё, что можно передать
+    /// без обрезки, передаётся предзаполненной формой.
     #[test]
     fn report_form_url_keeps_short_log_inside_link() {
         let (url, log_in) = report_form_url(
@@ -11401,6 +11405,9 @@ mod tests {
         assert!(!url.contains(' '), "в ссылке не должно быть пробелов");
     }
 
+    /// Длинный лог выбрасывается из ссылки, но остальные поля остаются:
+    /// браузеры режут URL около 8 КБ, и обрезанная ссылка хуже, чем форма
+    /// без лога (его приложат вручную).
     #[test]
     fn report_form_url_drops_long_log_and_keeps_other_fields() {
         let long_log = "x".repeat(9000);
@@ -11423,11 +11430,14 @@ mod tests {
         assert!(url.len() <= 7000, "ссылка уложилась в предел");
     }
 
+    /// Без заданной формы отчёт некуда отправлять — ссылки нет.
     #[test]
     fn report_form_url_without_form_returns_none() {
         assert!(report_form_url("", "1", "2", "3", "4", "x", "", "", None, 7000).is_none());
     }
 
+    /// Кодирование как в формах: `&` обязан стать `%26`, иначе он разрежет
+    /// параметр на два поля, а пробел — `%20`, а не `+`.
     #[test]
     fn url_encode_escapes_ampersand_and_space() {
         assert_eq!(url_encode("a b&c"), "a%20b%26c");
@@ -11435,6 +11445,8 @@ mod tests {
     }
 
 
+    /// Тело POST кодируется так же, как ссылка, а пустые поля не отправляются
+    /// вовсе: форма не должна получать пустую почту вместо «не указана».
     #[test]
     fn report_form_body_encodes_fields_and_skips_empty() {
         let body = report_form_body(

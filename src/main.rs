@@ -2114,6 +2114,11 @@ impl App {
         app
     }
 
+    /// Горячие клавиши: пауза, новая партия, гид, настройки, просмотр.
+    ///
+    /// Обрабатывается раньше мыши, потому что клавиши должны работать и без
+    /// наведения. Пока открыт отчёт или идёт набор текста, все игровые
+    /// комбинации молчат: иначе буквы попадали бы в игру вместо поля.
     fn handle_keys(&mut self, ctx: &egui::Context) {
         // Пока открыт отчёт, клавиши игры молчат: иначе набор текста в форме
         // ставит игру на паузу и открывает окна.
@@ -2296,6 +2301,12 @@ impl App {
         }
     }
 
+    /// Записывает лог партии один раз, если логирование включено.
+    ///
+    /// `interrupted` непустой означает «партия не доиграна»: так в лог
+    /// попадает «прервана (новая партия)» вместо результата. Флаг
+    /// `log_written` не даёт записать один и тот же лог дважды — функция
+    /// вызывается и при завершении, и при выходе из приложения.
     fn finalize_log(&mut self, interrupted: &str) {
         if !self.logging_allowed || !self.log_enabled || self.log_written {
             return;
@@ -2326,6 +2337,8 @@ impl App {
         self.game_start = None;
     }
 
+    /// Режим партии словами для журнала: «вдвоём», «с компьютером (средне)»,
+    /// «по сети».
     fn mode_label(&self) -> String {
         match self.mode {
             Mode::Hotseat => i18n::log("вдвоём").to_string(),
@@ -2337,6 +2350,11 @@ impl App {
         }
     }
 
+    /// Текст журнала для окна «Логи партий».
+    ///
+    /// Если партия уже записана, читается файл с диска: так в окне видно
+    /// ровно то, что уйдёт в отчёт. Иначе лог собирается в памяти тем же
+    /// кодом, что и файл, — иначе окно и файл расходились бы.
     fn build_journal_text(&self) -> String {
         if let Some(path) = &self.last_log {
             if let Ok(text) = std::fs::read_to_string(path) {
@@ -2358,6 +2376,11 @@ impl App {
         logging::format_game_log(&self.game, &start, &end, &self.mode_label(), &result)
     }
 
+    /// Переход из лобби в партию.
+    ///
+    /// Сбрасывает флаг проигранного звука победы, снимает паузу и сворачивает
+    /// памятку правил: в партии важнее журнал ходов. Отдельный метод, потому
+    /// что старт бывает и по кнопке, и по клавише.
     fn start_game(&mut self) {
         if self.started {
             return;
@@ -2374,6 +2397,11 @@ impl App {
         }
     }
 
+    /// Начинает новую партию с текущими настройками.
+    ///
+    /// В сетевой партии ничего не делает: состояние синхронно у обоих,
+    /// и локальная пересборка развела бы стороны. Старая партия при этом
+    /// сохраняется в лог как прерванная.
     fn new_game(&mut self) {
         // сетевая партия синхронна — пересоздавать её локально нельзя
         if self.net_active() {
@@ -2643,10 +2671,12 @@ impl App {
 
     // ------------------------- сеть -------------------------
 
+    /// Сеанс сети, если он установлен.
     fn net_session(&self) -> Option<net::SessionInfo> {
         self.net.as_ref().and_then(|n| n.session())
     }
 
+    /// Активен ли сетевой сеанс.
     fn net_active(&self) -> bool {
         self.net_session().is_some()
     }
@@ -2663,6 +2693,7 @@ impl App {
         flags
     }
 
+    /// Отправляет сообщение сопернику; без сеанса — молча ничего.
     fn net_send(&self, msg: net::OutMsg) {
         if let Some(n) = &self.net {
             n.send(msg);
@@ -3033,6 +3064,12 @@ impl App {
         }
     }
 
+    /// Вход в разбор сыгранной партии.
+    ///
+    /// Копия партии откладывается в `review_saved` — по её снимкам идёт
+    /// листание. Текущая партия заменяется просмотровой копией со статусом
+    /// «идёт», чтобы доска не считала партию законченной; куда вернуться,
+    /// запоминается в `review_return`.
     fn start_review(&mut self) {
         self.exit_final_view();
         if self.game.snapshots.len() < 2 {
@@ -3086,6 +3123,8 @@ impl App {
         self.set_review_ply(0);
     }
 
+    /// Выход из разбора: возвращает партию в то состояние, из которого
+    /// в него вошли.
     fn exit_review(&mut self) {
         self.review_saved.take();
         if let Some(back) = self.review_return.take() {
@@ -3383,6 +3422,11 @@ impl App {
         self.set_review_ply(0);
     }
 
+    /// Переходит к полуходу `ply` в разборе: подставляет доску из снимка.
+    ///
+    /// Снимки — единственный источник позиций в разборе: сама партия уже
+    /// отыграна, и «откатить» её можно только восстановлением доски из
+    /// сохранённой копии.
     fn set_review_ply(&mut self, ply: usize) {
         let snap = match &self.review_saved {
             Some(saved) => saved.snapshots.get(ply).copied(),
@@ -3548,6 +3592,11 @@ impl App {
         (stats, sides)
     }
 
+    /// Мышь: клики по доске, панели и кнопкам.
+    ///
+    /// В разборе и листании финальной партии доска только для чтения:
+    /// ход здесь применился бы к чужой позиции. Клик по кнопке обрабатывается
+    /// раньше клика по доске, иначе кнопка «проваливалась» бы в фигуру.
     fn handle_pointer(&mut self, ctx: &egui::Context, layout: &Layout) {
         // В листании финальной партии и в просмотре доска — только чтение:
         // иначе можно выбрать фигуру и применить ход к чужой позиции.
@@ -3658,6 +3707,12 @@ impl App {
         }
     }
 
+    /// Отрисовка кадра: фон, доска, панель и модальные окна.
+    ///
+    /// Порядок слоёв важен: модальное окно рисуется последним и перекрывает
+    /// игру. При этом клик вне окна закрывает его и не должен попадать
+    /// ни в панель, ни на доску — иначе одно нажатие и закрывало бы окно,
+    /// и открывало его заново.
     fn draw(&mut self, ctx: &egui::Context, layout: &Layout) {
         // Модальное окно перекрывает игру: клик вне окна закрывает его
         // (handle_pointer), но не должен попадать ни в панель, ни на доску —
@@ -3713,6 +3768,10 @@ impl App {
 
     // ------------------------- фон -------------------------
 
+    /// Фон окна: градиент и палитра, смешанная по прогрессу сумерек.
+    ///
+    /// До старта фон берётся из демонстрационной партии, а не из основной:
+    /// лобби показывает, что будет в игре, и небо должно жить вместе с ним.
     fn paint_background(&self, ctx: &egui::Context, painter: &egui::Painter, layout: &Layout) {
         // Фон подстраивается под то, что на доске: до старта — под демонстрацию.
         let (phase, trans) = if self.started || self.review {
@@ -3921,6 +3980,11 @@ impl App {
         tex
     }
 
+    /// Доска: клетки, подсветка, фигуры, анимация хода.
+    ///
+    /// В лобби рисуется демонстрационная партия, в разборе — разбираемая:
+    /// это одна и та же функция с разными источниками `Game`, поэтому
+    /// подсветка и анимации ведут себя одинаково в обоих режимах.
     fn paint_board(
         &mut self,
         ctx: &egui::Context,
@@ -5334,6 +5398,11 @@ impl App {
         }
     }
 
+    /// Правая панель: статус, часы, журнал ходов, кнопки.
+    ///
+    /// Цвета берутся из палитры, смешанной по прогрессу сумерек: панель
+    /// должна перекрашиваться вместе с доской, иначе переход выглядит
+    /// разорванным.
     fn paint_panel(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         let g = &self.game;
         let forced_now = g.forced_capture_squares();
@@ -6429,6 +6498,7 @@ impl App {
 
     // ------------------------- настройки -------------------------
 
+    /// Окно настроек: режим, сложность, правила, звук, тема.
     fn paint_settings(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(165));
         // Чуть шире, чем раньше: длинные переводы (es/de/fr/tr) в правой
@@ -7673,6 +7743,7 @@ impl App {
 
     // ------------------------- сетевое окно -------------------------
 
+    /// Подключение по введённому адресу: разбирает строку и запускает коннект.
     fn net_connect_addr(&mut self, addr: std::net::SocketAddr) {
         self.net_left = false;
         let flags = self.net_settings_flags();
@@ -7761,6 +7832,7 @@ impl App {
         }
     }
 
+    /// Отправка строки чата: пустую строку не шлём, ввод очищается.
     fn net_chat_send(&mut self) {
         let text = self.net_chat_input.trim().to_string();
         if text.is_empty() {
@@ -7771,6 +7843,7 @@ impl App {
         self.net_send(net::OutMsg::Chat(text));
     }
 
+    /// Окно сетевой игры: свой адрес, список игроков рядом, чат.
     fn paint_net(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         let pal = Palette::for_phase(self.game.phase);
         let next = Palette::for_phase(self.game.phase.other());
@@ -8289,6 +8362,7 @@ impl App {
 
     // ------------------------- превращение пешки -------------------------
 
+    /// Выбор фигуры при превращении пешки.
     fn paint_promotion(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         if self.game.pending_promotion.is_none() {
             return;
@@ -8395,6 +8469,7 @@ impl App {
 
     // ------------------------- правила -------------------------
 
+    /// Окно правил с демонстрацией: шаги и живой пример хода.
     fn paint_rules(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, painter: &egui::Painter, layout: &Layout) {
         painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(150));
         let card_w = (layout.full.width() * 0.60).clamp(640.0, 780.0);
@@ -8491,6 +8566,7 @@ impl App {
     }
     // ------------------------- журнал партии -------------------------
 
+    /// Окно журнала партии: полный текст лога с прокруткой.
     fn paint_journal(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(170));
         let card = Rect::from_center_size(
@@ -8587,6 +8663,7 @@ impl App {
 
     // ------------------------- результат -------------------------
 
+    /// Окно отчёта о проблеме: форма с предзаполненными полями.
     fn paint_report(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(175));
         // Модальное окно: перехватываем клики по всему экрану. Без этого
@@ -8840,6 +8917,7 @@ impl App {
         }
     }
 
+    /// Окно «Логи партий»: список файлов из `logs` и `logs/demo`.
     fn paint_logs(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(170));
         // Высота подобрана под 10 строк списка: остальное прокручивается.
@@ -8989,6 +9067,7 @@ impl App {
         }
     }
 
+    /// Окно подсказок: как ходит выбранная фигура, с анимированным примером.
     fn paint_guide(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(180));
         let card = Rect::from_center_size(
@@ -9930,6 +10009,7 @@ impl App {
         }
     }
 
+    /// Снимок для `--screenshot`: сохраняет кадр в PNG и закрывает окно.
     fn handle_shot(&mut self, ctx: &egui::Context) {
         let Some(shot) = &mut self.shot else {
             return;

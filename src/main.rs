@@ -418,6 +418,7 @@ struct PieceTextures {
 }
 
 impl PieceTextures {
+    /// Пустой набор текстур: массивы None по всем фигурам и сторонам.
     fn empty() -> Self {
         Self {
             white: std::array::from_fn(|_| None),
@@ -428,6 +429,7 @@ impl PieceTextures {
         }
     }
 
+    /// Текстура шахматной фигуры стороны, если она загружена.
     fn get(&self, side: Side, kind: Kind) -> Option<&PieceArt> {
         let arr = match side {
             Side::White => &self.white,
@@ -436,6 +438,7 @@ impl PieceTextures {
         arr[kind_index(kind)].as_ref()
     }
 
+    /// Индекс стороны для массивов текстур: белые — 0, чёрные — 1.
     fn side_index(side: Side) -> usize {
         if side == Side::White {
             0
@@ -460,10 +463,12 @@ impl PieceTextures {
         self.checker[i].as_ref()
     }
 
+    /// Есть ли отдельная картинка шашки-короля — иначе рисуется метка поверх.
     fn has_royal(&self, side: Side) -> bool {
         self.royal[Self::side_index(side)].is_some()
     }
 
+    /// Есть ли отдельная картинка дамки — иначе дорисовывается корона.
     fn has_damka(&self, side: Side) -> bool {
         self.damka[Self::side_index(side)].is_some()
     }
@@ -742,14 +747,18 @@ struct PackInfo {
 }
 
 impl PackInfo {
+    /// Папка фигур внутри пака, если она есть: отсутствие — штатная ситуация,
+    /// тогда берутся картинки из стандартного пака.
     fn pieces(&self) -> Option<PathBuf> {
         let p = self.dir.join("pieces");
         p.is_dir().then_some(p)
     }
+    /// Папка звуков внутри пака, если она есть.
     fn sounds(&self) -> Option<PathBuf> {
         let p = self.dir.join("sounds");
         p.is_dir().then_some(p)
     }
+    /// Папка музыки внутри пака, если она есть.
     fn music(&self) -> Option<PathBuf> {
         let p = self.dir.join("music");
         p.is_dir().then_some(p)
@@ -981,6 +990,12 @@ struct Layout {
 }
 
 impl Layout {
+    /// Считает раскладку под текущий размер окна.
+    ///
+    /// Ширина панели ограничена 304–384 px: уже — не влезает журнал,
+    /// шире — доска становится мелкой. Доска всегда квадратная и
+    /// ограничена по меньшей из доступных сторон, поэтому при узком окне
+    /// растёт отступ, а не искажается клетка.
     fn new(ctx: &egui::Context) -> Self {
         let full = ctx.screen_rect();
         let m = 26.0;
@@ -1011,12 +1026,21 @@ impl Layout {
         }
     }
 
+    /// Прямоугольник клетки на экране.
+    ///
+    /// Клетки рисуются снизу вверх: ряд 0 — у нижнего края доски, поэтому
+    /// из `y` вычитается `(ряд + 1)`. Без этого белые фигуры оказались бы
+    /// наверху, а доска — перевёрнутой относительно правил.
     fn square_rect(&self, sq: Square) -> Rect {
         let x = self.board.left() + sq.0 as f32 * self.cell;
         let y = self.board.bottom() - (sq.1 as f32 + 1.0) * self.cell;
         Rect::from_min_size(Pos2::new(x, y), Vec2::splat(self.cell))
     }
 
+    /// Клетка под точкой экрана, если точка на доске.
+    ///
+    /// Обратное к `square_rect`. Проверка `contains` обязательна: без неё
+    /// клик за пределами доски давал бы отрицательные индексы.
     fn square_at(&self, pos: Pos2) -> Option<Square> {
         if !self.board.contains(pos) {
             return None;
@@ -1403,6 +1427,9 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
 
     let mut job = egui::text::LayoutJob::default();
     job.wrap.max_width = width.max(200.0);
+    /// Дописывает строку в LayoutJob с увеличенным межстрочным интервалом.
+    ///
+    /// Так текст длинных правил дышит и читается легче, чем плотный блок.
     fn push_line(job: &mut egui::text::LayoutJob, line: &str, size: f32, color: Color32) {
         job.append(
             line,
@@ -1738,6 +1765,13 @@ pub struct App {
 }
 
 impl App {
+    /// Создаёт приложение: определяет рендер, грузит ресурсы и состояние.
+    ///
+    /// Здесь же решается, включать ли лёгкий режим: строка `GL: ...`
+    /// пишется в журнал, и если рендерер программный (llvmpipe/swiftshader),
+    /// эффекты урезаются, а частота кадров ограничивается. Состояние
+    /// остальных подсистем (паки, шрифты, сеть, звук) собирается тут же,
+    /// чтобы в `update` не было ленивых инициализаций.
     fn new(cc: &eframe::CreationContext<'_>, shot: Option<PathBuf>, demo: Option<String>) -> Self {
         if let Some(gl) = cc.gl.as_ref() {
             unsafe {
@@ -2455,6 +2489,9 @@ impl App {
         self.journal_text.clear();
     }
 
+    /// Слепок «что звучало в прошлом кадре»: последний ход и счётчики
+    /// взятий. Сравнением с новым слепком решается, какой звук играть,
+    /// не заводя отдельного флага на каждое событие.
     fn sound_mark(&self) -> SoundMark {
         SoundMark {
             last_move: self.game.last_move,
@@ -3877,6 +3914,7 @@ impl App {
 
     // ------------------------- шапка -------------------------
 
+    /// Шапка окна: название, версия, режим и кнопки настроек/правил.
     fn paint_header(&self, painter: &egui::Painter, layout: &Layout) {
         let pal = Palette::for_phase(self.game.phase);
         let x = layout.header.left();
@@ -5017,6 +5055,10 @@ impl App {
     /// от правого края области (левая сторона доски), иначе от левого.
     /// Размер общий для обеих сторон и посчитан заранее в `paint_captured`.
     #[allow(clippy::too_many_arguments)]
+    /// Срубленные фигуры одной стороны вдоль края доски.
+    ///
+    /// Ряд выравнивается к нужному краю и центрируется по вертикали: список
+    /// не должен «прилипать» к верху, даже если фигур мало.
     fn paint_capture_side(
         &self,
         painter: &egui::Painter,
@@ -5123,6 +5165,11 @@ impl App {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// Рисует одну фигуру: текстура из пака, иначе векторный набор `art`.
+    ///
+    /// Приоритет у текстуры: пак — это пользовательская замена, и она должна
+    /// перекрывать встроенный вид. Метки (корона дамки, кольцо короля)
+    /// дорисовываются поверх любого варианта, чтобы обозначения не терялись.
     fn paint_piece(
         &self,
         painter: &egui::Painter,
@@ -5204,6 +5251,8 @@ impl App {
 
     // ------------------------- панель -------------------------
 
+    /// «Иней» на доске до старта: лёгкая дымка и подсказка «нажмите, чтобы
+    /// начать». Клик по ней обрабатывается как старт партии.
     fn paint_start_frost(
         &mut self,
         ui: &mut egui::Ui,
@@ -9686,6 +9735,8 @@ impl App {
         }
     }
 
+    /// Демонстрационная доска в окне подсказок: стартовая клетка, доступные
+    /// ходы и фигура на своём месте — без участия настоящей партии.
     fn paint_guide_board(&self, painter: &egui::Painter, rect: Rect, pal: &Palette) {
         let cell = rect.width() / 8.0;
         let checkers = self.guide_checkers;
@@ -10359,6 +10410,10 @@ impl eframe::App for App {
 }
 
 impl Drop for App {
+    /// При закрытии окна партия сохраняется в лог как прерванная.
+    ///
+    /// Отдельный `Drop`, а не код в `update`: окно может закрыться без
+    /// последнего кадра, и тогда лог потерялся бы.
     fn drop(&mut self) {
         self.finalize_log("прервана (приложение закрыто)");
     }

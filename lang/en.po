@@ -451,7 +451,7 @@ msgstr "Phase change: by time or by full moves — one move each."
 msgid "Длина фазы — 4, 6 или 8 полных ходов; счётчик виден в панели, обе стороны знают срок."
 msgstr "Phase length is 4, 6 or 8 full moves; the counter is in the panel and both sides know it."
 msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
-msgstr "In checkers the king moves like a damka but can be captured — protect it until chess returns."
+msgstr "In checkers the king-checker moves like a checker king but can be captured — protect it until chess returns."
 
 msgid "Последние 5 секунд таймер ждёт, пока вы держите фигуру: ход успевает завершиться до смены игры."
 msgstr "In the last 5 seconds the timer waits while you hold a piece, so the move finishes before the game changes."
@@ -1156,7 +1156,7 @@ msgid "Ничья без взятий: {n} полуходов (одинокий 
 msgstr "Draw after {n} plies without captures (lone king)\n"
 
 msgid "Король в шашках выглядит как шашка с меткой, но ходит и бьёт как дамка. Его можно съесть — это сразу поражение."
-msgstr "In checkers the king looks like a marked checker but moves and captures like a damka. It can be captured — that is an instant loss."
+msgstr "In checkers the king-checker looks like a marked checker but moves and captures like a checker king. It can be captured — that is an instant loss."
 
 msgid "Король под боем может уйти вместо обязательного взятия — настройка «Король уходит»."
 msgstr "A threatened king may flee instead of the forced capture — the “King may flee” setting."
@@ -1261,7 +1261,7 @@ msgid "Смена природы"
 msgstr "Nature shift"
 
 msgid "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Фигуры превращаются: пешка становится шашкой, ферзь — дамкой, король в шашках остаётся с меткой и его можно взять. Нажмите «Показать» и посмотрите на доску."
-msgstr "A game runs in two natures: chess and checkers. The panel shows how many moves remain before the shift. After the last move the board freezes for a moment — that is not a hang: the nature is changing. Pieces transform: a pawn becomes a checker, a queen becomes a damka, the king in checkers keeps its mark and can be captured. Press «Show» and watch the board."
+msgstr "A game runs in two natures: chess and checkers. The panel shows how many moves remain before the shift. After the last move the board freezes for a moment — that is not a hang: the nature is changing. Pieces transform: a pawn becomes a checker, a queen becomes a checker king, the king in checkers keeps its mark and can be captured. Press «Show» and watch the board."
 
 msgid "Серия взятий"
 msgstr "Capture chain"
@@ -1270,7 +1270,7 @@ msgid "В шашках взятие обязательно, если оно ес
 msgstr "In checkers a capture is forced whenever one is available. You must take the longest chain: the piece with the longer chain pulses red. It captures one piece, lands on a new square and continues — as long as there is a target."
 
 msgid "В шахматах короля не берут — ему ставят мат. В шашках король ходит и бьёт как дамка, но его можно взять, и это сразу поражение. Три способа взять короля — ниже."
-msgstr "In chess the king is not captured — he is checkmated. In checkers the king moves and captures like a damka, but he can be taken, and that is an immediate loss. Three ways to take the king are below."
+msgstr "In chess the king is not captured — he is checkmated. In checkers the king-checker moves and captures like a checker king, but it can be taken, and that is an immediate loss. Three ways to take the king are below."
 
 msgid "Прыжок"
 msgstr "Jump"
@@ -1282,7 +1282,7 @@ msgid "Касание у края"
 msgstr "Touch at the edge"
 
 msgid "Король на крайней линии: прыгать некуда. Дамка (или король) берёт его наступлением на его клетку. Простая шашка так не может."
-msgstr "The king on the edge line: there is nowhere to jump. A damka (or the king) takes him by stepping onto his square. A simple checker cannot do that."
+msgstr "The king on the edge line: there is nowhere to jump. A checker king (or the king-checker) takes it by stepping onto its square. A simple checker cannot do that."
 
 msgid "Защита"
 msgstr "Protection"
@@ -1291,10 +1291,10 @@ msgid "За королём по диагонали стоит фигура: по
 msgstr "A piece stands behind the king on the diagonal: the landing square is occupied, so there is no jump. A simple checker cannot step on him — the king is protected."
 
 msgid "Коронация"
-msgstr "Promotion"
+msgstr "Coronation"
 
 msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»."
-msgstr "A checker moves and captures diagonally, and reaching the last rank it becomes a damka: it then flies along the whole diagonal. When the nature shifts to checkers, every piece on the last rank becomes a damka — the «Damki: all» setting."
+msgstr "A checker moves and captures diagonally, and reaching the last rank it becomes a checker king: it then flies along the whole diagonal. When the nature shifts to checkers, every piece on the last rank becomes a checker king — the «Checker kings: all» setting."
 
 msgid "Победа и ничья"
 msgstr "Win and draw"
@@ -1312,16 +1312,16 @@ msgid "Простая шашка берёт короля только прыжк
 msgstr "A simple checker takes the king only by jumping over him — like any checker."
 
 msgid "Дамка и король берут короля наступлением на его клетку. Это единственный способ, когда король стоит на крайней линии: поля приземления за ним нет."
-msgstr "A damka and the king take the king by stepping onto his square. This is the only way when the king stands on the edge line: there is no landing square behind him."
+msgstr "A checker king and the king-checker take a king by stepping onto its square. This is the only way when the king stands on the edge line: there is no landing square behind it."
 
 msgid "Если за королём по диагонали стоит фигура, простая шашка взять его не может: поле приземления занято, а наступить ей нельзя — король под защитой."
 msgstr "If a piece stands behind the king on the diagonal, a simple checker cannot take him: the landing square is occupied and it cannot step on him — the king is protected."
 
 msgid "Пешка-король с кружком: выглядит как шашка, но ходит как дамка — по диагонали на любое расстояние, пока путь свободен. Потеря короля — сразу поражение, следите за ним особенно внимательно."
-msgstr "The crowned checker: it looks like a checker but moves like a damka — diagonally for any distance while the path is clear. Losing the king is an instant defeat, watch it closely."
+msgstr "The crowned checker: it looks like a checker but moves like a checker king — diagonally for any distance while the path is clear. Losing the king is an instant defeat, watch it closely."
 
 msgid "Бьёт как дамка: сбивает фигуру на диагонали и встаёт за ней на любое свободное поле. Короля соперника, стоящего на краю, может взять касанием — прыгать некуда."
-msgstr "Captures like a damka: takes a piece on the diagonal and lands on any free square behind it. An enemy king on the edge can be taken by touch — there is nowhere to jump."
+msgstr "Captures like a checker king: takes a piece on the diagonal and lands on any free square behind it. An enemy king on the edge can be taken by touch — there is nowhere to jump."
 
 msgid "Интерактивный гид"
 msgstr "Interactive guide"

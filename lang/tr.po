@@ -1291,10 +1291,10 @@ msgid "За королём по диагонали стоит фигура: по
 msgstr "Şahın arkasında çaprazda bir taş var: iniş karesi dolu, atlayış yok. Basit taş üzerine basamaz — şah korunuyor."
 
 msgid "Коронация"
-msgstr "Terfi"
+msgstr "Taçlanma"
 
 msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»."
-msgstr "Taş çapraz hareket eder ve vurur; son sıraya varınca damka olur: tüm çaprazda uçar. Doğa damaya döndüğünde son sıradaki tüm taşlar damka olur — «Damki: hepsi» ayarı."
+msgstr "Taş çapraz hareket eder ve vurur; son sıraya varınca damka olur: tüm çaprazda uçar. Doğa damaya döndüğünde son sıradaki tüm taşlar damka olur — «Dama: hepsi» ayarı."
 
 msgid "Победа и ничья"
 msgstr "Zafer ve beraberlik"

@@ -1291,10 +1291,10 @@ msgid "За королём по диагонали стоит фигура: по
 msgstr "Hinter dem König steht auf der Diagonale eine Figur: Das Landefeld ist besetzt, also kein Sprung. Ein einfacher Stein kann nicht auf ihn treten — der König ist geschützt."
 
 msgid "Коронация"
-msgstr "Umwandlung"
+msgstr "Krönung"
 
 msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»."
-msgstr "Ein Stein zieht und schlägt diagonal, und auf der letzten Reihe wird er zur Damka: Sie fliegt über die ganze Diagonale. Beim Naturwechsel zu Damespiel werden alle Figuren auf der letzten Reihe zur Damka — Einstellung „Damki: alle“."
+msgstr "Ein Stein zieht und schlägt diagonal, und auf der letzten Reihe wird er zur Damka: Sie fliegt über die ganze Diagonale. Beim Naturwechsel zu Damespiel werden alle Figuren auf der letzten Reihe zur Damka — Einstellung „Damen: alle“."
 
 msgid "Победа и ничья"
 msgstr "Sieg und Remis"

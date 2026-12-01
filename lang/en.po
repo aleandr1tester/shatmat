@@ -864,8 +864,6 @@ msgstr "R — new game · H — rules"
 msgid "КОД ПРАВИЛ"
 msgstr "RULES CODE"
 
-msgid "Копировать"
-msgstr "Copy"
 
 msgid "код правил"
 msgstr "rules code"
@@ -1133,6 +1131,9 @@ msgstr "A threatened king captures like any other piece — no exceptions."
 msgid "Король уходит от боя: {value}"
 msgstr "King may flee from capture: {value}"
 
+msgid "Король уходит от боя: {value}\n"
+msgstr "King may flee from capture: {value}\n"
+
 msgid "Демонстрация: компьютер играет сам с собой"
 msgstr "Demo: the computer plays itself"
 
@@ -1150,6 +1151,9 @@ msgstr "Draw after {n} plies without captures"
 
 msgid "Ничья без взятий: {n} полуходов (одинокий король)"
 msgstr "Draw after {n} plies without captures (lone king)"
+
+msgid "Ничья без взятий: {n} полуходов (одинокий король)\n"
+msgstr "Draw after {n} plies without captures (lone king)\n"
 
 msgid "Король в шашках выглядит как шашка с меткой, но ходит и бьёт как дамка. Его можно съесть — это сразу поражение."
 msgstr "In checkers the king looks like a marked checker but moves and captures like a damka. It can be captured — that is an instant loss."
@@ -1213,6 +1217,9 @@ msgstr "Now: full moves per phase — chess {c}, checkers {s}; move time {secs} 
 
 msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с"
 msgstr "Phase change: by moves, chess {c}, checkers {s}, move time {secs} s"
+
+msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с\n"
+msgstr "Phase change: by moves, chess {c}, checkers {s}, move time {secs} s\n"
 
 msgid "КОРОЛЬ ПОД БОЕМ"
 msgstr "KING IN DANGER"
@@ -1516,3 +1523,6 @@ msgstr "Host plays: black"
 
 msgid "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии."
 msgstr "“Wait for opponent” makes you the host: you set the rules, the clock, the side and the game settings."
+
+msgid "— «Дамки: все»: фигуры на последнем ряду стали дамками"
+msgstr "— «Checker kings: all»: pieces on the last rank became checker kings"

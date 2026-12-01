@@ -864,8 +864,6 @@ msgstr "R — neue Partie · H — Regeln"
 msgid "КОД ПРАВИЛ"
 msgstr "REGELN-CODE"
 
-msgid "Копировать"
-msgstr "Kopieren"
 
 msgid "код правил"
 msgstr "Regeln-Code"
@@ -1133,6 +1131,9 @@ msgstr "Ein bedrohter König schlägt wie jede andere Figur — ohne Ausnahme."
 msgid "Король уходит от боя: {value}"
 msgstr "König darf dem Schlag ausweichen: {value}"
 
+msgid "Король уходит от боя: {value}\n"
+msgstr "König darf dem Schlag ausweichen: {value}\n"
+
 msgid "Демонстрация: компьютер играет сам с собой"
 msgstr "Demo: der Computer spielt gegen sich selbst"
 
@@ -1150,6 +1151,9 @@ msgstr "Remis nach {n} Halbzügen ohne Schlag"
 
 msgid "Ничья без взятий: {n} полуходов (одинокий король)"
 msgstr "Remis nach {n} Halbzügen ohne Schlag (einsamer König)"
+
+msgid "Ничья без взятий: {n} полуходов (одинокий король)\n"
+msgstr "Remis nach {n} Halbzügen ohne Schlag (einsamer König)\n"
 
 msgid "Король в шашках выглядит как шашка с меткой, но ходит и бьёт как дамка. Его можно съесть — это сразу поражение."
 msgstr "In Damen sieht der König wie ein markierter Stein aus, zieht und schlägt aber wie eine Dame. Er kann geschlagen werden — das ist sofortige Niederlage."
@@ -1213,6 +1217,9 @@ msgstr "Jetzt: volle Züge pro Phase — Schach {c}, Damespiel {s}; Zeit pro Zug
 
 msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с"
 msgstr "Phasenwechsel: nach Zügen, Schach {c}, Damespiel {s}, Zeit pro Zug {secs} s"
+
+msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с\n"
+msgstr "Phasenwechsel: nach Zügen, Schach {c}, Damespiel {s}, Zeit pro Zug {secs} s\n"
 
 msgid "КОРОЛЬ ПОД БОЕМ"
 msgstr "KÖNIG IN GEFAHR"
@@ -1516,3 +1523,6 @@ msgstr "Host spielt: Schwarz"
 
 msgid "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии."
 msgstr "„Auf Gegner warten“ macht Sie zum Host: Sie bestimmen Regeln, Uhr, Seite und Einstellungen."
+
+msgid "— «Дамки: все»: фигуры на последнем ряду стали дамками"
+msgstr "— „Damen: alle“: Figuren auf der letzten Reihe wurden Damen"

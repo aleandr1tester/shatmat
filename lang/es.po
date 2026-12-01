@@ -864,8 +864,6 @@ msgstr "R — nueva partida · H — reglas"
 msgid "КОД ПРАВИЛ"
 msgstr "CÓDIGO DE REGLAS"
 
-msgid "Копировать"
-msgstr "Copiar"
 
 msgid "код правил"
 msgstr "código de reglas"
@@ -1133,6 +1131,9 @@ msgstr "Un rey amenazado captura como cualquier pieza, sin excepciones."
 msgid "Король уходит от боя: {value}"
 msgstr "El rey puede huir de la captura: {value}"
 
+msgid "Король уходит от боя: {value}\n"
+msgstr "El rey puede huir de la captura: {value}\n"
+
 msgid "Демонстрация: компьютер играет сам с собой"
 msgstr "Demostración: el ordenador juega solo"
 
@@ -1150,6 +1151,9 @@ msgstr "Tablas tras {n} medias jugadas sin capturas"
 
 msgid "Ничья без взятий: {n} полуходов (одинокий король)"
 msgstr "Tablas tras {n} medias jugadas sin capturas (rey solitario)"
+
+msgid "Ничья без взятий: {n} полуходов (одинокий король)\n"
+msgstr "Tablas tras {n} medias jugadas sin capturas (rey solitario)\n"
 
 msgid "Король в шашках выглядит как шашка с меткой, но ходит и бьёт как дамка. Его можно съесть — это сразу поражение."
 msgstr "En damas el rey parece una ficha marcada, pero se mueve y captura como una dama. Se le puede comer: es derrota inmediata."
@@ -1213,6 +1217,9 @@ msgstr "Ahora: jugadas completas por fase — ajedrez {c}, damas {s}; tiempo por
 
 msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с"
 msgstr "Cambio de fase: por jugadas, ajedrez {c}, damas {s}, tiempo por jugada {secs} s"
+
+msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с\n"
+msgstr "Cambio de fase: por jugadas, ajedrez {c}, damas {s}, tiempo por jugada {secs} s\n"
 
 msgid "КОРОЛЬ ПОД БОЕМ"
 msgstr "REY EN PELIGRO"
@@ -1516,3 +1523,6 @@ msgstr "El anfitrión juega: negras"
 
 msgid "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии."
 msgstr "«Esperar al rival» le convierte en anfitrión: fija reglas, reloj, lado y ajustes."
+
+msgid "— «Дамки: все»: фигуры на последнем ряду стали дамками"
+msgstr "— «Damas: todas»: las piezas de la última fila se convirtieron en damas"

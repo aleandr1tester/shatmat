@@ -864,8 +864,6 @@ msgstr "R — nouvelle partie · H — règles"
 msgid "КОД ПРАВИЛ"
 msgstr "CODE DES RÈGLES"
 
-msgid "Копировать"
-msgstr "Copier"
 
 msgid "код правил"
 msgstr "code des règles"
@@ -1133,6 +1131,9 @@ msgstr "Un roi menacé prend comme toute autre pièce, sans exception."
 msgid "Король уходит от боя: {value}"
 msgstr "Le roi peut fuir la prise : {value}"
 
+msgid "Король уходит от боя: {value}\n"
+msgstr "Le roi peut fuir la prise : {value}\n"
+
 msgid "Демонстрация: компьютер играет сам с собой"
 msgstr "Démo : l’ordinateur joue contre lui-même"
 
@@ -1150,6 +1151,9 @@ msgstr "Nulle après {n} demi-coups sans prise"
 
 msgid "Ничья без взятий: {n} полуходов (одинокий король)"
 msgstr "Nulle après {n} demi-coups sans prise (roi seul)"
+
+msgid "Ничья без взятий: {n} полуходов (одинокий король)\n"
+msgstr "Nulle après {n} demi-coups sans prise (roi seul)\n"
 
 msgid "Король в шашках выглядит как шашка с меткой, но ходит и бьёт как дамка. Его можно съесть — это сразу поражение."
 msgstr "Aux dames, le roi ressemble à un pion marqué, mais se déplace et prend comme une dame. Il peut être pris : c’est une défaite immédiate."
@@ -1213,6 +1217,9 @@ msgstr "Actuel : coups complets par phase — échecs {c}, dames {s} ; temps par
 
 msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с"
 msgstr "Changement de phase : par coups, échecs {c}, dames {s}, temps par coup {secs} s"
+
+msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с\n"
+msgstr "Changement de phase : par coups, échecs {c}, dames {s}, temps par coup {secs} s\n"
 
 msgid "КОРОЛЬ ПОД БОЕМ"
 msgstr "ROI EN DANGER"
@@ -1516,3 +1523,6 @@ msgstr "L'hôte joue : noirs"
 
 msgid "«Ждать соперника» — это хост: он задаёт правила, часы, сторону и настройки партии."
 msgstr "« Attendre l'adversaire » fait de vous l'hôte : règles, horloge, camp et réglages."
+
+msgid "— «Дамки: все»: фигуры на последнем ряду стали дамками"
+msgstr "— « Dames : toutes » : les pièces de la dernière rangée sont devenues des dames"

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShatMat — шахматы и шашки в одной игре, фигуры меняют природу</title>
+<meta name="description" content="ShatMat — бесплатная игра для Windows: шахматы и шашки на одной доске. Каждые несколько ходов природа меняется, и те же фигуры ходят иначе. Вдвоём, с компьютером и по локальной сети.">
+<link rel="canonical" href="https://aleandr1tester.github.io/shatmat/ru/">
+<link rel="alternate" hreflang="en" href="https://aleandr1tester.github.io/shatmat/">
+<link rel="alternate" hreflang="ru" href="https://aleandr1tester.github.io/shatmat/ru/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ShatMat — шахматы и шашки в одной игре">
+<meta property="og:description" content="Фигуры меняют природу: шахматы и шашки на одной доске. Бесплатно для Windows x64, портативно, работает на слабых ПК.">
+<meta property="og:image" content="https://aleandr1tester.github.io/shatmat/img/board.webp">
+<meta property="og:url" content="https://aleandr1tester.github.io/shatmat/ru/">
+<style>
+  :root{
+    --bg1:#100e17; --bg2:#1c1926; --card:#1a1822; --line:#2c2838;
+    --text:#efeaf6; --dim:#a9a3b8; --accent:#e8c07a; --accent2:#8fb6e8;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:linear-gradient(160deg,var(--bg1),var(--bg2) 60%,#221d2c);
+    color:var(--text); font:16px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  .wrap{max-width:960px; margin:0 auto; padding:28px 22px 60px}
+  header{display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap}
+  .logo{font-size:20px; letter-spacing:.14em; font-weight:600}
+  .logo span{display:block; font-size:12px; letter-spacing:.04em; color:var(--dim); font-weight:400; margin-top:2px}
+  nav a{color:var(--dim); text-decoration:none; margin-left:14px; font-size:14px}
+  nav a:hover{color:var(--accent)}
+  nav a.on{color:var(--accent)}
+  h1{font-size:34px; line-height:1.2; margin:38px 0 10px}
+  .lead{font-size:18px; color:#d6cfe4; max-width:760px}
+  .actions{display:flex; gap:12px; flex-wrap:wrap; margin:26px 0 8px}
+  .btn{display:inline-block; padding:12px 22px; border-radius:9px; text-decoration:none; font-weight:600; font-size:15px}
+  .btn.main{background:var(--accent); color:#241c12}
+  .btn.main:hover{background:#f0cd90}
+  .btn.ghost{border:1px solid var(--line); color:var(--text)}
+  .btn.ghost:hover{border-color:var(--accent); color:var(--accent)}
+  .shot{margin:26px 0 0; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#000}
+  .shot img{display:block; width:100%; height:auto}
+  h2{font-size:20px; margin:44px 0 14px; letter-spacing:.02em}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px}
+  .card b{display:block; margin-bottom:4px; color:var(--accent)}
+  .card p{margin:0; color:var(--dim); font-size:14.5px}
+  ul.plain{margin:0; padding-left:20px; color:var(--dim)}
+  ul.plain li{margin:6px 0}
+  ul.plain b{color:var(--text); font-weight:600}
+  footer{margin-top:50px; padding-top:20px; border-top:1px solid var(--line); color:var(--dim); font-size:13px}
+  footer a{color:var(--dim)}
+  code{background:#141220; border:1px solid var(--line); padding:1px 6px; border-radius:5px; font-size:13.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="logo">SHATMAT<span>фигуры меняют природу</span></div>
+  <nav>
+    <a href="/shatmat/">EN</a>
+    <a class="on" href="/shatmat/ru/">RU</a>
+    <a href="https://github.com/aleandr1tester/shatmat">GitHub</a>
+    <a href="https://github.com/aleandr1tester/shatmat/releases/latest">Скачать</a>
+  </nav>
+</header>
+
+<h1>ShatMat — шахматы и шашки в одной игре</h1>
+<p class="lead">
+  Одна доска — две природы. Каждые несколько ходов игра переключается между шахматами и
+  шашками, и одни и те же фигуры начинают ходить и бить по-другому. Бесплатно, портативно,
+  для Windows x64. Вдвоём за одной клавиатурой, против компьютера или по локальной сети.
+</p>
+
+<div class="actions">
+  <a class="btn main" href="https://github.com/aleandr1tester/shatmat/releases/latest">Скачать для Windows</a>
+  <a class="btn ghost" href="https://github.com/aleandr1tester/shatmat">Исходники на GitHub</a>
+</div>
+
+<figure class="shot">
+  <img src="img/board.webp" alt="Доска ShatMat: шахматные фигуры на деревянной доске, стартовый экран">
+</figure>
+
+<h2>Как это играется</h2>
+<ul class="plain">
+  <li><b>Две природы на одной доске.</b> В шахматной фазе фигуры ходят как в шахматах:
+      конь, слон, ладья, ферзь, король. В шашечной — как в шашках: по диагонали вперёд и
+      назад, а бьют прыжком через фигуру.</li>
+  <li><b>Природа меняется по времени или по ходам.</b> Каждые несколько ходов (или секунд)
+      приходят сумерки, и доска переворачивается. К смене можно готовиться: пешка, которая
+      мешала, станет шашкой и пройдёт сквозь строй.</li>
+  <li><b>Король — главная ценность.</b> В шашечной фазе короля можно съесть — это сразу
+      поражение, поэтому его приходится защищать в обеих природах.</li>
+  <li><b>Правила компактны и передаются кодом.</b> Четыре символа (<code>SVN4</code>)
+      описывают всю партию: смену фаз, таймеры, обязательные взятия, превращение и прочее.</li>
+</ul>
+
+<h2>Режимы</h2>
+<div class="grid">
+  <div class="card"><b>Вдвоём</b><p>Два игрока за одной клавиатурой, ходы по очереди.</p></div>
+  <div class="card"><b>С компьютером</b><p>Три уровня: легко, средне, сложно. Компьютер
+    уважает все правила фазы, включая обязательные взятия и серии прыжков.</p></div>
+  <div class="card"><b>По локальной сети</b><p>Без сервера: один нажимает «Ждать соперника»,
+    второй подключается к найденному игроку, по адресу или коду приглашения. Хост задаёт
+    правила, часы и настройки; соединение шифруется.</p></div>
+</div>
+<figure class="shot">
+  <img src="img/net.webp" alt="Окно сетевой игры: код приглашения, адрес в сети и найденный игрок">
+</figure>
+
+
+<h2>Подробности</h2>
+<div class="grid">
+  <div class="card"><b>Пауза и чат</b><p>Поставьте сетевую партию на паузу и напишите,
+    почему — в плашке паузы есть лента на пять строк и поле ввода.</p></div>
+  <div class="card"><b>Разбор и логи</b><p>После партии журнал сам работает просмотром:
+    стрелки, колесо и клики листают позицию. Любую партию можно сохранить в лог и открыть
+    позже, в том числе в анализаторе логов.</p></div>
+  <div class="card"><b>Оформление</b><p>Паки фигур, звуков и музыки, шесть языков интерфейса
+    (RU, EN, ES, DE, FR, TR), плавные анимации и доска, которая меняет цвет вместе с фазой.</p></div>
+  <div class="card"><b>Слабые ПК не проблема</b><p>Игра сама определяет программный OpenGL и
+    включает лёгкий режим. На совсем старых видеокартах достаточно положить рядом с exe два
+    файла Mesa — установка не нужна.</p></div>
+</div>
+
+<h2>Скачивание и требования</h2>
+<ul class="plain">
+  <li>Windows 10/11 x64, <b>портативно</b> — распаковать архив и запустить
+      <code>shatmat.exe</code>, устанавливать нечего.</li>
+  <li>Драйвер с <b>OpenGL 3.3</b>. Старые карты (например, Intel HD 3000) работают через
+      программный рендерер Mesa — как это сделать, написано в README.</li>
+  <li>Около 130 МБ оперативной памяти и 30 МБ на диске; вся игра — одна папка.</li>
+  <li>Для сетевой игры: оба компьютера в одной подсети, в брандмауэре разрешены
+      UDP 47772 и TCP 47771.</li>
+</ul>
+<div class="actions">
+  <a class="btn main" href="https://github.com/aleandr1tester/shatmat/releases/latest">Скачать последнюю версию</a>
+  <a class="btn ghost" href="https://github.com/aleandr1tester/shatmat/releases">Все релизы</a>
+</div>
+
+<footer>
+  ShatMat — прототип, бесплатен для некоммерческого использования (PolyForm Noncommercial 1.0.0).
+  Игра написана на Rust с egui. Исходники, история версий и документация:
+  <a href="https://github.com/aleandr1tester/shatmat">github.com/aleandr1tester/shatmat</a>.
+  English version: <a href="/shatmat/">here</a>.
+</footer>
+
+</div>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ShatMat",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Windows 10, Windows 11",
+  "description": "Гибрид шахмат и шашек: природа фигур меняется по ходу партии. Вдвоём, с компьютером и по локальной сети.",
+  "url": "https://aleandr1tester.github.io/shatmat/ru/",
+  "downloadUrl": "https://github.com/aleandr1tester/shatmat/releases/latest",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "inLanguage": ["ru", "en", "es", "de", "fr", "tr"]
+}
+</script>
+</body>
+</html>

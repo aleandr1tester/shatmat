@@ -5,6 +5,9 @@ transition — a wave from the centre of the board turns chess pieces into
 checkers (and back), and the rules change with them. The mode changes by time
 or by moves.
 
+Project page with screenshots: <https://aleandr1tester.github.io/shatmat/>
+(Russian version — <https://aleandr1tester.github.io/shatmat/ru/>).
+
 ## How to play
 
 - On launch you see the normal game screen, but the game has not started yet:
@@ -306,6 +309,8 @@ The game starts from the classic setup: 16 pieces each — 8 pawns and 8 pieces
 
 The ready Windows build is on the releases page:
 https://github.com/aleandr1tester/shatmat/releases/latest
+
+Project page: <https://aleandr1tester.github.io/shatmat/>
 
 ## Build and run
 

@@ -5,6 +5,9 @@
 обратно), и правила меняются вместе с ними. Смена режима идёт по времени или
 по ходам.
 
+Сайт с описанием и скриншотами: <https://aleandr1tester.github.io/shatmat/ru/>
+(английская версия — <https://aleandr1tester.github.io/shatmat/>).
+
 ## Как играть
 
 - При запуске показывается обычный игровой экран, но партия ещё не начата:
@@ -365,6 +368,8 @@
 
 Готовый файл для Windows — на странице релизов:
 https://github.com/aleandr1tester/shatmat/releases/latest
+
+Страница проекта: <https://aleandr1tester.github.io/shatmat/ru/>
 
 ## Сборка и запуск
 

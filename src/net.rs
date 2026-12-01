@@ -410,16 +410,6 @@ pub enum Role {
     Joiner,
 }
 
-impl Role {
-    /// Сторона этой роли в партии.
-    pub fn side(self) -> crate::game::Side {
-        match self {
-            Role::Host => crate::game::Side::White,
-            Role::Joiner => crate::game::Side::Black,
-        }
-    }
-}
-
 /// Приветствие — единственное сообщение каждой стороны до начала партии.
 #[derive(Clone, Debug)]
 pub struct Greeting {

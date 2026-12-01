@@ -1594,6 +1594,8 @@ pub struct App {
     report_sending: bool,
     /// Заголовок панели в просмотре: итог партии или название лога.
     review_result: String,
+    /// Причина окончания партии под заголовком: «мат», «король взят» и т.п.
+    review_reason: String,
     guide: bool,
     guide_kind: Kind,
     guide_rect: Rect,
@@ -1884,6 +1886,7 @@ impl App {
             report_send: None,
             report_sending: false,
             review_result: String::new(),
+            review_reason: String::new(),
             guide: false,
             guide_kind: Kind::Pawn,
             guide_rect: Rect::NOTHING,
@@ -3009,14 +3012,20 @@ impl App {
         let (stats, side_stats) = Self::review_stats_for(&saved);
         self.review_stats = stats;
         self.review_side_stats = side_stats;
-        self.review_result = match &saved.status {
-            game::Status::Win { side, reason } => i18n::trf(
-                "ПОБЕДА {side}",
-                &[("side", &side.name_ru().to_uppercase())],
+        // Итог партии в шапке разбора: кто победил и почему.
+        let (title, reason) = match &saved.status {
+            game::Status::Win { side, reason } => (
+                i18n::trf("ПОБЕДА {side}", &[("side", &side.name_ru().to_uppercase())]),
+                i18n::tr_owned(reason.clone()),
             ),
-            game::Status::Draw { .. } => i18n::tr("НИЧЬЯ").to_string(),
-            _ => i18n::tr("ПРОСМОТР ПАРТИИ").to_string(),
+            game::Status::Draw { reason } => (
+                i18n::tr("НИЧЬЯ").to_string(),
+                i18n::tr_owned(reason.clone()),
+            ),
+            _ => (i18n::tr("ПРОСМОТР ПАРТИИ").to_string(), String::new()),
         };
+        self.review_result = title;
+        self.review_reason = reason;
         self.review_saved = Some(saved);
         self.review = true;
         self.game = view;
@@ -3309,6 +3318,7 @@ impl App {
         self.review_stats = stats;
         self.review_side_stats = side_stats;
         self.review_result = i18n::tr("ПРОСМОТР ЛОГА").to_string();
+        self.review_reason = String::new();
         self.review_saved = Some(view.clone());
         self.review = true;
         self.game = view;
@@ -3487,46 +3497,6 @@ impl App {
             ],
         );
         (stats, sides)
-    }
-
-    fn review_labels(&self) -> Vec<String> {
-        let Some(saved) = &self.review_saved else {
-            return Vec::new();
-        };
-        let mut labels = vec![i18n::tr("0. Начальная позиция").to_string()];
-        for (i, r) in saved.history.iter().enumerate() {
-            let side = if r.side == Side::White {
-                i18n::tr("белые")
-            } else {
-                i18n::tr("чёрные")
-            };
-            let piece = if r.phase == Phase::Checkers {
-                if r.damka {
-                    i18n::tr("дамка")
-                } else {
-                    i18n::tr("шашка")
-                }
-            } else {
-                piece_ru(r.kind)
-            };
-            let phase = if r.phase == Phase::Checkers {
-                i18n::tr("шашки")
-            } else {
-                i18n::tr("шахматы")
-            };
-            let cap = if r.captured.is_some() { "×" } else { "–" };
-            labels.push(format!(
-                "{}. {} {} {}{}{} · {}",
-                i + 1,
-                side,
-                piece,
-                game::sq_name(r.from),
-                cap,
-                game::sq_name(r.to),
-                phase
-            ));
-        }
-        labels
     }
 
     fn handle_pointer(&mut self, ctx: &egui::Context, layout: &Layout) {
@@ -8991,8 +8961,6 @@ impl App {
         );
         let pad = 30.0;
         let left_x = card.left() + pad;
-        let right_x = left_x + 300.0;
-        let right_w = card.right() - pad - right_x;
 
         // Одна строка разделов: правила, шахматы, шашки, гид.
         let row_y = card.top() + 24.0;
@@ -9706,6 +9674,17 @@ impl App {
             cur.accent,
         );
         y += 24.0;
+        if !self.review_reason.is_empty() {
+            text_fit(
+                painter,
+                Pos2::new(x, y),
+                &self.review_reason,
+                w - 60.0,
+                11.0,
+                alpha(cur.text_dim, 0.95),
+            );
+            y += 20.0;
+        }
         let total = self.review_max();
         let full_move = (self.review_ply + 1) / 2;
         let total_full = (total + 1) / 2;

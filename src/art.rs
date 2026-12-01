@@ -194,20 +194,6 @@ pub fn spaced_text(
     x - pos.x
 }
 
-pub fn spaced_width(painter: &Painter, text: &str, size: f32, spacing: f32) -> f32 {
-    let font = FontId::proportional(size);
-    let text = crate::i18n::tr_owned(text.to_string());
-    let mut w = 0.0;
-    for ch in text.chars() {
-        w += painter
-            .layout_no_wrap(ch.to_string(), font.clone(), Color32::WHITE)
-            .size()
-            .x
-            + spacing;
-    }
-    (w - spacing).max(0.0)
-}
-
 // ---------------------------------------------------------------------------
 // Шахматные фигуры
 // ---------------------------------------------------------------------------

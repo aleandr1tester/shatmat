@@ -10291,7 +10291,14 @@ net_host_black={}
             11.5,
             alpha(pal.text_dim, 0.85),
         );
-        self.paint_rule_board(painter, board, pal, scene, self.rule_t);
+        // На обратном проходе цикла время убывает: формы возвращаются
+        // от шашек к шахматам.
+        let draw_t = if matches!(scene.action, RuleAction::Flip) && self.rule_t > 1.0 {
+            2.0 - self.rule_t
+        } else {
+            self.rule_t.min(1.0)
+        };
+        self.paint_rule_board(painter, board, pal, scene, draw_t);
         let right_x = board.right() + 26.0;
         let right_w = card.right() - pad - right_x;
         text(
@@ -11051,8 +11058,19 @@ impl eframe::App for App {
                 demo.t = (demo.t + dt / 1.1).min(1.0);
             }
             if self.rule_playing {
-                self.rule_t = self.rule_t + dt / 1.2;
-                if self.rule_t >= 1.0 {
+                // У смены природы демонстрация двусторонняя: дошла до шашек —
+                // возвращается к шахматам, чтобы показывать цикл, а не тупик.
+                let flip = RULE_DEMOS
+                    .get(self.guide_page)
+                    .map(|p| matches!(p.action, RuleAction::Flip))
+                    .unwrap_or(false);
+                self.rule_t += dt / 1.2;
+                if flip {
+                    if self.rule_t >= 2.0 {
+                        self.rule_t = 2.0;
+                        self.rule_playing = false;
+                    }
+                } else if self.rule_t >= 1.0 {
                     self.rule_t = 1.0;
                     self.rule_playing = false;
                 }

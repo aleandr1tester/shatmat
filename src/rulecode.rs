@@ -459,6 +459,7 @@ mod tests {
     fn codes_carry_new_rules() {
         let r = Rules {
             nature: crate::game::Nature::Hybrid,
+            capture_forward_only: false,
             twilight_by_moves: true,
             auto_phase: false,
             chess_len: 20.0,
@@ -504,6 +505,7 @@ mod tests {
         let variants = [
             Rules {
             nature: crate::game::Nature::Hybrid,
+            capture_forward_only: false,
                 twilight_by_moves: false,
                 auto_phase: false,
                 chess_len: 5.0,
@@ -520,6 +522,7 @@ mod tests {
             },
             Rules {
             nature: crate::game::Nature::Hybrid,
+            capture_forward_only: false,
                 twilight_by_moves: true,
                 auto_phase: true,
                 chess_len: 60.0,
@@ -536,6 +539,7 @@ mod tests {
             },
             Rules {
             nature: crate::game::Nature::Hybrid,
+            capture_forward_only: false,
                 twilight_by_moves: false,
                 auto_phase: true,
                 chess_len: 35.0,

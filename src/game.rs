@@ -515,7 +515,9 @@ impl Game {
             kings_only_plies: 0,
             pending_promotion: None,
             promotion_free: false,
-            promotion_choice: false,
+            // По умолчанию пешка не превращается автоматически: игрок
+            // сам выбирает фигуру, когда доходит до последнего ряда.
+            promotion_choice: true,
             mandatory_capture: true,
             crown_non_pawns: true,
             max_chain: true,

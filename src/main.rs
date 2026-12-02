@@ -6226,7 +6226,7 @@ impl App {
             }
         } else if g.twilight_by_moves {
             if rules_open {
-                152.0
+                172.0
             } else {
                 38.0
             }
@@ -6542,9 +6542,11 @@ impl App {
                     10.5,
                     alpha(cur.text_dim, txt_a),
                 );
-                divider(painter, x + setup_pad, setup_top + 75.5, setup_w, cur.text_dim);
+                if !classic_mode {
+                    divider(painter, x + setup_pad, setup_top + 75.5, setup_w, cur.text_dim);
+                }
                 // Подробная памятка: то же, что блок пояснений в настройках.
-                let rules = [
+                let rules: [&str; 5] = [
                     if g.mandatory_capture {
                         "Бить обязательно; серию нужно продолжать."
                     } else {
@@ -6564,6 +6566,11 @@ impl App {
                         "Король под боем может уйти вместо обязательного взятия."
                     } else {
                         "Под боем король бьёт наравне со всеми — без исключений."
+                    },
+                    if g.capture_forward_only {
+                        "Простые шашки бьют только вперёд."
+                    } else {
+                        "Простые шашки бьют и вперёд, и назад."
                     },
                 ];
                 for (i, line) in rules.iter().enumerate() {

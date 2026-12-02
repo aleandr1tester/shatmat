@@ -9647,11 +9647,22 @@ net_host_black={}
             Pos2::new(card.left() + pad, card.bottom() - 42.0),
             Vec2::new(18.0, 18.0),
         );
-        let check_hit = ui.interact(
-            check.expand2(Vec2::new(4.0, 6.0)),
-            ui.id().with("logs_demo_check"),
-            Sense::click(),
+        // Галка и подпись — одна кликабельная зона: попасть по тексту так же
+        // естественно, как по квадратику. Раньше работал только квадратик.
+        let demo_label = i18n::tr("показывать демо-партии");
+        let demo_galley = painter.layout_no_wrap(
+            demo_label.to_string(),
+            FontId::proportional(11.5),
+            Color32::WHITE,
         );
+        let demo_hit = Rect::from_min_max(
+            Pos2::new(check.left() - 2.0, check.top() - 6.0),
+            Pos2::new(
+                check.right() + 10.0 + demo_galley.size().x + 8.0,
+                check.bottom() + 6.0,
+            ),
+        );
+        let check_hit = ui.interact(demo_hit, ui.id().with("logs_demo_check"), Sense::click());
         painter.rect_stroke(
             check,
             4.0,
@@ -9664,12 +9675,9 @@ net_host_black={}
         if check_hit.hovered() {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
         }
-        text(
-            painter,
-            Pos2::new(check.right() + 10.0, check.center().y),
-            Align2::LEFT_CENTER,
-            i18n::tr("показывать демо-партии"),
-            11.5,
+        painter.galley(
+            Pos2::new(check.right() + 10.0, check.center().y - demo_galley.size().y * 0.5),
+            demo_galley,
             alpha(pal.text, 0.92),
         );
         if check_hit.clicked() {

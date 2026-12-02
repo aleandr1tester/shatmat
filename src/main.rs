@@ -394,6 +394,12 @@ fn main() -> eframe::Result<()> {
             let mut app = App::new(cc, shot_for_app.clone(), demo_for_app.clone());
             // Настройки с прошлой игры: применяем поверх заводских.
             app.apply_saved_settings();
+            // Первый запуск: файл настроек создаём сразу, чтобы его было видно
+            // рядом с игрой и можно было править руками.
+            let path = App::settings_path();
+            if !path.exists() {
+                let _ = std::fs::write(path, app.settings_snapshot());
+            }
             app.settings_last = app.settings_snapshot();
             Ok(Box::new(app))
         }),
@@ -1866,6 +1872,13 @@ impl App {
             .filter(|n| packs.iter().any(|p| p.name == *n && p.sounds().is_some()));
         let music_pack = saved_pack("music")
             .filter(|n| packs.iter().any(|p| p.name == *n && p.music().is_some()));
+        // Первый запуск: фиксируем текущий выбор паков в `packs/current.txt`,
+        // чтобы файл существовал и его можно было править руками.
+        if !packs_dir().join("current.txt").exists() {
+            save_pack("pieces", piece_preset.as_deref());
+            save_pack("sounds", sound_pack.as_deref());
+            save_pack("music", music_pack.as_deref());
+        }
         if let Some(dir) = sound_pack
             .as_ref()
             .and_then(|n| packs.iter().find(|p| p.name == *n))

@@ -2145,14 +2145,14 @@ impl App {
         if demo.as_deref() == Some("guide_chess") {
             // Скриншоты: гид сразу на вкладке «Шахматы» с доской.
             app.guide = true;
-            app.guide_section = 1;
+            app.guide_section = 2;
             app.guide_checkers = false;
             app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
         }
         if demo.as_deref() == Some("guide_shashki") {
             app.guide = true;
-            app.guide_section = 2;
+            app.guide_section = 3;
             app.guide_checkers = true;
             app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
@@ -2216,14 +2216,15 @@ impl App {
         if demo.as_deref() == Some("guide_inter") {
             // Скриншоты: интерактивный гид с демонстрацией смены природы.
             app.guide = true;
-            app.guide_section = 3;
+            app.guide_section = 4;
             app.guide_rules = true;
             app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
         }
         if demo.as_deref() == Some("guide_checkers") {
             app.guide = true;
-            app.guide_kind = Kind::King;
+            app.guide_section = 3;
+            app.guide_kind = Kind::Pawn;
             app.guide_checkers = true;
             app.guide_damka = false;
             app.guide_demo = None;
@@ -9957,44 +9958,57 @@ net_host_black={}
         let pad = 30.0;
         let left_x = card.left() + pad;
 
-        // Одна строка разделов: правила, шахматы, шашки, гид.
+        // Одна строка разделов: правила, сумерки, шахматы, шашки, гид.
         let row_y = card.top() + 24.0;
         let close = Rect::from_min_size(
             Pos2::new(card.right() - pad - 82.0, row_y),
             Vec2::new(82.0, 30.0),
         );
         let gap = 8.0;
-        let widths = [150.0, 160.0, 140.0, 210.0];
+        let widths = [126.0, 140.0, 140.0, 126.0, 190.0];
         let mut cx = left_x;
         let rules_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[0], 30.0));
         cx += widths[0] + gap;
-        let chess_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[1], 30.0));
+        let twilight_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[1], 30.0));
         cx += widths[1] + gap;
-        let check_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[2], 30.0));
+        let chess_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[2], 30.0));
         cx += widths[2] + gap;
-        let demo_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[3], 30.0));
+        let check_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[3], 30.0));
+        cx += widths[3] + gap;
+        let demo_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[4], 30.0));
 
         if chip(ui, rules_chip, "ПРАВИЛА", self.guide_section == 0, &pal) {
             self.guide_section = 0;
             self.guide_rules = false;
         }
-        if chip(ui, chess_chip, "ШАХМАТЫ", self.guide_section == 1, &pal) {
+        if chip(ui, twilight_chip, "СУМЕРКИ", self.guide_section == 1, &pal) {
+            // Раздел сумерек: здесь же живёт «пешка-король» — в классических
+            // шашках короля нет, это правило только гибрида.
             self.guide_section = 1;
             self.guide_rules = false;
-            self.guide_checkers = false;
+            self.guide_checkers = true;
+            self.guide_kind = Kind::King;
             self.guide_damka = false;
             self.guide_demo = None;
         }
-        if chip(ui, check_chip, "ШАШКИ", self.guide_section == 2, &pal) {
+        if chip(ui, chess_chip, "ШАХМАТЫ", self.guide_section == 2, &pal) {
             self.guide_section = 2;
+            self.guide_rules = false;
+            self.guide_checkers = false;
+            self.guide_kind = Kind::Pawn;
+            self.guide_damka = false;
+            self.guide_demo = None;
+        }
+        if chip(ui, check_chip, "ШАШКИ", self.guide_section == 3, &pal) {
+            self.guide_section = 3;
             self.guide_rules = false;
             self.guide_checkers = true;
             self.guide_kind = Kind::Pawn;
             self.guide_damka = false;
             self.guide_demo = None;
         }
-        if chip(ui, demo_chip, "Интерактивный гид", self.guide_section == 3, &pal) {
-            self.guide_section = 3;
+        if chip(ui, demo_chip, "Интерактивный гид", self.guide_section == 4, &pal) {
+            self.guide_section = 4;
             self.guide_rules = true;
             self.guide_page = 0;
             self.guide_demo = None;
@@ -10014,12 +10028,15 @@ net_host_black={}
 
         let tab_gap = 8.0;
         if self.guide_checkers {
-            let options = [
-                ("Пешки", Kind::Pawn, false),
-                ("Пешка-король", Kind::King, false),
-                ("Дамка", Kind::Pawn, true),
-            ];
-            let tab_w = (card.width() - pad * 2.0 - tab_gap * 2.0) / 3.0;
+            // Король — правило сумерек, поэтому в разделе «Шашки» его нет.
+            let options: Vec<(&str, Kind, bool)> = if self.guide_section == 1 {
+                vec![("Пешка-король", Kind::King, false)]
+            } else {
+                vec![("Пешки", Kind::Pawn, false), ("Дамка", Kind::Pawn, true)]
+            };
+            let tab_w =
+                (card.width() - pad * 2.0 - tab_gap * (options.len() as f32 - 1.0))
+                    / options.len() as f32;
             for (i, (label, kind, damka)) in options.iter().enumerate() {
                 let r = Rect::from_min_size(
                     Pos2::new(left_x + i as f32 * (tab_w + tab_gap), card.top() + 72.0),

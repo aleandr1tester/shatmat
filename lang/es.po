@@ -1529,3 +1529,9 @@ msgstr "— «Damas: todas»: las piezas de la última fila se convirtieron en d
 
 msgid "Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/."
 msgstr "Tus sonidos — sounds (WAV/MP3), música — music/theme.wav, piezas — paquetes en packs/."
+
+msgid "Подключиться к хосту"
+msgstr "Conectar al anfitrión"
+
+msgid "Я хост. Ждать соперника"
+msgstr "Soy el anfitrión. Esperar rival"

@@ -1529,3 +1529,9 @@ msgstr "— « Dames : toutes » : les pièces de la dernière rangée sont deve
 
 msgid "Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/."
 msgstr "Vos sons — sounds (WAV/MP3), musique — music/theme.wav, pièces — packs dans packs/."
+
+msgid "Подключиться к хосту"
+msgstr "Se connecter à l'hôte"
+
+msgid "Я хост. Ждать соперника"
+msgstr "Je suis l'hôte. Attendre un adversaire"

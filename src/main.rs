@@ -8204,6 +8204,24 @@ impl App {
                     ui.ctx().copy_text(invite);
                     self.net_status = i18n::tr("Код скопирован").to_string();
                 }
+                // Поле подключения живёт на одной строке с кодом: справа как раз
+                // остаётся место, а нижний ряд отдан двум кнопкам целиком.
+                let addr_x = card.left() + pad + code_w + 46.0;
+                let addr_w = (card.right() - pad - addr_x).max(120.0);
+                let addr_rect = Rect::from_min_size(Pos2::new(addr_x, vy(y) + 2.0), Vec2::new(addr_w, 26.0));
+                rr(
+                    cp,
+                    addr_rect,
+                    8.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
+                );
+                let addr_field = egui::TextEdit::singleline(&mut self.net_addr_input)
+                    .font(FontId::proportional(12.5))
+                    .text_color(cur.text)
+                    .frame(false)
+                    .hint_text(i18n::tr("IP или код"));
+                ui.put(addr_rect.shrink2(Vec2::new(6.0, 0.0)), addr_field);
                 y += 30.0 + 12.0;
                 // Свой адрес: его достаточно ввести на втором компьютере,
                 // если автоматический поиск не сработал.
@@ -8338,36 +8356,20 @@ impl App {
                     alpha(cur.text_dim, 0.75),
                 );
                 y += 16.0;
-                let wait_w = 150.0;
-                let go_w = 116.0;
-                let input_w = (w - go_w - wait_w - 16.0).max(160.0);
-                let addr_rect = Rect::from_min_size(
-                    Pos2::new(card.left() + pad, vy(y)),
-                    Vec2::new(input_w, 30.0),
-                );
-                rr(
-                    cp,
-                    addr_rect,
-                    8.0,
-                    alpha(Color32::WHITE, 0.05),
-                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
-                );
-                let addr_field = egui::TextEdit::singleline(&mut self.net_addr_input)
-                    .font(FontId::proportional(12.5))
-                    .text_color(cur.text)
-                    .frame(false)
-                    .hint_text(i18n::tr("IP или код"));
-                ui.put(addr_rect.shrink2(Vec2::new(6.0, 0.0)), addr_field);
+                // Кнопки под свои подписи целиком: поле ввода отдаёт им ширину,
+                // его самого хватает на адрес или код приглашения.
+                let btn_gap = 8.0;
+                let btn_w = (w - btn_gap) * 0.5;
                 let go = Rect::from_min_size(
-                    Pos2::new(card.left() + pad + input_w + 8.0, vy(y) + 1.0),
-                    Vec2::new(go_w, 28.0),
+                    Pos2::new(card.left() + pad, vy(y) + 1.0),
+                    Vec2::new(btn_w, 28.0),
                 );
-                if button(ui, go, "Подключить", false, &cur, 11.5) {
+                if button(ui, go, "Подключиться к хосту", false, &cur, 11.5) {
                     self.net_route_connect();
                 }
                 let wait_btn = Rect::from_min_size(
-                    Pos2::new(card.left() + pad + input_w + go_w + 16.0, vy(y) + 1.0),
-                    Vec2::new(wait_w, 28.0),
+                    Pos2::new(card.left() + pad + btn_w + btn_gap, vy(y) + 1.0),
+                    Vec2::new(btn_w, 28.0),
                 );
                 if hosting {
                     if button(ui, wait_btn, "Отменить ожидание", true, &cur, 11.5) {
@@ -8376,7 +8378,7 @@ impl App {
                         }
                         self.net_status.clear();
                     }
-                } else if button(ui, wait_btn, "Ждать соперника", true, &cur, 11.5) {
+                } else if button(ui, wait_btn, "Я хост. Ждать соперника", true, &cur, 11.5) {
                     self.net_left = false;
                     let flags = self.net_settings_flags();
                     if let Some(n) = self.net.as_mut() {

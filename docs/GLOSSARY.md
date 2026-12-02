@@ -82,3 +82,4 @@
    исключения фиксируются здесь отдельной пометкой.
 4. После правок — `python tools/check_i18n.py` и `cargo test --offline`
    (тест `bundled_po_covers_all_msgids` проверяет полноту каталогов).
+| настройки | settings | Einstellungen | ajustes | réglages | ayarlar | файл `settings.cfg` рядом с игрой, создаётся при первом запуске |

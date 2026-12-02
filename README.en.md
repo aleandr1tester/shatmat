@@ -87,7 +87,8 @@ Every setting — rules, difficulty, look, sound, network — is written to
 The format is plain `key=value` and can be edited by hand.
 
 The start-screen demo plays by the same rules as your settings: phase lengths,
-switch mode and checkers rules come from there.
+switch mode and checkers rules come from there. Pack choices (pieces, sounds,
+music) still live in `packs/current.txt` and also survive a restart.
 
 ## System requirements
 
@@ -124,10 +125,12 @@ There is one rules code, and it is complete: **7 characters** like `S3HW-5RT`
 (31 bits of data plus four bits of the format version, 5 bits per character). It
 restores the settings bit for bit — no rounding and no "field missing in this mode".
 
-> **Rules codes from versions before 0.23.0 do not work.** The format changed: the
-> old 4-character code was a preview and the 8-character one with a checksum was
-> sent over the wire. Since 0.23.0 there is one code — 7 characters with the format
-> version — and an old string is simply rejected with "Invalid code".
+> **Starting with version 0.23.0 new rules codes are in use, and they will not work
+> in previous versions.** The format changed: the old 4-character code was a preview
+> and the 8-character one with a checksum was sent over the wire. Now there is one
+> code — 7 characters with the format version; an old build rejects it, and this
+> build rejects the old codes ("Invalid code"). Both sides in a network game must
+> be on the same version.
 
 The same code lives in three places:
 

@@ -6051,31 +6051,23 @@ impl App {
         // ссылкой), в остальных режимах — ряд чипов/вторая строка. Низ карточки
         // держим в 10 px над кнопками, журнал подрезаем по её верхнему краю.
         let rules_open = self.rules_open;
+        // Карточка живёт только там, где есть что показать: памятка правил
+        // («по ходам») или диапазон автосмены. Ряд «ритм текущей фазы» убран:
+        // он дублировал настройки и позволял бесконечно откладывать сумерки,
+        // перезапуская отсчёт кликом.
         let setup_h = if g.twilight_by_moves {
             if rules_open {
                 152.0
             } else {
                 38.0
             }
+        } else if g.auto_phase {
+            64.0
         } else {
-            88.0
+            0.0
         };
         let setup_top = row_y - 10.0 - setup_h;
         let mut toggle_rules = false;
-        let chips = [
-            (10.0, "10 с"),
-            (15.0, "15 с"),
-            (20.0, "20 с"),
-            (40.0, "40 с"),
-        ];
-        let chip_w = (setup_w - 24.0) / 4.0;
-        let mut chip_rects = Vec::new();
-        for (i, _) in chips.iter().enumerate() {
-            chip_rects.push(Rect::from_min_size(
-                Pos2::new(x + setup_pad + i as f32 * (chip_w + 8.0), setup_top + 30.0),
-                Vec2::new(chip_w, 36.0),
-            ));
-        }
         // Журнал ходов: все строки, колесо мыши прокручивает, а после
         // партии клик по ходу открывает разбор с этой позиции.
         let log_top = y;
@@ -6254,10 +6246,7 @@ impl App {
 
         // Предварительные настройки игры: компактная карточка с единым
         // стилем, чтобы блок читался так же, как остальные строки панели.
-        let setup_bg = Rect::from_min_size(
-            Pos2::new(x, setup_top),
-            Vec2::new(w, setup_h),
-        );
+        let setup_bg = Rect::from_min_size(Pos2::new(x, setup_top), Vec2::new(w, setup_h));
         // Непрозрачная подложка: иначе строки журнала просвечивают сквозь
         // карточку и наезжают на текст правил. Цвет берём из той же палитры,
         // что и фон окна: в лобби это демонстрация, в партии — текущая фаза,
@@ -6278,6 +6267,7 @@ impl App {
                 .clamp(0.0, 1.0);
             mix(scr_pal.bg_top, scr_pal.bg_bottom, t)
         };
+        if setup_h > 0.0 {
         rr(
             painter,
             setup_bg,
@@ -6292,10 +6282,8 @@ impl App {
             Align2::LEFT_TOP,
             if g.twilight_by_moves {
                 "ПРАВИЛА ПАРТИИ"
-            } else if g.auto_phase {
-                "АВТОСМЕНА СУМЕРЕК"
             } else {
-                "РИТМ ТЕКУЩЕЙ ФАЗЫ"
+                "АВТОСМЕНА СУМЕРЕК"
             },
             9.5,
             alpha(cur.text_dim, 0.9),
@@ -6420,6 +6408,7 @@ impl App {
                 alpha(cur.text_dim, 0.85),
             );
         }
+        } // setup_h > 0
         if toggle_rules {
             self.rules_open = !self.rules_open;
         }
@@ -6502,16 +6491,6 @@ impl App {
             i18n::tr("R — новая партия"),
         ).clicked() {
             self.new_game();
-        }
-        if !self.game.twilight_by_moves && !self.game.auto_phase {
-            for (i, (secs, label)) in chips.iter().enumerate() {
-                let cur_len = self.game.len_for(self.game.phase);
-                let selected = (cur_len - secs).abs() < 0.5;
-                let clicked = chip(ui, chip_rects[i], label, selected, &cur);
-                if clicked && self.game.trans == 0.0 && !self.game.is_over() {
-                    self.game.set_len(self.game.phase, *secs);
-                }
-            }
         }
         if end_chain_clicked {
             self.game.end_chain();

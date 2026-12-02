@@ -9546,8 +9546,8 @@ net_host_black={}
             Pos2::new(card.left() + pad, card.top() + 48.0),
             "Выберите партию — откроется просмотр с доской и ходами.",
             card.width() - pad * 2.0 - 100.0,
-            11.0,
-            alpha(pal.text_dim, 0.9),
+            11.5,
+            alpha(pal.text_dim, 0.95),
         );
         // Диагностика списка: где игра ищет логи и сколько нашла.
         let logs_hint = format!(
@@ -9560,8 +9560,8 @@ net_host_black={}
             Pos2::new(card.left() + pad, card.top() + 64.0),
             &logs_hint,
             card.width() - pad * 2.0 - 100.0,
-            9.5,
-            alpha(pal.text_dim, 0.75),
+            11.5,
+            alpha(pal.text_dim, 0.8),
         );
         // Закрытие — компактной кнопкой в правом верхнем углу.
         let close = Rect::from_min_size(

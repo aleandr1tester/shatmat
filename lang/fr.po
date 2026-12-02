@@ -1546,3 +1546,9 @@ msgstr "Chemin du journal copié"
 
 msgid "Не удалось открыть лог"
 msgstr "Impossible d'ouvrir le journal"
+
+msgid "упрощённые шахматы XV века"
+msgstr "échecs simplifiés du XVe siècle"
+
+msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
+msgstr "Échecs simplifiés du XVe siècle : sans changement de nature, sans roque ni prise en passant."

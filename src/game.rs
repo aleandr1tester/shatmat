@@ -218,7 +218,7 @@ impl Nature {
     pub fn one_ru(self) -> &'static str {
         match self {
             Nature::Hybrid => crate::i18n::tr("гибрид"),
-            Nature::Chess => crate::i18n::tr("только шахматы"),
+            Nature::Chess => crate::i18n::tr("упрощённые шахматы XV века"),
             Nature::Checkers => crate::i18n::tr("только шашки · русские 8×8"),
         }
     }

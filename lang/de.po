@@ -1546,3 +1546,9 @@ msgstr "Protokollpfad kopiert"
 
 msgid "Не удалось открыть лог"
 msgstr "Protokoll konnte nicht geöffnet werden"
+
+msgid "упрощённые шахматы XV века"
+msgstr "vereinfachtes Schach des 15. Jahrhunderts"
+
+msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
+msgstr "Vereinfachtes Schach des 15. Jahrhunderts: kein Naturwechsel, keine Rochade und kein en passant."

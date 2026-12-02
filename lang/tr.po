@@ -1546,3 +1546,9 @@ msgstr "Günlük yolu kopyalandı"
 
 msgid "Не удалось открыть лог"
 msgstr "Günlük açılamadı"
+
+msgid "упрощённые шахматы XV века"
+msgstr "15. yüzyıl sadeleştirilmiş satrancı"
+
+msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
+msgstr "15. yüzyıl sadeleştirilmiş satrancı: doğa değişimi yok, rok ve geçerken alma yok."

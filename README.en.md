@@ -136,7 +136,7 @@ Settings that mean nothing in the chosen mode are shown greyed out and cannot be
 clicked. Their values are not reset: switch back to hybrid and everything is as
 it was.
 
-### Simplified chess (no castling, no en passant)
+### Simplified 15th-century chess (no castling, no en passant)
 
 Classic chess in ShatMat is the game as it stood at the end of the 15th century:
 the long-range queen and bishop, the pawn's double step, checkmate and stalemate.

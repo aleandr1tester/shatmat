@@ -3719,6 +3719,11 @@ impl App {
     fn handle_pointer(&mut self, ctx: &egui::Context, layout: &Layout) {
         // В листании финальной партии и в просмотре доска — только чтение:
         // иначе можно выбрать фигуру и применить ход к чужой позиции.
+        if self.final_ply.is_some() && !self.game.is_over() {
+            // Страховка: партия идёт, а режим листания остался от прошлой
+            // — иначе доска навсегда становится «мёртвой».
+            self.exit_final_view();
+        }
         if self.review || self.final_ply.is_some() {
             return;
         }

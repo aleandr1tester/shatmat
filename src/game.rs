@@ -1758,25 +1758,6 @@ impl Game {
         if self.paused || self.is_over() || self.pending_promotion.is_some() {
             return;
         }
-        // Классические шахматы: ничьи по правилам ФИДЕ.
-        if self.nature == Nature::Chess && !self.is_over() {
-            let reason = if self.insufficient_material() {
-                Some("недостаточный материал")
-            } else if self.chess_quiet_plies() >= 100 {
-                Some("правило 50 ходов")
-            } else if self.repetition_count() >= 3 {
-                Some("троекратное повторение")
-            } else {
-                None
-            };
-            if let Some(reason) = reason {
-                self.status = Status::Draw {
-                    reason: reason.into(),
-                };
-                self.end_turn();
-                return;
-            }
-        }
         // Классические шашки: канонические ничьи.
         if self.nature == Nature::Checkers && !self.is_over() {
             let (wk, wm) = self.kings_men(Side::White);

@@ -136,6 +136,21 @@ Settings that mean nothing in the chosen mode are shown greyed out and cannot be
 clicked. Their values are not reset: switch back to hybrid and everything is as
 it was.
 
+### Simplified chess (no castling, no en passant)
+
+Classic chess in ShatMat is the game as it stood at the end of the 15th century:
+the long-range queen and bishop, the pawn's double step, checkmate and stalemate.
+Two rules that appeared later are deliberately left out:
+
+- **castling** — spread in the 16th century and took its modern shape in the 19th;
+- **en passant** — appeared together with the pawn's double step and settled in the
+  16th–19th centuries.
+
+Rules could be invented not only long ago but also today — yet we chose not to drag
+in everything that piled up over five centuries: the set stays simpler, clearer and
+more honest. So there is no 50-move rule, no threefold repetition and no
+"insufficient material" — just mate, stalemate and our own draw rules.
+
 ## Rules code
 
 There is one rules code, and it is complete: **7 characters** like `S3HW-5RT`

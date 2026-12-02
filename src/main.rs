@@ -1577,6 +1577,8 @@ pub struct App {
     local_ip: Option<String>,
     /// Сколько кадров уже пробовали подогнать окно под экран.
     fit_tries: u8,
+    /// Сообщение в окне «Логи партий» (например, что лог не открылся).
+    logs_msg: String,
     /// Подтверждение копирования в окне журнала: текст и до какого времени
     /// его показывать (в секундах игрового времени).
     journal_msg: String,
@@ -1910,7 +1912,8 @@ impl App {
             captured_view: CapturedView::BlackLeft,
             local_ip: net::local_ip().map(|ip| ip.to_string()),
             fit_tries: 0,
-            journal_msg: String::new(),
+            logs_msg: String::new(),
+        journal_msg: String::new(),
         journal_msg_until: 0.0,
         beacon_code: String::new(),
         net_content_h: 0.0,
@@ -3419,6 +3422,7 @@ impl App {
     /// Открыть список логов из папки logs.
     fn open_logs(&mut self) {
         self.logs_list = replay::list_logs(self.logs_demo);
+        self.logs_msg.clear();
         self.logs_window = true;
         self.logs_scroll = 0.0;
     }
@@ -3426,8 +3430,12 @@ impl App {
     /// Открыть лог в режиме просмотра — как разбор своей партии.
     fn open_log_file(&mut self, path: PathBuf) {
         let Some(mut view) = replay::load_game(&path) else {
+            // Молча ничего не делать нельзя: окно выглядит «мёртвым», и
+            // непонятно, что лог не открылся.
+            self.logs_msg = i18n::tr("Не удалось открыть лог").to_string();
             return;
         };
+        self.logs_msg.clear();
         // Плавность — из настроек: иначе разбор чужого лога играет со
         // скоростью, записанной в том логе, и кажется «другой игрой».
         view.move_anim_secs = self.game.move_anim_secs;
@@ -9269,6 +9277,17 @@ impl App {
             self.logs_demo = !self.logs_demo;
             self.logs_list = replay::list_logs(self.logs_demo);
             self.logs_scroll = 0.0;
+        }
+        // Сообщение об ошибке — под списком, над галочкой демо-логов.
+        if !self.logs_msg.is_empty() {
+            text_fit(
+                painter,
+                Pos2::new(card.left() + pad, card.bottom() - 78.0),
+                &self.logs_msg,
+                card.width() - pad * 2.0,
+                11.0,
+                pal.danger,
+            );
         }
         if let Some(p) = open {
             self.open_log_file(p);

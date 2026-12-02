@@ -1543,3 +1543,6 @@ msgstr "Diario copiado"
 
 msgid "Путь к логу скопирован"
 msgstr "Ruta del registro copiada"
+
+msgid "Не удалось открыть лог"
+msgstr "No se pudo abrir el registro"

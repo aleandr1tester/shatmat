@@ -1543,3 +1543,6 @@ msgstr "Journal kopiert"
 
 msgid "Путь к логу скопирован"
 msgstr "Protokollpfad kopiert"
+
+msgid "Не удалось открыть лог"
+msgstr "Protokoll konnte nicht geöffnet werden"

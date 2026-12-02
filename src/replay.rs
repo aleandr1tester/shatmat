@@ -38,6 +38,10 @@ struct MoveRow {
 struct Logged {
     /// Длины фаз в полных ходах (если режим «по ходам» и он детерминирован).
     lengths: Option<(u8, u8)>,
+    /// Длительности фаз в секундах: режим «по времени».
+    time_lens: Option<(f32, f32)>,
+    /// Максимум случайной длительности (режим автосмены).
+    auto_max: f32,
     auto_phase: bool,
     time_mode: bool,
     move_time: f32,
@@ -238,12 +242,27 @@ fn check(path: &Path) -> Result<Outcome, String> {
 pub fn load_game(path: &Path) -> Option<Game> {
     let text = std::fs::read_to_string(path).ok()?;
     let logged = parse(&text).ok()?;
-    let (chess_moves, checkers_moves) = logged.lengths?;
     let mut g = Game::new(60.0);
-    g.set_twilight_by_moves(true);
-    g.set_phase_len(Phase::Chess, chess_moves);
-    g.set_phase_len(Phase::Checkers, checkers_moves);
-    g.set_move_time_limit(logged.move_time);
+    if let Some((chess_moves, checkers_moves)) = logged.lengths {
+        g.set_twilight_by_moves(true);
+        g.set_phase_len(Phase::Chess, chess_moves);
+        g.set_phase_len(Phase::Checkers, checkers_moves);
+        g.set_move_time_limit(logged.move_time);
+    } else {
+        // Партия шла «по времени» (или с автосменой): длины в ходах в логе
+        // нет, но фазы каждого хода записаны, поэтому разбор всё равно
+        // корректен — таймеры в просмотре не идут.
+        g.set_twilight_by_moves(false);
+        let (chess_len, checkers_len) = logged
+            .time_lens
+            .unwrap_or((g.chess_len, g.checkers_len));
+        g.set_phase_len(Phase::Chess, chess_len.max(1.0) as u8);
+        g.set_phase_len(Phase::Checkers, checkers_len.max(1.0) as u8);
+        g.chess_len = chess_len;
+        g.checkers_len = checkers_len;
+        g.auto_phase = logged.auto_phase;
+        g.auto_max = logged.auto_max;
+    }
     g.mandatory_capture = logged.mandatory_capture;
     g.crown_non_pawns = logged.crown_non_pawns;
     g.king_escape = logged.king_escape;
@@ -469,6 +488,8 @@ fn name(sq: (usize, usize)) -> String {
 fn parse(text: &str) -> Result<Logged, String> {
     let mut logged = Logged {
         lengths: None,
+        time_lens: None,
+        auto_max: 60.0,
         auto_phase: false,
         time_mode: false,
         move_time: 60.0,
@@ -523,6 +544,39 @@ fn parse(text: &str) -> Result<Logged, String> {
                     logged.lengths = Some((n, n));
                 }
             }
+        } else if let Some(rest) = line.strip_prefix("Время фаз: ") {
+            // «Время фаз: шахматы 5 с, шашки 60 с» — режим по времени.
+            let pick = |key: &str| {
+                rest.find(key)
+                    .and_then(|i| {
+                        rest[i + key.len()..]
+                            .split(|c: char| !c.is_ascii_digit() && c != '.')
+                            .find(|s| !s.is_empty())
+                            .and_then(|s| s.parse::<f32>().ok())
+                    })
+            };
+            if let (Some(c), Some(k)) = (pick("шахматы "), pick("шашки ")) {
+                logged.time_lens = Some((c, k));
+            }
+        } else if let Some(rest) = line.strip_prefix("Автосмена сумерек: ") {
+            // «Автосмена сумерек: случайно 10–30 с».
+            logged.auto_phase = true;
+            let num: String = rest
+                .chars()
+                .skip_while(|c| !c.is_ascii_digit())
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
+            // В строке два числа: минимум 10 и максимум; максимум — после тире.
+            let after = rest.rsplit('–').next().unwrap_or(rest);
+            let max_num: String = after
+                .chars()
+                .skip_while(|c| !c.is_ascii_digit())
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
+            if let Ok(v) = max_num.parse::<f32>() {
+                logged.auto_max = v;
+            }
+            let _ = num;
         } else if line.starts_with("Обязательное взятие:") {
             logged.mandatory_capture = line.ends_with("вкл");
         } else if line.starts_with("Коронация не-пешек:") {
@@ -577,5 +631,33 @@ fn parse_sq(s: &str) -> Option<(usize, usize)> {
         Some((file, rank))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Лог партии «по времени» тоже должен открываться в просмотре:
+    /// длин фаз в ходах там нет, но фазы каждого хода записаны.
+    #[test]
+    fn load_game_accepts_time_mode_log() {
+        let text = concat!(
+            "Партия «ShatMat»\n",
+            "Версия: 0.22.5\n",
+            "Режим: с компьютером (средне)\n",
+            "Время фаз: шахматы 20 с, шашки 10 с\n",
+            "Обязательное взятие: вкл\n",
+            "Результат: победа белые — король взят\n",
+            "\n",
+            "1\tБелые\tПешка\ta2-a4\t—\tшахматы\n",
+            "2\tЧёрные\tПешка\td7-d5\t—\tшахматы\n",
+        );
+        let path = std::env::temp_dir().join("shatmat_time_mode_log_test.txt");
+        std::fs::write(&path, text).expect("временный лог");
+        let loaded = load_game(&path);
+        let _ = std::fs::remove_file(&path);
+        let game = loaded.expect("лог «по времени» открывается");
+        assert_eq!(game.history.len(), 2, "оба хода прочитаны");
     }
 }

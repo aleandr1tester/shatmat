@@ -6180,8 +6180,8 @@ impl App {
         // перезапуская отсчёт кликом.
         // Упрощённые шахматы живут без фаз и сумерек, поэтому карточка
         // правил у них своя.
-        let classic_chess = g.nature == Nature::Chess;
-        let setup_h = if classic_chess {
+        let classic_mode = g.nature != Nature::Hybrid;
+        let setup_h = if classic_mode {
             if rules_open {
                 152.0
             } else {
@@ -6412,7 +6412,7 @@ impl App {
             painter,
             Pos2::new(x + setup_pad, setup_top + head_dy),
             Align2::LEFT_TOP,
-            if classic_chess || g.twilight_by_moves {
+            if classic_mode || g.twilight_by_moves {
                 "ПРАВИЛА ПАРТИИ"
             } else {
                 "АВТОСМЕНА СУМЕРЕК"
@@ -6420,7 +6420,7 @@ impl App {
             9.5,
             alpha(cur.text_dim, 0.9),
         );
-        if classic_chess || g.twilight_by_moves {
+        if classic_mode || g.twilight_by_moves {
             // Ссылка «скрыть/показать» рядом с заголовком карточки.
             let link_label = if rules_open { "скрыть" } else { "показать" };
             let link_txt = i18n::tr_owned(link_label.to_string());
@@ -6464,18 +6464,30 @@ impl App {
                 },
             );
             if rules_open {
-                let txt_a = if classic_chess { 0.0 } else { 0.9 };
-                if classic_chess {
-                    let lines: [&str; 4] = [
-                        "Мат завершает партию, пат — ничья.",
-                        if g.promotion_choice {
-                            "Превращение пешки: игрок сам выбирает фигуру."
-                        } else {
-                            "Превращение пешки: всегда в ферзя."
-                        },
-                        "Рокировки и взятия на проходе нет — это упрощённые правила XV века.",
-                        "Ничьих по ФИДЕ нет: только мёртвые позиции, например король против короля.",
-                    ];
+                let txt_a = if classic_mode { 0.0 } else { 0.9 };
+                if classic_mode {
+                    let lines: [&str; 4] = match g.nature {
+                        Nature::Chess => [
+                            "Мат завершает партию, пат — ничья.",
+                            if g.promotion_choice {
+                                "Превращение пешки: игрок сам выбирает фигуру."
+                            } else {
+                                "Превращение пешки: всегда в ферзя."
+                            },
+                            "Рокировки и взятия на проходе нет — это упрощённые правила XV века.",
+                            "Ничьих по ФИДЕ нет: только мёртвые позиции, например король против короля.",
+                        ],
+                        _ => [
+                            "Простые шашки идут только вперёд, бьют в любую сторону.",
+                            if g.mandatory_capture {
+                                "Взятие обязательно; серию нужно продолжать."
+                            } else {
+                                "Можно без взятия; серию можно закончить."
+                            },
+                            "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой.",
+                            "Нет хода — поражение; ничьи — только по мёртвым позициям.",
+                        ],
+                    };
                     for (i, line) in lines.iter().enumerate() {
                         text_fit(
                             painter,
@@ -7903,7 +7915,8 @@ net_host_black={}
                 &pal,
             );
         }
-        if checkers_ok {
+        // Сумеречное правило: в классических режимах переворота нет.
+        if phase_ok {
             if chip(
                 ui,
                 crown_chip,
@@ -8030,32 +8043,36 @@ net_host_black={}
                 alpha(pal.text_dim, 0.95),
             );
             ry += 15.0;
-            text_fit(
-                painter,
-                Pos2::new(right_x, ry),
-                if self.game.crown_non_pawns {
-                    "Дамками становятся все фигуры на последнем ряду, а не только пешки."
-                } else {
-                    "Дамками становятся только пешки."
-                },
-                right_w,
-                11.0,
-                alpha(pal.text_dim, 0.95),
-            );
-            ry += 15.0;
-            text_fit(
-                painter,
-                Pos2::new(right_x, ry),
-                if self.game.king_escape {
-                    "Король под боем может уйти вместо обязательного взятия."
-                } else {
-                    "Под боем король бьёт наравне со всеми — без исключений."
-                },
-                right_w,
-                11.0,
-                alpha(pal.text_dim, 0.95),
-            );
-            ry += 15.0;
+            if phase_ok {
+                text_fit(
+                    painter,
+                    Pos2::new(right_x, ry),
+                    if self.game.crown_non_pawns {
+                        "Дамками становятся все фигуры на последнем ряду, а не только пешки."
+                    } else {
+                        "Дамками становятся только пешки."
+                    },
+                    right_w,
+                    11.0,
+                    alpha(pal.text_dim, 0.95),
+                );
+                ry += 15.0;
+            }
+            if phase_ok {
+                text_fit(
+                    painter,
+                    Pos2::new(right_x, ry),
+                    if self.game.king_escape {
+                        "Король под боем может уйти вместо обязательного взятия."
+                    } else {
+                        "Под боем король бьёт наравне со всеми — без исключений."
+                    },
+                    right_w,
+                    11.0,
+                    alpha(pal.text_dim, 0.95),
+                );
+                ry += 15.0;
+            }
             text_fit(
                 painter,
                 Pos2::new(right_x, ry),

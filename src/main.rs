@@ -7960,76 +7960,90 @@ net_host_black={}
             chip_off(painter, forward_chip, forward_label, &pal);
         }
         ry += 104.0;
-        text_fit(
-            painter,
-            Pos2::new(right_x, ry),
-            if mandatory {
-                "Бить обязательно; серию нужно продолжать."
-            } else {
-                "Можно без взятия; серию можно закончить."
-            },
-            right_w,
-            11.0,
-            alpha(pal.text_dim, 0.95),
-        );
-        ry += 15.0;
-        text_fit(
-            painter,
-            Pos2::new(right_x, ry),
-            if self.game.max_chain {
-                "Брать можно только самую длинную серию взятий."
-            } else {
-                "Достаточно любого взятия, длина серии не важна."
-            },
-            right_w,
-            11.0,
-            alpha(pal.text_dim, 0.95),
-        );
-        ry += 15.0;
-        text_fit(
-            painter,
-            Pos2::new(right_x, ry),
-            "Иконки — кроме пешек; дамки — все или только пешки.",
-            right_w,
-            11.0,
-            alpha(pal.text_dim, 0.95),
-        );
-        ry += 15.0;
-        text_fit(
-            painter,
-            Pos2::new(right_x, ry),
-            if self.game.king_escape {
-                "Король под боем может уйти вместо обязательного взятия."
-            } else {
-                "Под боем король бьёт наравне со всеми — без исключений."
-            },
-            right_w,
-            11.0,
-            alpha(pal.text_dim, 0.95),
-        );
-        ry += 15.0;
-        text_fit(
-            painter,
-            Pos2::new(right_x, ry),
-            if self.game.capture_forward_only {
-                "Простые шашки бьют только вперёд — вариант классических шашек."
-            } else {
-                "Простые шашки бьют и вперёд, и назад — как в русских шашках."
-            },
-            right_w,
-            11.0,
-            alpha(pal.text_dim, 0.95),
-        );
-        ry += 15.0;
-        text_fit(
-            painter,
-            Pos2::new(right_x, ry),
-            "Нечем ходить — поражение. В шахматах и сумерках это не действует.",
-            right_w,
-            11.0,
-            alpha(pal.text_dim, 0.95),
-        );
-        ry += 15.0;
+        // Пояснения показываем только там, где опции действуют: в шахматах
+        // серые переключатели шашек не должны объяснять сами себя.
+        if checkers_ok {
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                if mandatory {
+                    "Бить обязательно; серию нужно продолжать."
+                } else {
+                    "Можно без взятия; серию можно закончить."
+                },
+                right_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 15.0;
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                if self.game.max_chain {
+                    "Брать можно только самую длинную серию взятий."
+                } else {
+                    "Достаточно любого взятия, длина серии не важна."
+                },
+                right_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 15.0;
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                "Иконки — кроме пешек; дамки — все или только пешки.",
+                right_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 15.0;
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                if self.game.king_escape {
+                    "Король под боем может уйти вместо обязательного взятия."
+                } else {
+                    "Под боем король бьёт наравне со всеми — без исключений."
+                },
+                right_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 15.0;
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                if self.game.capture_forward_only {
+                    "Простые шашки бьют только вперёд — вариант классических шашек."
+                } else {
+                    "Простые шашки бьют и вперёд, и назад — как в русских шашках."
+                },
+                right_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 15.0;
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                "Нечем ходить — поражение. В шахматах и сумерках это не действует.",
+                right_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 15.0;
+        } else {
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах.",
+                right_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 15.0;
+        }
 
         {
         ry += 6.0;
@@ -8287,9 +8301,9 @@ net_host_black={}
             match self.game.nature {
                 Nature::Chess => {
                     if self.game.promotion_choice {
-                        "Сейчас: классические шахматы · превращение с выбором фигуры".to_string()
+                        "Сейчас: упрощённые шахматы XV века · превращение с выбором фигуры".to_string()
                     } else {
-                        "Сейчас: классические шахматы · превращение всегда в ферзя".to_string()
+                        "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя".to_string()
                     }
                 }
                 _ => {

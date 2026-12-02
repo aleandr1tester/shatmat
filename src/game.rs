@@ -985,6 +985,11 @@ impl Game {
     pub fn new_nature(phase_len: f32, nature: Nature) -> Self {
         let mut g = Game::new(phase_len);
         g.set_nature(nature);
+        // В русских шашках бить можно любым взятием: максимум серии
+        // не обязателен. Это настройка, её можно вернуть в «максимум».
+        if nature == Nature::Checkers {
+            g.max_chain = false;
+        }
         if nature == Nature::Checkers {
             g.board = Self::checkers_board();
             g.turn = Side::White;
@@ -1599,27 +1604,32 @@ impl Game {
         if self.paused || self.is_over() || self.pending_promotion.is_some() {
             return;
         }
-        // Сначала пропуски: если оба застряли, сумерки выводят из тупика.
-        self.auto_pass();
-        // Классические шашки без сумерек: затяжная партия без взятий — ничья.
-        if self.nature == Nature::Checkers
-            && self.no_capture_plies() >= self.draw_plies
+        // Классические шашки: нечем ходить — поражение. Никаких пропусков
+        // и никаких ничьих: партия всегда заканчивается победой.
+        if !self.twilight_on()
+            && self.phase == Phase::Checkers
+            && self.chain.is_none()
             && !self.is_over()
+            && self.all_moves().is_empty()
         {
-            self.status = Status::Draw {
-                reason: "нет взятий".into(),
+            self.status = Status::Win {
+                side: self.turn.other(),
+                reason: "у соперника нет ходов".into(),
             };
             self.end_turn();
             return;
         }
+        // Сначала пропуски: если оба застряли, сумерки выводят из тупика.
+        self.auto_pass();
         if self.phase == Phase::Checkers && self.passes >= 2 {
             if self.twilight_on() {
                 self.start_rescue_twilight();
             } else {
-                // Фиксированная природа: сменить её нельзя, и партия, где
-                // ни у кого нет ходов, честно заканчивается ничьей.
-                self.status = Status::Draw {
-                    reason: "ни у кого нет ходов".into(),
+                // Фиксированная природа: сменить её нельзя, и проигрывает тот,
+                // чей сейчас ход: ходов у него нет.
+                self.status = Status::Win {
+                    side: self.turn.other(),
+                    reason: "у соперника нет ходов".into(),
                 };
                 self.end_turn();
             }
@@ -2132,7 +2142,11 @@ impl Game {
             // Два короля не могут зажать друг друга: в шашках они к тому же
             // стоят на разных диагоналях, а в шахматах микрошагами не загнать
             // в угол. После пустого полухода каждого — ничья.
-            if self.kings_only() && self.kings_only_plies >= 2 && !self.king_capture_possible() {
+            if self.nature != Nature::Checkers
+                && self.kings_only()
+                && self.kings_only_plies >= 2
+                && !self.king_capture_possible()
+            {
                 self.status = Status::Draw {
                     reason: "король против короля".into(),
                 };
@@ -2141,7 +2155,10 @@ impl Game {
             }
             // Одинокий король против короля и одной фигуры: добить нельзя,
             // и через 10 полуходов без взятий объявляем ничью.
-            if self.lone_king_endgame() && self.no_capture_plies() >= self.draw_plies {
+            if self.nature != Nature::Checkers
+                && self.lone_king_endgame()
+                && self.no_capture_plies() >= self.draw_plies
+            {
                 self.status = Status::Draw {
                     reason: "нет взятий".into(),
                 };

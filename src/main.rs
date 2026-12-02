@@ -8199,35 +8199,38 @@ impl App {
                     alpha(cur.text_dim, 0.75),
                 );
                 y += 16.0;
-                self.net_code_view = invite.clone();
-                // Поле без рамки: сдвигаем на его внутренний отступ, чтобы
-                // текст кода начинался на одной линии с подписью «МОЙ КОД».
-                // Ширину поля считаем по самому коду: так он никогда не
-                // обрезается, а поле не наезжает на соседнее.
-                let code_rect = Rect::from_min_size(
-                    Pos2::new(card.left() + pad - 6.0, vy(y)),
-                    Vec2::new(
-                        ui.painter()
-                            .layout_no_wrap(invite.clone(), FontId::proportional(14.0), cur.text)
-                            .size()
-                            .x
-                            + 18.0,
-                        30.0,
-                    ),
+                // Два поля в один ряд: слева код игрока (с копированием),
+                // справа поле подключения. Ширины равные, тексты не обрезаются:
+                // оба поля начинаются на общей левой линии контента.
+                let row_gap = 8.0;
+                let half_w = (w - row_gap) * 0.5;
+                let stacked = half_w < 150.0;
+                let box_h = 30.0;
+                let box_w = if stacked { w } else { half_w };
+                let id_box = Rect::from_min_size(
+                    Pos2::new(card.left() + pad, vy(y)),
+                    Vec2::new(box_w, box_h),
                 );
+                rr(
+                    cp,
+                    id_box,
+                    8.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
+                );
+                self.net_code_view = invite.clone();
                 let code_field = egui::TextEdit::singleline(&mut self.net_code_view)
                     .font(FontId::proportional(14.0))
                     .text_color(cur.text)
                     .frame(false);
+                let code_rect = Rect::from_min_max(
+                    Pos2::new(id_box.left() + 8.0, id_box.top() + 2.0),
+                    Pos2::new(id_box.right() - 30.0, id_box.bottom() - 2.0),
+                );
                 ui.put(code_rect, code_field);
-                // Компактная иконка копирования — сразу за кодом, а не у края.
-                let code_w = ui
-                    .painter()
-                    .layout_no_wrap(invite.clone(), FontId::proportional(14.0), cur.text)
-                    .size()
-                    .x;
+                // Иконка копирования — внутри поля, у правого края.
                 let copy = Rect::from_min_size(
-                    Pos2::new(card.left() + pad + code_w + 10.0, vy(y) + 2.0),
+                    Pos2::new(id_box.right() - 28.0, id_box.top() + 2.0),
                     Vec2::new(26.0, 26.0),
                 );
                 let copy_resp = ui.interact(
@@ -8243,25 +8246,17 @@ impl App {
                     ui.ctx().copy_text(invite);
                     self.net_status = i18n::tr("Код скопирован").to_string();
                 }
-                // Поле подключения живёт на одной строке с кодом, если справа
-                // остаётся место; на узком окне переезжает на свою строку.
-                let addr_x = card.left() + pad + code_w + 46.0;
-                let addr_right = card.right() - pad;
-                let same_row = addr_right - addr_x >= 150.0;
-                if !same_row {
-                    y += 30.0 + 8.0;
-                }
-                let addr_rect = if same_row {
-                    Rect::from_min_size(
-                        Pos2::new(addr_x, vy(y) + 2.0),
-                        Vec2::new(addr_right - addr_x, 26.0),
-                    )
-                } else {
-                    Rect::from_min_size(
-                        Pos2::new(card.left() + pad, vy(y)),
-                        Vec2::new(w, 28.0),
-                    )
-                };
+                let addr_rect = Rect::from_min_size(
+                    Pos2::new(
+                        if stacked {
+                            card.left() + pad
+                        } else {
+                            card.left() + pad + box_w + row_gap
+                        },
+                        vy(y) + if stacked { box_h + row_gap } else { 0.0 },
+                    ),
+                    Vec2::new(box_w, box_h),
+                );
                 rr(
                     cp,
                     addr_rect,
@@ -8274,8 +8269,21 @@ impl App {
                     .text_color(cur.text)
                     .frame(false)
                     .hint_text(i18n::tr("IP или код"));
-                ui.put(addr_rect.shrink2(Vec2::new(6.0, 0.0)), addr_field);
-                y += if same_row { 30.0 + 12.0 } else { 28.0 + 10.0 };
+                ui.put(addr_rect.shrink2(Vec2::new(8.0, 0.0)), addr_field);
+                y += box_h + if stacked { box_h + row_gap } else { 0.0 } + 10.0;
+
+                // Уведомление — сразу под полем кода, а не внизу окна.
+                if !self.net_status.is_empty() {
+                    text_fit(
+                        cp,
+                        Pos2::new(card.left() + pad, vy(y)),
+                        &self.net_status,
+                        w,
+                        11.5,
+                        cur.accent,
+                    );
+                    y += 17.0;
+                }
                 // Свой адрес: его достаточно ввести на втором компьютере,
                 // если автоматический поиск не сработал.
                 let addr_text = match &self.local_ip {
@@ -8475,18 +8483,6 @@ impl App {
                 // Без хвостового отступа: нижнее поле карточки равно верхнему,
                 // его даёт `pad` при расчёте высоты карточки.
                 y += 60.0;
-
-                if !self.net_status.is_empty() {
-                    text_fit(
-                        cp,
-                        Pos2::new(card.left() + pad, vy(y)),
-                        &self.net_status,
-                        w,
-                        11.5,
-                        cur.accent,
-                    );
-                    y += 18.0;
-                }
             }
             // Высота карточки на следующий кадр: ровно столько, сколько заняли.
             measured_h = y;

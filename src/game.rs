@@ -219,7 +219,7 @@ impl Nature {
         match self {
             Nature::Hybrid => crate::i18n::tr("гибрид"),
             Nature::Chess => crate::i18n::tr("только шахматы"),
-            Nature::Checkers => crate::i18n::tr("только шашки"),
+            Nature::Checkers => crate::i18n::tr("только шашки · русские 8×8"),
         }
     }
 
@@ -2482,8 +2482,17 @@ impl Game {
                     y += dy;
                 }
             }
+        } else if self.nature == Nature::Checkers {
+            // «Только шашки» — русские шашки: простая идёт вперёд,
+            // а бьёт в любую сторону (это ниже, в шашечных взятиях).
+            let dy = p.side.forward();
+            for dx in [-1, 1] {
+                if self.empty_i(f + dx, r + dy) {
+                    push_move(&mut out, sq, (f + dx, r + dy), None);
+                }
+            }
         } else {
-            // Простая шашка ходит по диагонали и вперёд, и назад.
+            // Гибрид: простая шашка ходит по диагонали и вперёд, и назад.
             for dy in [-1, 1] {
                 for dx in [-1, 1] {
                     if self.empty_i(f + dx, r + dy) {
@@ -4837,3 +4846,28 @@ mod nature_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod russian_checkers {
+    use super::*;
+
+    /// В режиме «только шашки» простая шашка не ходит назад.
+    #[test]
+    fn men_move_forward_only() {
+        let mut g = Game::new_nature(20.0, Nature::Checkers);
+        // b8 → c7/a7 назад для чёрных? берём белую шашку с c3 (старт)
+        // Проще: ходим белой с b2 вперёд и проверяем, что назад из b2 нет.
+        g.turn = Side::White;
+        let from = (2usize, 2usize); // c3 — впереди свободно
+        let quiet = g.checker_quiet_from(from);
+        assert!(!quiet.is_empty(), "у шашки есть ходы");
+        for mv in quiet {
+            assert!(
+                mv.to.1 > from.1,
+                "простая шашка идёт только вперёд: {:?}",
+                mv.to
+            );
+        }
+    }
+}
+

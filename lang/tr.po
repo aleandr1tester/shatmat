@@ -1000,9 +1000,8 @@ msgstr "{ver} indir"
 
 msgid "Сеть недоступна"
 msgstr "Ağ yok"
-msgid "МОЙ КОД"
-msgstr "KODUM"
-
+msgid "ID ИГРОКА"
+msgstr "OYUNCU KIMLIĞI"
 msgid "ПОДКЛЮЧЕНИЕ"
 msgstr "BAĞLANTI"
 

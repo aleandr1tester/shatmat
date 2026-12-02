@@ -1575,6 +1575,10 @@ pub struct App {
     local_ip: Option<String>,
     /// Сколько кадров уже пробовали подогнать окно под экран.
     fit_tries: u8,
+    /// Последний код правил, отправленный в маяк discovery: обновляем,
+    /// когда игрок меняет настройки партии, чтобы список «игроки рядом»
+    /// у соперника показывал актуальные правила.
+    beacon_code: String,
     /// Измеренная высота содержимого сетевого окна: карточка подгоняется
     /// по ней, чтобы низ не обрезался при любом наборе строк.
     net_content_h: f32,
@@ -1900,7 +1904,8 @@ impl App {
             captured_view: CapturedView::BlackLeft,
             local_ip: net::local_ip().map(|ip| ip.to_string()),
             fit_tries: 0,
-            net_content_h: 0.0,
+            beacon_code: String::new(),
+        net_content_h: 0.0,
             lite,
             perf_start: std::time::Instant::now(),
             perf_frames: 0,
@@ -7877,25 +7882,21 @@ impl App {
             self.net_connect_input();
             return;
         };
-        let (id8, rules_part) = match code.chars().count() {
-            // Приглашение: 8 символов ID + 7 символов правил (без дефисов).
-            15 => (Some(code[..8].to_string()), Some(code[8..].to_string())),
-            8 => (Some(code), None),
+        let id8 = match code.chars().count() {
+            // Код приглашения — только ID: 8 символов.
+            8 => code,
             _ => {
                 self.net_status = i18n::tr("Неверный код").to_string();
                 return;
             }
         };
-        let id8 = id8.expect("длина проверена выше");
         let id = format!("{}-{}", &id8[..4], &id8[4..]);
         if !net::valid_id(&id) {
             self.net_status = i18n::tr("Неверный код").to_string();
             return;
         }
-        let rules_summary = rules_part
-            .and_then(|rc| rulecode::decode(&rc))
-            .map(|r| r.summary());
-        // 1) Соперник уже виден в локальной сети — прямое подключение.
+        // Соперник уже виден в локальной сети — подключаемся по его адресу.
+        // Правила берём из его маяка: то, что показывал список «игроки рядом».
         let peer = self.net.as_ref().and_then(|n| {
             n.peers()
                 .iter()
@@ -7904,23 +7905,17 @@ impl App {
         });
         if let Some(p) = peer {
             self.net_connect_addr(p.addr);
-            if let Some(s) = rules_summary {
-                self.net_status = i18n::trf(
-                    "Подключение к {addr}: {summary}",
-                    &[("addr", &p.addr.to_string()), ("summary", &s)],
-                );
+            if let Some(code) = &p.rules {
+                if let Some(rules) = rulecode::decode(code) {
+                    self.net_status = i18n::trf(
+                        "Подключение к {addr}: {summary}",
+                        &[("addr", &p.addr.to_string()), ("summary", &rules.summary())],
+                    );
+                }
             }
             return;
         }
-        // 2) Соперника нет рядом: сейчас игра соединяется только в одной сети.
-        if let Some(s) = rules_summary {
-            self.net_status = i18n::trf(
-                "Правила: {summary} — соперник не найден",
-                &[("summary", &s)],
-            );
-        } else {
-            self.net_status = i18n::tr("Соперник не найден в этой сети").to_string();
-        }
+        self.net_status = i18n::tr("Соперник не найден в этой сети").to_string();
     }
 
     /// Разобрать адрес из поля: «192.168.1.5» или «192.168.1.5:47771».
@@ -8182,19 +8177,20 @@ impl App {
                 }
             } else {
                 // --- поиск соперника ---
-                // Код приглашения: сетевой ID и тот же полный код правил,
-                // что в настройках и в логах. Поле выделяемое мышью — код
-                // можно скопировать и без кнопки.
-                let invite = format!(
-                    "{}-{}",
-                    id,
-                    rulecode::encode(&rulecode::Rules::from_game(&self.game))
-                );
+                // Код приглашения — только сетевой ID: правила теперь едут
+                // в маяке и видны в списке «игроки рядом», а точные приходят
+                // при соединении. Поле выделяемое мышью — код можно
+                // скопировать и без кнопки.
+                let invite = id.clone();
+                let beacon_rules = rulecode::encode(&rulecode::Rules::from_game(&self.game));
+                if let Some(n) = self.net.as_ref() {
+                    n.set_beacon_rules(&beacon_rules);
+                }
                 text(
                     cp,
                     Pos2::new(card.left() + pad, vy(y)),
                     Align2::LEFT_TOP,
-                    "МОЙ КОД",
+                    "ID ИГРОКА",
                     9.0,
                     alpha(cur.text_dim, 0.75),
                 );
@@ -8345,12 +8341,21 @@ impl App {
                         let row =
                             Rect::from_min_size(Pos2::new(card.left() + pad, vy(y)), Vec2::new(w, 32.0));
                         rr(cp, row, 8.0, alpha(Color32::WHITE, 0.04), Stroke::NONE);
+                        let peer_line = match &peer.rules {
+                            Some(code) => format!(
+                                "{} · {} · {}",
+                                net::display_id(&peer.id),
+                                peer.addr,
+                                code
+                            ),
+                            None => format!("{} · {}", net::display_id(&peer.id), peer.addr),
+                        };
                         text_fit(
                             cp,
                             Pos2::new(card.left() + pad + 10.0, vy(y) + 8.0),
-                            &format!("{} · {}", net::display_id(&peer.id), peer.addr),
+                            &peer_line,
                             w - 130.0,
-                            12.0,
+                            11.5,
                             cur.text,
                         );
                         let btn = Rect::from_min_size(
@@ -10209,6 +10214,17 @@ impl eframe::App for App {
     /// В просмотре и подсказках `request_repaint` вызывается всегда: там
     /// идут анимации, и ждать ввода бессмысленно.
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Код правил в маяке: обновляем только когда он меняется — соседи
+        // видят актуальные правила ещё до подключения.
+        if self.net_enabled {
+            if let Some(net) = self.net.as_ref() {
+                let code = rulecode::encode(&rulecode::Rules::from_game(&self.game));
+                if code != self.beacon_code {
+                    self.beacon_code = code.clone();
+                    net.set_beacon_rules(&code);
+                }
+            }
+        }
         // Первые кадры: если окно выше/шире экрана (ноутбук 1366x768),
         // уменьшаем его, иначе низ модальных окон уезжает за край.
         if self.fit_tries < 12 {

@@ -118,9 +118,9 @@ The same code lives in three places:
 
 - **Settings** — the "game rules code" block: you see it, copy it, paste it into
   the `XXXX-XXX` field and press **Apply**;
-- **Network window** — inside the invite code `XXXX-XXXX-XXXX-XXX`: the first two
-  blocks are the peer ID, the rest is the same rules code, so you see before
-  connecting what rules the game will use;
+- **Network window** — the invite code `XXXX-XXXX` is the player ID; each player
+  broadcasts their rules in the discovery beacon, so the "players nearby" list
+  shows the rules before you connect;
 - **Logs** — in the game log header, so a replay is reproduced exactly.
 
 There is no checksum: the code is short, the alphabet has no look-alike characters
@@ -211,8 +211,9 @@ can be disabled in the **Mate · trajectories** setting.
   automatically, nothing to configure. Players in the same local network find
   each other on their own; you can also connect by `IP:port` (for play over
   the internet the host needs a public IP or a forwarded port). The invite
-  code in the network window is `XXXX-XXXX-XXXX`: the first two blocks are
-  the network ID, the third is a compact block of the current rules. The
+  code in the network window is the player ID, `XXXX-XXXX`; the rules of every
+  player travel in the discovery beacon and are shown in the "players nearby"
+  list before you connect. The
   opponent pastes the code into the connect field: the game finds the peer
   on the network and shows their rules in advance. The connection
   is encrypted (Noise_XX + ChaCha20-Poly1305); keys live in `keys.bin` next

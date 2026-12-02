@@ -223,6 +223,9 @@ pub fn valid_id(id: &str) -> bool {
 #[derive(Clone, Debug)]
 pub struct PeerInfo {
     pub id: String,
+    /// Код правил, которые игрок выставил в настройках: показывается в списке
+    /// «игроки рядом», чтобы видеть условия партии ещё до подключения.
+    pub rules: Option<String>,
     pub addr: SocketAddr,
     pub last_seen: Instant,
 }
@@ -233,6 +236,9 @@ pub struct PeerInfo {
 /// соединения, а `join` дожидается выхода, чтобы не оставить висящий сокет.
 pub struct Discovery {
     peers: Arc<Mutex<HashMap<String, PeerInfo>>>,
+    /// Код правил, который уходит в маяке. Меняется, когда игрок правит
+    /// настройки партии, поэтому лежит под мьютексом и читается каждым маяком.
+    beacon_rules: Arc<Mutex<String>>,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
@@ -247,18 +253,29 @@ impl Discovery {
         let socket = open_discovery_socket()?;
         let peers = Arc::new(Mutex::new(HashMap::new()));
         let stop = Arc::new(AtomicBool::new(false));
+        let beacon_rules = Arc::new(Mutex::new(String::new()));
         let my_id = identity.id.clone();
         let tcp_port = TCP_PORT;
         let peers2 = peers.clone();
         let stop2 = stop.clone();
+        let rules2 = beacon_rules.clone();
         let thread = thread::spawn(move || {
-            discovery_loop(socket, my_id, tcp_port, peers2, stop2);
+            discovery_loop(socket, my_id, rules2, tcp_port, peers2, stop2);
         });
         Ok(Discovery {
             peers,
+            beacon_rules,
             stop,
             thread: Some(thread),
         })
+    }
+
+    /// Обновляет код правил, который уходит в маяке.
+    pub fn set_rules(&self, code: &str) {
+        let mut guard = self.beacon_rules.lock().unwrap();
+        if guard.as_str() != code {
+            *guard = code.to_string();
+        }
     }
 
     /// Свежий список игроков рядом.
@@ -346,6 +363,7 @@ fn broadcast_targets() -> Vec<Ipv4Addr> {
 fn discovery_loop(
     socket: UdpSocket,
     my_id: String,
+    my_rules: Arc<Mutex<String>>,
     tcp_port: u16,
     peers: Arc<Mutex<HashMap<String, PeerInfo>>>,
     stop: Arc<AtomicBool>,
@@ -370,7 +388,8 @@ fn discovery_loop(
             return;
         }
         if last_beacon.elapsed() >= BEACON_EVERY {
-            let beacon = encode_beacon(&my_id, tcp_port);
+            let rules = my_rules.lock().unwrap().clone();
+            let beacon = encode_beacon(&my_id, &rules, tcp_port);
             for target in &targets {
                 let _ = socket.send_to(&beacon, (*target, UDP_PORT));
             }
@@ -379,7 +398,7 @@ fn discovery_loop(
         loop {
             match socket.recv_from(&mut buf) {
                 Ok((n, src)) => {
-                    if let Some((id, port)) = parse_beacon(&buf[..n]) {
+                    if let Some((id, rules, port)) = parse_beacon(&buf[..n]) {
                         if id == my_id && !warned_clone {
                             // Тот же ID с чужого адреса — ключи скопированы
                             // с другой машины. Такой соперник не появится в
@@ -401,6 +420,7 @@ fn discovery_loop(
                                     id.clone(),
                                     PeerInfo {
                                         id: id.clone(),
+                                        rules,
                                         addr,
                                         last_seen: Instant::now(),
                                     },
@@ -426,15 +446,30 @@ fn discovery_loop(
     }
 }
 
-/// Маяк: магия, 8 символов ID, порт TCP в big-endian. Ровно 14 байт.
+/// Маяк: магия, 8 символов ID, 7 символов кода правил, порт TCP в big-endian.
+/// Ровно 21 байт.
 ///
 /// Формат фиксирован и намеренно простой: маяк летит широковещательно,
 /// и каждая копия игры должна отбросить чужой UDP-трафик по магии —
-/// поэтому первые четыре байта всегда `SMHB`.
-fn encode_beacon(id: &str, tcp_port: u16) -> Vec<u8> {
-    let mut b = Vec::with_capacity(14);
+/// поэтому первые четыре байта всегда `SMHB`. Код правил в маяке нужен,
+/// чтобы список «игроки рядом» сразу показывал условия партии, а код
+/// приглашения оставался коротким — только ID.
+fn encode_beacon(id: &str, rules: &str, tcp_port: u16) -> Vec<u8> {
+    // Код правил в маяке — ровно 7 символов без разделителя. Пока настройки
+    // ещё не передали (сразу после старта) шлём нули: такой код не разберётся,
+    // и сосед просто не увидит правил — это лучше паники в фоновом потоке.
+    let src: Vec<u8> = rules
+        .bytes()
+        .filter(|b| *b != b'-' && *b != b'+')
+        .collect();
+    let mut code = [b'0'; 7];
+    for (slot, byte) in code.iter_mut().zip(src.iter()) {
+        *slot = *byte;
+    }
+    let mut b = Vec::with_capacity(21);
     b.extend_from_slice(MAGIC);
     b.extend_from_slice(id.as_bytes());
+    b.extend_from_slice(&code);
     b.extend_from_slice(&tcp_port.to_be_bytes());
     b
 }
@@ -442,16 +477,19 @@ fn encode_beacon(id: &str, tcp_port: u16) -> Vec<u8> {
 /// Разбирает маяк. Строгая длина и проверка ID отсекают случайные пакеты:
 /// мусор в широковещательном порту — обычное дело, и он не должен попадать
 /// в список игроков.
-fn parse_beacon(bytes: &[u8]) -> Option<(String, u16)> {
-    if bytes.len() != 14 || &bytes[..4] != MAGIC {
+fn parse_beacon(bytes: &[u8]) -> Option<(String, Option<String>, u16)> {
+    if bytes.len() != 21 || &bytes[..4] != MAGIC {
         return None;
     }
     let id = std::str::from_utf8(&bytes[4..12]).ok()?;
     if !valid_id(id) {
         return None;
     }
-    let port = u16::from_be_bytes([bytes[12], bytes[13]]);
-    Some((id.to_string(), port))
+    let rules = std::str::from_utf8(&bytes[12..19]).ok()?;
+    // Показываем код в привычном виде с дефисом: раскладка и версия те же.
+    let rules = rulecode::decode(rules).map(|r| rulecode::encode(&r));
+    let port = u16::from_be_bytes([bytes[19], bytes[20]]);
+    Some((id.to_string(), rules, port))
 }
 
 // ---------------------------------------------------------------------------
@@ -1113,6 +1151,13 @@ pub struct Net {
 }
 
 impl Net {
+    /// Обновляет код правил в маяке (для списка «игроки рядом»).
+    pub fn set_beacon_rules(&self, code: &str) {
+        if let Some(d) = &self.discovery {
+            d.set_rules(code);
+        }
+    }
+
     /// Создаёт контекст. None — нет доступа к исполняемому файлу.
     pub fn new() -> Option<Net> {
         let dir = data_dir()?;
@@ -1608,10 +1653,12 @@ mod tests {
 
     #[test]
     fn beacon_roundtrip() {
-        let bytes = encode_beacon("ABCD1234", TCP_PORT);
-        let (id, port) = parse_beacon(&bytes).expect("маяк читается");
+        let rules = rulecode::encode(&sample_rules());
+        let bytes = encode_beacon("ABCD1234", &rules, TCP_PORT);
+        let (id, parsed_rules, port) = parse_beacon(&bytes).expect("маяк читается");
         assert_eq!(id, "ABCD1234");
         assert_eq!(port, TCP_PORT);
+        assert_eq!(parsed_rules.as_deref(), Some(rules.as_str()));
     }
 
     #[test]

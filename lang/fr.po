@@ -1000,9 +1000,8 @@ msgstr "Télécharger {ver}"
 
 msgid "Сеть недоступна"
 msgstr "Réseau indisponible"
-msgid "МОЙ КОД"
-msgstr "MON CODE"
-
+msgid "ID ИГРОКА"
+msgstr "ID DU JOUEUR"
 msgid "ПОДКЛЮЧЕНИЕ"
 msgstr "CONNEXION"
 

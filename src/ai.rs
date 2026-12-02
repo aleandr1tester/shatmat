@@ -166,7 +166,11 @@ fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8) -> f32 {
         _ => {}
     }
     if depth == 0 {
-        return eval_for_turn(g);
+        // Продление на взятиях: обрывать поиск ровно в момент, когда фигуры
+        // можно бить, — значит «не видеть» серию. Особенно больно это в шашках,
+        // где цепочка доходит до короля. Доигрываем только взятия, не больше
+        // трёх полуходов, чтобы время оставалось разумным.
+        return quiesce(g, alpha, beta, 3);
     }
     let moves = g.all_moves();
     if moves.is_empty() {
@@ -187,6 +191,55 @@ fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8) -> f32 {
             negamax(&child, depth, alpha, beta, ply + 1)
         } else {
             -negamax(&child, depth - 1, -beta, -alpha, ply + 1)
+        };
+        if score > best {
+            best = score;
+        }
+        if best > alpha {
+            alpha = best;
+        }
+        if alpha >= beta {
+            break;
+        }
+    }
+    best
+}
+
+/// Доигрывает серию взятий за горизонтом поиска.
+///
+/// Это «тихий» поиск: рассматриваются только ходы со взятием, поэтому
+/// ветвление маленькое. Оценка берётся и по текущей позиции — если бить
+/// невыгодно, лучше просто остановиться. Сторона, продолжающая цепочку
+/// (серия не передаёт ход), сохраняет глубину `q`.
+fn quiesce(g: &Game, mut alpha: f32, beta: f32, q: u8) -> f32 {
+    let stand = match &g.status {
+        Status::Win { side, .. } => {
+            return if *side == g.turn { MATE } else { -MATE };
+        }
+        Status::Draw { .. } => return 0.0,
+        _ => eval_for_turn(g),
+    };
+    if q == 0 {
+        return stand;
+    }
+    let captures: Vec<Move> = g
+        .all_moves()
+        .into_iter()
+        .filter(|mv| mv.captured.is_some())
+        .collect();
+    if captures.is_empty() {
+        return stand;
+    }
+    let mut best = stand;
+    for mv in order(g, captures) {
+        let mut child = g.clone();
+        child.trim_for_search();
+        apply_auto(&mut child, mv);
+        child.settle_twilight();
+        let score = if child.turn == g.turn {
+            quiesce(&child, alpha, beta, q)
+        } else {
+            -quiesce(&child, -beta, -alpha, q - 1)
         };
         if score > best {
             best = score;

@@ -411,6 +411,8 @@ pub struct Game {
     /// Простые шашки бьют только вперёд (вариант для классических шашек);
     /// false — бьют в любую сторону, как в русских.
     pub capture_forward_only: bool,
+    /// Нет хода — поражение (по умолчанию включено).
+    pub no_move_loss: bool,
     /// Длина шахматной фазы в полных ходах (1–8), режим «по ходам».
     pub chess_moves: u8,
     /// Длина шашечной фазы в полных ходах (1–8), режим «по ходам».
@@ -515,6 +517,7 @@ impl Game {
             max_chain: true,
             king_escape: true,
             capture_forward_only: false,
+            no_move_loss: true,
             // Турнир ИИ (--arena) показал: 6/4 даёт ровный баланс цветов
             // и примерно равные доли мата и взятого короля.
             chess_moves: 6,
@@ -1480,10 +1483,24 @@ impl Game {
             }
         }
 
-        // Шашечная фаза: сначала коронация, затем продолжение серии.
-        // Шашка, дошедшая до последнего ряда, становится дамкой и
-        // продолжает серию уже как дамка.
+        // Шашечная фаза: коронация и продолжение серии.
+        //
+        // Гибрид (правила ShatMat): шашка становится дамкой сразу, как только
+        // встала на последний ряд, и продолжает серию уже как дамка.
+        //
+        // «Только шашки» (русские шашки): превращение возможно только там, где
+        // серия заканчивается. Шашка, дошедшая до последнего ряда боем, бьёт
+        // всю серию как простая, а встав на последний ряд — становится дамкой,
+        // и ход на этом заканчивается, даже если дамка могла бы бить дальше.
+        // Шашечная фаза: коронация и продолжение серии взятий.
+        //
+        // Гибрид (правила ShatMat): шашка становится дамкой сразу, как только
+        // встала на последний ряд, и продолжает серию уже как дамка.
+        //
+        // «Только шашки» (русские шашки): та же коронация, но ход на этом
+        // заканчивается — даже если дамка могла бы бить дальше.
         if self.phase == Phase::Checkers {
+            let mut crowned_now = false;
             if let Some(mut p) = self.board[to.1][to.0] {
                 let last = if p.side == Side::White { 7 } else { 0 };
                 if to.1 == last && (self.crown_non_pawns || p.kind == Kind::Pawn) {
@@ -1491,11 +1508,13 @@ impl Game {
                     self.board[to.1][to.0] = Some(p);
                     self.crowned_flash = Some((to, 1.0));
                     self.pending.push_str(" (дамка)");
+                    crowned_now = true;
                 }
             }
             if mv.captured.is_some() {
                 let more = self.checker_captures_from(to);
-                if !more.is_empty() {
+                let stop_after_promo = crowned_now && self.nature == Nature::Checkers;
+                if !more.is_empty() && !stop_after_promo {
                     self.chain = Some(to);
                     self.selected = Some(to);
                     self.legal = more;
@@ -1604,9 +1623,22 @@ impl Game {
         if self.paused || self.is_over() || self.pending_promotion.is_some() {
             return;
         }
-        // Классические шашки: нечем ходить — поражение. Никаких пропусков
-        // и никаких ничьих: партия всегда заканчивается победой.
-        if !self.twilight_on()
+        // Затяжная партия без взятий — ничья: перебор вариантов исчерпан,
+        // и даже в классике это честный исход.
+        if self.nature == Nature::Checkers
+            && self.no_capture_plies() >= self.draw_plies
+            && !self.is_over()
+        {
+            self.status = Status::Draw {
+                reason: "нет взятий".into(),
+            };
+            self.end_turn();
+            return;
+        }
+        // Классические шашки: нечем ходить — поражение, а не пропуск.
+        if self.no_move_loss
+            && self.nature == Nature::Checkers
+            && !self.twilight_on()
             && self.phase == Phase::Checkers
             && self.chain.is_none()
             && !self.is_over()
@@ -1625,12 +1657,18 @@ impl Game {
             if self.twilight_on() {
                 self.start_rescue_twilight();
             } else {
-                // Фиксированная природа: сменить её нельзя, и проигрывает тот,
-                // чей сейчас ход: ходов у него нет.
-                self.status = Status::Win {
-                    side: self.turn.other(),
-                    reason: "у соперника нет ходов".into(),
-                };
+                // Фиксированная природа: сменить её нельзя. Если «нет хода —
+                // поражение» включено, проигрывает тот, чей ход; иначе — ничья.
+                if self.no_move_loss {
+                    self.status = Status::Win {
+                        side: self.turn.other(),
+                        reason: "у соперника нет ходов".into(),
+                    };
+                } else {
+                    self.status = Status::Draw {
+                        reason: "ни у кого нет ходов".into(),
+                    };
+                }
                 self.end_turn();
             }
             return;
@@ -2051,6 +2089,7 @@ impl Game {
         b.push(self.nature.as_u8());
         // Добавлено в 0.24.0: «бить только вперёд».
         b.push(self.capture_forward_only as u8);
+        b.push(self.no_move_loss as u8);
         b
     }
 
@@ -2067,6 +2106,7 @@ impl Game {
         self.phase = st.phase;
         self.nature = st.nature;
         self.capture_forward_only = st.capture_forward_only;
+        self.no_move_loss = st.no_move_loss;
         self.turn = st.turn;
         self.board = st.board;
         self.twilight_by_moves = st.twilight_by_moves;
@@ -2142,11 +2182,7 @@ impl Game {
             // Два короля не могут зажать друг друга: в шашках они к тому же
             // стоят на разных диагоналях, а в шахматах микрошагами не загнать
             // в угол. После пустого полухода каждого — ничья.
-            if self.nature != Nature::Checkers
-                && self.kings_only()
-                && self.kings_only_plies >= 2
-                && !self.king_capture_possible()
-            {
+            if self.kings_only() && self.kings_only_plies >= 2 && !self.king_capture_possible() {
                 self.status = Status::Draw {
                     reason: "король против короля".into(),
                 };
@@ -2155,10 +2191,7 @@ impl Game {
             }
             // Одинокий король против короля и одной фигуры: добить нельзя,
             // и через 10 полуходов без взятий объявляем ничью.
-            if self.nature != Nature::Checkers
-                && self.lone_king_endgame()
-                && self.no_capture_plies() >= self.draw_plies
-            {
+            if self.lone_king_endgame() && self.no_capture_plies() >= self.draw_plies {
                 self.status = Status::Draw {
                     reason: "нет взятий".into(),
                 };
@@ -2947,6 +2980,7 @@ struct GameStateData {
     phase: Phase,
     nature: Nature,
     capture_forward_only: bool,
+    no_move_loss: bool,
     turn: Side,
     twilight_by_moves: bool,
     auto_phase: bool,
@@ -3121,10 +3155,12 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         .map(|b| Nature::from_u8(*b))
         .unwrap_or(Nature::Hybrid);
     let capture_forward_only = d.get(i + 7).map(|b| *b != 0).unwrap_or(false);
+    let no_move_loss = d.get(i + 8).map(|b| *b != 0).unwrap_or(true);
     Some(GameStateData {
         phase,
         nature,
         capture_forward_only,
+        no_move_loss,
         turn,
         twilight_by_moves: flags[0] != 0,
         auto_phase: flags[1] != 0,
@@ -3686,7 +3722,7 @@ mod tests {
         // Повреждённые данные отклоняются.
         // Последний байт — природа партии, он необязателен (старые сборки
         // его не присылают), поэтому для проверки отрезаем два байта.
-        assert!(!back.import_state(&data[..data.len() - 2]));
+        assert!(!back.import_state(&data[..data.len() - 3]));
         assert!(!back.import_state(b"XXXX"));
     }
 

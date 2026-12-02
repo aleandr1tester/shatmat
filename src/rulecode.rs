@@ -28,23 +28,26 @@ pub const CODE_VERSION_BASE: u8 = 4;
 ///
 /// Значения 4..=6 — природа без флага, 8..=10 — те же природы с флагом.
 fn code_version(r: &Rules) -> u8 {
-    let base = CODE_VERSION_BASE + r.nature.as_u8();
+    let mut v = CODE_VERSION_BASE + r.nature.as_u8();
     if r.capture_forward_only {
-        base + 4
-    } else {
-        base
+        v += 4;
     }
+    if r.no_move_loss {
+        v += 8;
+    }
+    v
 }
 
 /// Разбирает версию кода: (природа, «бить только вперёд»). Чужая версия — None.
-fn unpack_version(version: u8) -> Option<(Nature, bool)> {
-    if (4..=6).contains(&version) {
-        return Some((Nature::from_u8(version - 4), false));
+fn unpack_version(version: u8) -> Option<(Nature, bool, bool)> {
+    // Биты версии: 0–1 — природа, 2 — «бить только вперёд», 3 — «нет хода — поражение».
+    if version < CODE_VERSION_BASE || version > CODE_VERSION_BASE + 11 {
+        return None;
     }
-    if (8..=10).contains(&version) {
-        return Some((Nature::from_u8(version - 8), true));
-    }
-    None
+    let nature = Nature::from_u8(version & 0b0011);
+    let forward_only = (version & 0b0100) != 0;
+    let no_move_loss = (version & 0b1000) != 0;
+    Some((nature, forward_only, no_move_loss))
 }
 
 /// Base32 без похожих символов (Crockford-алфавит).
@@ -82,6 +85,8 @@ pub struct Rules {
     pub king_escape: bool,
     /// Простые шашки бьют только вперёд.
     pub capture_forward_only: bool,
+    /// Нет хода — поражение (иначе пропуск хода).
+    pub no_move_loss: bool,
     /// Длина шахматной фазы в полных ходах (1–8), режим «по ходам».
     pub chess_moves: u8,
     /// Длина шашечной фазы в полных ходах (1–8), режим «по ходам».
@@ -105,6 +110,7 @@ impl Rules {
             max_chain: game.max_chain,
             king_escape: game.king_escape,
             capture_forward_only: game.capture_forward_only,
+            no_move_loss: game.no_move_loss,
             chess_moves: game.chess_moves,
             checkers_moves: game.checkers_moves,
         }
@@ -126,6 +132,7 @@ impl Rules {
         game.max_chain = self.max_chain;
         game.king_escape = self.king_escape;
         game.capture_forward_only = self.capture_forward_only;
+        game.no_move_loss = self.no_move_loss;
         game.set_phase_len(Phase::Chess, self.chess_moves);
         game.set_phase_len(Phase::Checkers, self.checkers_moves);
     }
@@ -210,6 +217,7 @@ fn unpack(v: u32) -> Rules {
     Rules {
         nature: Nature::Hybrid,
         capture_forward_only: false,
+        no_move_loss: true,
         twilight_by_moves: v & 1 != 0,
         auto_phase: (v >> 1) & 1 != 0,
         promotion_choice: (v >> 2) & 1 != 0,
@@ -270,7 +278,7 @@ pub fn to_bytes(r: &Rules) -> [u8; 5] {
 /// Версия в байтах заменяет проверку CRC: сборка с другой раскладкой битов
 /// не примет приветствие вместо того, чтобы начать партию с другими правилами.
 pub fn from_bytes(bytes: &[u8; 5]) -> Option<Rules> {
-    let (nature, forward_only) = unpack_version(bytes[0])?;
+    let (nature, forward_only, no_move_loss) = unpack_version(bytes[0])?;
     let payload = u32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
     if payload >> 31 != 0 {
         return None;
@@ -278,6 +286,7 @@ pub fn from_bytes(bytes: &[u8; 5]) -> Option<Rules> {
     let mut rules = unpack(payload);
     rules.nature = nature;
     rules.capture_forward_only = forward_only;
+    rules.no_move_loss = no_move_loss;
     Some(rules)
 }
 
@@ -345,10 +354,11 @@ pub fn decode(input: &str) -> Option<Rules> {
         bits |= (pos as u64) << (i * 5);
     }
     // Версия формата занимает биты 31–34: код другой раскладки не принимаем.
-    let (nature, forward_only) = unpack_version(((bits >> 31) & 0xF) as u8)?;
+    let (nature, forward_only, no_move_loss) = unpack_version(((bits >> 31) & 0xF) as u8)?;
     let mut rules = unpack((bits & 0x7FFF_FFFF) as u32);
     rules.nature = nature;
     rules.capture_forward_only = forward_only;
+    rules.no_move_loss = no_move_loss;
     Some(rules)
 }
 

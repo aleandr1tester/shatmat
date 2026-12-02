@@ -9511,6 +9511,20 @@ net_host_black={}
             11.0,
             alpha(pal.text_dim, 0.9),
         );
+        // Диагностика списка: где игра ищет логи и сколько нашла.
+        let logs_hint = format!(
+            "{} · файлов: {}",
+            crate::logging::logs_dir().display(),
+            self.logs_list.len()
+        );
+        text_fit(
+            painter,
+            Pos2::new(card.left() + pad, card.top() + 64.0),
+            &logs_hint,
+            card.width() - pad * 2.0 - 100.0,
+            9.5,
+            alpha(pal.text_dim, 0.75),
+        );
         // Закрытие — компактной кнопкой в правом верхнем углу.
         let close = Rect::from_min_size(
             Pos2::new(card.right() - pad - 88.0, card.top() + 18.0),

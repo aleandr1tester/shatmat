@@ -3854,6 +3854,8 @@ mod tests {
     #[test]
     fn transition_gives_checked_king_a_move() {
         let mut g = test_game();
+        // Проверяем именно автопревращение: по умолчанию теперь выбор фигуры.
+        g.promotion_choice = false;
         g.board = [[None; 8]; 8];
         g.phase = Phase::Checkers;
         g.turn = Side::White;
@@ -4043,6 +4045,8 @@ mod tests {
     #[test]
     fn pawn_promotes_to_queen_by_default() {
         let mut g = test_game();
+        // Проверяем именно автопревращение: по умолчанию теперь выбор фигуры.
+        g.promotion_choice = false;
         g.board = [[None; 8]; 8];
         g.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1
         g.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
@@ -4085,6 +4089,8 @@ mod tests {
     #[test]
     fn flip_promotes_all_to_queens_by_default() {
         let mut g = test_game();
+        // Проверяем именно автопревращение: по умолчанию теперь выбор фигуры.
+        g.promotion_choice = false;
         g.board = [[None; 8]; 8];
         g.phase = Phase::Checkers;
         g.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1

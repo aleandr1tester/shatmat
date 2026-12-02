@@ -7513,24 +7513,30 @@ impl App {
         // в приглашении и пишется в логи, поэтому настройки восстанавливаются
         // бит в бит.
         let code = rulecode::encode(&rulecode::Rules::from_game(&self.game));
-        let code_row_h = 30.0;
-        // Код — по вертикальному центру строки, кнопка — у правого края колонки.
+        // Два поля в один ряд, как в сетевом окне: слева сам код
+        // с копированием, справа поле ввода — ширины равные.
+        let row_gap = 8.0;
+        let box_h = 30.0;
+        let box_w = (right_w - row_gap) * 0.5;
+        let code_box = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(box_w, box_h));
+        rr(
+            painter,
+            code_box,
+            8.0,
+            alpha(pal.text, 0.06),
+            Stroke::new(1.0_f32, alpha(pal.text, 0.18)),
+        );
         text(
             painter,
-            Pos2::new(right_x, ry + code_row_h * 0.5),
+            Pos2::new(code_box.left() + 10.0, code_box.center().y),
             Align2::LEFT_CENTER,
             &code,
             15.0,
             pal.accent,
         );
-        // Компактная иконка вместо широкой кнопки: ставим её сразу за кодом,
-        // чтобы не приходилось искать её у дальнего края колонки.
-        let code_w = painter
-            .layout_no_wrap(code.clone(), FontId::proportional(15.0), pal.accent)
-            .size()
-            .x;
+        // Иконка копирования — внутри поля кода, у правого края.
         let copy_btn = Rect::from_min_size(
-            Pos2::new(right_x + code_w + 8.0, ry + (code_row_h - 26.0) * 0.5),
+            Pos2::new(code_box.right() - 28.0, code_box.top() + 2.0),
             Vec2::new(26.0, 26.0),
         );
         let copy_resp = ui.interact(
@@ -7546,10 +7552,10 @@ impl App {
             ui.ctx().copy_text(code);
             self.rules_code_msg = i18n::tr("Код скопирован").to_string();
         }
-        ry += code_row_h + 8.0;
-
-        let input_w = right_w - 120.0;
-        let input_rect = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(input_w, 28.0));
+        let input_rect = Rect::from_min_size(
+            Pos2::new(right_x + box_w + row_gap, ry),
+            Vec2::new(box_w, box_h),
+        );
         rr(
             painter,
             input_rect,
@@ -7561,11 +7567,15 @@ impl App {
             .font(FontId::proportional(13.0))
             .text_color(pal.text)
             .frame(false)
-            .hint_text("XXXX");
-        ui.put(input_rect, code_field);
+            .hint_text("XXXX-XXX");
+        ui.put(input_rect.shrink2(Vec2::new(8.0, 0.0)), code_field);
+        ry += box_h + 8.0;
+        // «Применить» — компактная кнопка у правого края, без широкой плашки:
+        // действие важное, но не главное на этой странице.
+        let apply_w = 132.0;
         let apply_btn = Rect::from_min_size(
-            Pos2::new(right_x + right_w - 112.0, ry),
-            Vec2::new(124.0, 28.0),
+            Pos2::new(right_x + right_w - apply_w, ry),
+            Vec2::new(apply_w, 28.0),
         );
         if button(ui, apply_btn, "Применить", false, &pal, 11.5) {
             match rulecode::decode(&self.rules_code_input) {
@@ -7578,8 +7588,7 @@ impl App {
                 }
             }
         }
-        // Отступ до разделителя: иначе поле и кнопка липнут к линии.
-        ry += 30.0 + 10.0;
+        ry += 28.0 + 8.0;
         if !self.rules_code_msg.is_empty() {
             text_fit(
                 painter,

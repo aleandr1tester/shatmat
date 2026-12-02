@@ -28,25 +28,30 @@ pub const CODE_VERSION_BASE: u8 = 4;
 ///
 /// Значения 4..=6 — природа без флага, 8..=10 — те же природы с флагом.
 fn code_version(r: &Rules) -> u8 {
-    let mut v = CODE_VERSION_BASE + r.nature.as_u8();
+    // Значение версии кодирует раскладку целиком: 4 + (природа, флаг боя,
+    // флаг «нет хода — поражение»). Двенадцать комбинаций укладываются
+    // в четвёрку бит (4..=15), а другие значения остаются под новые раскладки.
+    let mut mode = r.nature.as_u8();
     if r.capture_forward_only {
-        v += 4;
+        mode += 3;
     }
     if r.no_move_loss {
-        v += 8;
+        mode += 6;
     }
-    v
+    CODE_VERSION_BASE + mode
 }
 
 /// Разбирает версию кода: (природа, «бить только вперёд»). Чужая версия — None.
 fn unpack_version(version: u8) -> Option<(Nature, bool, bool)> {
-    // Биты версии: 0–1 — природа, 2 — «бить только вперёд», 3 — «нет хода — поражение».
+    // 4 + (природа 0..2, +3 «бить только вперёд», +6 «нет хода — поражение»).
     if version < CODE_VERSION_BASE || version > CODE_VERSION_BASE + 11 {
         return None;
     }
-    let nature = Nature::from_u8(version & 0b0011);
-    let forward_only = (version & 0b0100) != 0;
-    let no_move_loss = (version & 0b1000) != 0;
+    let mode = version - CODE_VERSION_BASE;
+    let no_move_loss = mode >= 6;
+    let rest = mode % 6;
+    let forward_only = rest >= 3;
+    let nature = Nature::from_u8(rest % 3);
     Some((nature, forward_only, no_move_loss))
 }
 
@@ -586,9 +591,9 @@ mod tests {
             .iter()
             .map(|c| ALPHABET.iter().position(|&a| a == *c as u8).unwrap() as u8)
             .collect();
-        // Версия занимает биты 31–34 и принимает значения 4..=6 (природа),
-        // поэтому «чужая версия» — это сдвиг в старший бит: 4 → 12.
-        vals[6] ^= 0b01000;
+        // Версия занимает биты 31–34: значения 4..=15 — наша раскладка,
+        // поэтому «чужая версия» — это выставленный старший бит (16..31).
+        vals[6] ^= 0b10000;
         let broken: String = vals.iter().map(|v| ALPHABET[*v as usize] as char).collect();
         assert!(decode(&broken).is_none(), "код чужой версии не принимается");
     }

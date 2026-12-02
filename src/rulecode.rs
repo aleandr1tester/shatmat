@@ -1,23 +1,17 @@
 //! Код правил — компактное буквенно-цифровое представление игровых настроек.
 //!
-//! Правила пакуются в 31 бит и защищаются контрольной суммой CRC8, затем
-//! кодируются в 8 символов base32 (алфавит без похожих букв I, L, O, U).
-//! Код отображается как `XXXX-XXXX`: его удобно продиктовать или скопировать.
-//! Ввод нормализуется: регистр любой, дефисы и пробелы игнорируются,
-//! O→0, I→1, L→1. Ошибка в одном символе отсеивается контрольной суммой.
+//! Код один, и он полный: правила пакуются в 31 бит, сверху кладутся четыре
+//! бита версии формата, и всё это кодируется в 7 символов base32 (алфавит без
+//! похожих букв I, L, O, U). Код отображается как `XXXX-XXX`: его удобно
+//! продиктовать или скопировать, и он восстанавливает настройки бит в бит.
 //!
-//! Зачем так: код передаётся голосом и руками, поэтому важны три свойства —
-//! короткий, без похожих символов и с обнаружением опечаток. 31 бит данных
-//! плюс 8 бит CRC дают ровно 39 бит, а 8 символов по 5 бит — 40: старший
-//! разряд всегда ноль, и он же отсекает мусор при разборе.
+//! Контрольной суммы нет: код короткий, алфавит без похожих символов,
+//! а главное — правила, пришедшие по сети, передаются байтами и проверяются
+//! версией формата. Версия в старших битах отсекает код, записанный сборкой
+//! с другой раскладкой.
 //!
-//! Формат версионирован (`CODE_VERSION`), но новые правила добавляются
-//! в свободные биты: так старые коды продолжают читаться, а новый бит
-//! в них просто равен нулю.
-//!
-//! Кроме полного кода есть компактный, 4 символа (20 бит) — для кода
-//! приглашения. В нём нет контрольной суммы: он служит предпросмотром,
-//! а точные правила приходят в рукопожатии.
+//! Ввод нормализуется: регистр любой, дефисы, плюсы и пробелы игнорируются,
+//! O→0, I→1, L→1.
 
 use crate::game::{Game, Phase};
 
@@ -26,7 +20,7 @@ use crate::game::{Game, Phase};
 /// Версия входит в байты, по которым считается CRC. Это ловит не только
 /// опечатки, но и коды, записанные другой версией игры с другой раскладкой
 /// битов: такой код просто не пройдёт проверку.
-const CODE_VERSION: u8 = 2;
+const CODE_VERSION: u8 = 3;
 
 /// Base32 без похожих символов (Crockford-алфавит).
 ///
@@ -191,35 +185,15 @@ fn unpack(v: u32) -> Rules {
     }
 }
 
-/// CRC8-полином 0x07, начальное значение 0x29.
-///
-/// Ненулевое начальное значение выбрано, чтобы код из одних нулей не давал
-/// нулевую контрольную сумму: иначе «пустой» ввод выглядел бы валидным.
-/// Полином 0x07 — стандартный CRC-8/ATM, обнаруживает все одиночные
-/// и двойные ошибки в байтах.
-fn crc8(data: &[u8]) -> u8 {
-    let mut crc: u8 = 0x29;
-    for &b in data {
-        crc ^= b;
-        for _ in 0..8 {
-            crc = if crc & 0x80 != 0 { (crc << 1) ^ 0x07 } else { crc << 1 };
-        }
-    }
-    crc
-}
 
-/// Кодирует правила в строку вида `XXXX-XXXX`.
+/// Кодирует правила в строку вида `XXXX-XXX`.
 ///
-/// Шаги: payload 31 бит → байты [версия, 4 байта payload] → CRC8 по ним →
-/// 39-битное слово `payload | crc << 31` → 8 групп по 5 бит → символы
-/// алфавита. Младшие биты идут первыми, поэтому код получается устойчивым:
-/// изменение одного поля меняет только свой участок строки.
+/// Шаги: payload 31 бит | версия в битах 31–34 → 35-битное слово →
+/// 7 групп по 5 бит → символы алфавита. Младшие биты идут первыми, поэтому
+/// изменение поля меняет только свой участок строки.
 pub fn encode(r: &Rules) -> String {
-    let payload = pack(r);
-    let bytes = [CODE_VERSION, payload as u8, (payload >> 8) as u8, (payload >> 16) as u8, (payload >> 24) as u8];
-    let crc = crc8(&bytes);
-    let bits = (payload as u64) | ((crc as u64) << 31);
-    let mut chars = [0u8; 8];
+    let bits = (pack(r) as u64) | ((CODE_VERSION as u64) << 31);
+    let mut chars = [0u8; 7];
     for (i, c) in chars.iter_mut().enumerate() {
         *c = ALPHABET[((bits >> (i * 5)) & 0x1F) as usize];
     }
@@ -283,8 +257,8 @@ pub fn pretty(code: &str) -> String {
 /// Замены не случайны: человек, диктующий код, путает 0 и O, 1 и I/L.
 /// Поэтому оба варианта сводятся к цифрам, и код, набранный «как услышал»,
 /// всё равно декодируется.
-fn normalize(input: &str) -> Option<[u8; 8]> {
-    let mut out = [0u8; 8];
+fn normalize(input: &str) -> Option<[u8; 7]> {
+    let mut out = [0u8; 7];
     let mut n = 0;
     for ch in input.chars() {
         let up = ch.to_ascii_uppercase();
@@ -296,7 +270,7 @@ fn normalize(input: &str) -> Option<[u8; 8]> {
         match up {
             '-' | '+' | ' ' => continue,
             '0'..='9' | 'A'..='Z' => {
-                if n >= 8 {
+                if n >= 7 {
                     return None;
                 }
                 out[n] = up as u8;
@@ -305,7 +279,7 @@ fn normalize(input: &str) -> Option<[u8; 8]> {
             _ => return None,
         }
     }
-    if n == 8 {
+    if n == 7 {
         Some(out)
     } else {
         None
@@ -328,17 +302,11 @@ pub fn decode(input: &str) -> Option<Rules> {
         let pos = ALPHABET.iter().position(|&a| a == c)?;
         bits |= (pos as u64) << (i * 5);
     }
-    // Старший бит 39 должен быть нулём.
-    if bits >= 1 << 39 {
+    // Версия формата занимает биты 31–34: код другой раскладки не принимаем.
+    if ((bits >> 31) & 0xF) as u8 != CODE_VERSION {
         return None;
     }
-    let payload = (bits & 0x7FFF_FFFF) as u32;
-    let crc = ((bits >> 31) & 0xFF) as u8;
-    let bytes = [CODE_VERSION, payload as u8, (payload >> 8) as u8, (payload >> 16) as u8, (payload >> 24) as u8];
-    if crc8(&bytes) != crc {
-        return None;
-    }
-    Some(unpack(payload))
+    Some(unpack((bits & 0x7FFF_FFFF) as u32))
 }
 
 /// Кодирует произвольные байты в base32 (Crockford-алфавит, без паддинга).
@@ -371,7 +339,30 @@ pub fn base32(bytes: &[u8]) -> String {
 /// В отличие от кода правил здесь нет ни версии, ни CRC: идентификатор —
 /// просто 40 бит, выданных генератором, и проверять в нём нечего.
 pub fn decode_id(input: &str) -> Option<[u8; 5]> {
-    let chars = normalize(input)?;
+    let mut chars = [0u8; 8];
+    let mut n = 0;
+    for ch in input.chars() {
+        let up = ch.to_ascii_uppercase();
+        let up = match up {
+            'O' => '0',
+            'I' | 'L' => '1',
+            other => other,
+        };
+        match up {
+            '-' | '+' | ' ' => continue,
+            '0'..='9' | 'A'..='Z' => {
+                if n >= 8 {
+                    return None;
+                }
+                chars[n] = up as u8;
+                n += 1;
+            }
+            _ => return None,
+        }
+    }
+    if n != 8 {
+        return None;
+    }
     let mut bits: u64 = 0;
     for &c in &chars {
         let pos = ALPHABET.iter().position(|&a| a == c)?;
@@ -385,143 +376,12 @@ pub fn decode_id(input: &str) -> Option<[u8; 5]> {
 }
 
 // ---------------------------------------------------------------------------
-// Компактный код настроек для кода приглашения: 4 символа, 20 бит
+// Идентификатор игрока — 40 бит ключа в 8 символах
 // ---------------------------------------------------------------------------
 
-/// Упаковывает правила в 20 бит (4 символа base32).
-///
-/// В режиме «по ходам» нужны длина фазы в полных ходах и время хода,
-/// в режиме «по времени» — длины фаз и максимум случайности.
-/// Биты общие, но читаются по-разному в зависимости от режима: так
-/// 20 бит вмещают два взаимоисключающих набора параметров.
-///
-/// Шаг времени хода здесь 10 с (а не 5, как в полном коде): экономия двух
-/// бит, а для предпросмотра приглашения точности достаточно.
-fn pack20(r: &Rules) -> u32 {
-    let mut v: u32 = 0;
-    v |= r.twilight_by_moves as u32; // 0
-    v |= (r.auto_phase as u32) << 1; // 1
-    v |= (r.promotion_choice as u32) << 2; // 2
-    v |= (r.mandatory_capture as u32) << 3; // 3
-    v |= (r.crown_non_pawns as u32) << 4; // 4
-    v |= (r.max_chain as u32) << 5; // 5
-    // Бит 17 свободен в обоих режимах (по ходам: 13..19, по времени: 17..19).
-    v |= (r.king_escape as u32) << 17;
-    if r.twilight_by_moves {
-        v |= ((r.chess_moves.clamp(1, 8) - 1) as u32) << 6; // 6..8
-        v |= ((r.checkers_moves.clamp(1, 8) - 1) as u32) << 9; // 9..11
-        let mtl =
-            ((r.move_time_limit.round().clamp(10.0, 180.0) - 10.0) / 10.0) as u32; // 0..17
-        v |= mtl << 12; // 12..16
-    } else {
-        let chess = ((r.chess_len.round().clamp(5.0, 60.0) - 5.0) / 5.0) as u32;
-        let checkers = ((r.checkers_len.round().clamp(5.0, 60.0) - 5.0) / 5.0) as u32;
-        let auto = ((r.auto_max.round().clamp(10.0, 60.0) - 10.0) / 10.0) as u32;
-        v |= chess << 6; // 6..9
-        v |= checkers << 10; // 10..13
-        v |= auto << 14; // 14..16
-    }
-    v
-}
 
-/// Разбирает компактный код в правила (см. `pack20`).
-///
-/// Поля, которые не поместились в 20 бит, заполняются разумными значениями
-/// по умолчанию: в режиме «по ходам» длительности фаз не передаются,
-/// в режиме «по времени» — время хода. Иначе в структуре остались бы нули,
-/// и предпросмотр показывал бы неверные числа.
-fn unpack20(v: u32) -> Rules {
-    let by_moves = v & 1 != 0;
-    Rules {
-        twilight_by_moves: by_moves,
-        auto_phase: (v >> 1) & 1 != 0,
-        promotion_choice: (v >> 2) & 1 != 0,
-        mandatory_capture: (v >> 3) & 1 != 0,
-        crown_non_pawns: (v >> 4) & 1 != 0,
-        max_chain: (v >> 5) & 1 != 0,
-        king_escape: (v >> 17) & 1 != 0,
-        chess_moves: if by_moves {
-            (((v >> 6) & 0x7) as u8) + 1
-        } else {
-            6
-        },
-        checkers_moves: if by_moves {
-            (((v >> 9) & 0x7) as u8) + 1
-        } else {
-            4
-        },
-        chess_len: if by_moves {
-            20.0
-        } else {
-            ((((v >> 6) & 0xF) as f32) * 5.0) + 5.0
-        },
-        checkers_len: if by_moves {
-            20.0
-        } else {
-            ((((v >> 10) & 0xF) as f32) * 5.0) + 5.0
-        },
-        auto_max: if by_moves {
-            60.0
-        } else {
-            ((((v >> 14) & 0x7) as f32) * 10.0) + 10.0
-        },
-        move_time_limit: if by_moves {
-            ((((v >> 12) & 0x1F) as f32) * 10.0) + 10.0
-        } else {
-            60.0
-        },
-    }
-}
 
-/// Компактный код настроек для кода приглашения: ровно 4 символа.
-///
-/// Без контрольной суммы: ошибка в приглашении не страшна — точные правила
-/// приходят в рукопожатии, а блок настроек здесь служит предпросмотром.
-pub fn encode_compact(r: &Rules) -> String {
-    let v = pack20(r);
-    let mut out = [0u8; 4];
-    for (i, c) in out.iter_mut().enumerate() {
-        *c = ALPHABET[((v >> (i * 5)) & 0x1F) as usize];
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
 
-/// Разбирает компактный код настроек. None — посторонние символы или длина.
-///
-/// Нормализация та же, что у полного кода (регистр, O/I/L, разделители),
-/// но проверять CRC нечего: в 4 символах его нет.
-pub fn decode_compact(input: &str) -> Option<Rules> {
-    let mut vals = [0u8; 4];
-    let mut n = 0;
-    for ch in input.chars() {
-        let up = ch.to_ascii_uppercase();
-        let up = match up {
-            'O' => '0',
-            'I' | 'L' => '1',
-            other => other,
-        };
-        match up {
-            '-' | '+' | ' ' => continue,
-            '0'..='9' | 'A'..='Z' => {
-                if n >= 4 {
-                    return None;
-                }
-                let pos = ALPHABET.iter().position(|&a| a == up as u8)?;
-                vals[n] = pos as u8;
-                n += 1;
-            }
-            _ => return None,
-        }
-    }
-    if n != 4 {
-        return None;
-    }
-    let mut v: u32 = 0;
-    for (i, &p) in vals.iter().enumerate() {
-        v |= (p as u32) << (i * 5);
-    }
-    Some(unpack20(v))
-}
 
 #[cfg(test)]
 mod tests {
@@ -537,75 +397,20 @@ mod tests {
     fn king_escape_rides_in_codes() {
         let mut r = default_rules();
         r.king_escape = false;
-        assert!(!decode(&encode(&r)).unwrap().king_escape, "код рукопожатия");
-        assert!(
-            !decode_compact(&encode_compact(&r)).unwrap().king_escape,
-            "компактный код"
-        );
+        assert!(!decode(&encode(&r)).unwrap().king_escape);
         r.king_escape = true;
         assert!(decode(&encode(&r)).unwrap().king_escape);
-        assert!(decode_compact(&encode_compact(&r)).unwrap().king_escape);
     }
 
     #[test]
     fn code_roundtrip_defaults() {
         let r = default_rules();
         let code = encode(&r);
-        assert_eq!(code.len(), 9, "код XXXX-XXXX");
+        assert_eq!(code.len(), 8, "код XXXX-XXX");
         let back = decode(&code).expect("код по умолчанию декодируется");
         assert_eq!(back, r);
     }
 
-    #[test]
-    fn compact_code_roundtrip() {
-        // «По ходам»: время хода и длины фаз восстанавливаются точно.
-        let r = Rules {
-            twilight_by_moves: true,
-            auto_phase: false,
-            chess_len: 25.0,
-            checkers_len: 10.0,
-            auto_max: 60.0,
-            move_time_limit: 60.0,
-            promotion_choice: false,
-            mandatory_capture: true,
-            crown_non_pawns: true,
-                max_chain: true,
-                king_escape: true,
-                chess_moves: 6,
-                checkers_moves: 6,
-        };
-        let code = encode_compact(&r);
-        assert_eq!(code.chars().count(), 4, "компактный код — 4 символа");
-        let back = decode_compact(&code).expect("компактный код декодируется");
-        assert_eq!(back.move_time_limit, 60.0);
-        assert_eq!(back.chess_moves, 6);
-        assert_eq!(back.checkers_moves, 6);
-        assert!(back.max_chain);
-        assert!(back.mandatory_capture && back.crown_non_pawns);
-        // «По времени, случайно»: восстанавливается максимум случайности.
-        let r2 = Rules {
-            twilight_by_moves: false,
-            auto_phase: true,
-            chess_len: 60.0,
-            checkers_len: 45.0,
-            auto_max: 30.0,
-            move_time_limit: 60.0,
-            promotion_choice: true,
-            mandatory_capture: false,
-            crown_non_pawns: false,
-                max_chain: true,
-                king_escape: true,
-                chess_moves: 6,
-                checkers_moves: 6,
-        };
-        let back2 = decode_compact(&encode_compact(&r2)).unwrap();
-        assert_eq!(back2.auto_max, 30.0);
-        assert_eq!(back2.chess_len, 60.0);
-        assert_eq!(back2.checkers_len, 45.0);
-        assert!(back2.promotion_choice);
-        // Неиспользуемое в этом режиме поле — значение по умолчанию.
-        assert_eq!(back2.move_time_limit, 60.0);
-    }
 
     #[test]
     fn codes_carry_new_rules() {
@@ -624,11 +429,7 @@ mod tests {
             chess_moves: 4,
                 checkers_moves: 4,
         };
-        let short = decode_compact(&encode_compact(&r)).expect("компактный код");
-        assert_eq!(short.chess_moves, 4);
-        assert_eq!(short.checkers_moves, 4);
-        assert!(!short.max_chain, "«цепочка: любая» едет в компактном коде");
-        let full = decode(&encode(&r)).expect("код рукопожатия");
+        let full = decode(&encode(&r)).expect("код правил");
         assert_eq!(full.chess_moves, 4);
         assert_eq!(full.checkers_moves, 4);
         assert!(!full.max_chain);
@@ -643,32 +444,16 @@ mod tests {
                 r.twilight_by_moves = true;
                 r.chess_moves = chess;
                 r.checkers_moves = checkers;
-                let full = decode(&encode(&r)).expect("код рукопожатия");
+                let full = decode(&encode(&r)).expect("код правил");
                 assert_eq!(
                     (full.chess_moves, full.checkers_moves),
                     (chess, checkers),
-                    "полный код: {chess}/{checkers}"
-                );
-                let short = decode_compact(&encode_compact(&r)).expect("компактный код");
-                assert_eq!(
-                    (short.chess_moves, short.checkers_moves),
-                    (chess, checkers),
-                    "компактный код: {chess}/{checkers}"
+                    "код: {chess}/{checkers}"
                 );
             }
         }
     }
 
-    /// Сетевой код показывается через плюс и разбирается обратно.
-    #[test]
-    fn network_code_is_shown_with_plus() {
-        let r = default_rules();
-        let code = encode(&r);
-        let shown = pretty(&code);
-        assert_eq!(shown.chars().count(), 9, "XXXX+XXXX");
-        assert_eq!(shown.chars().filter(|c| *c == '+').count(), 1);
-        assert_eq!(decode(&shown).expect("код с плюсом"), r);
-    }
 
     #[test]
     fn code_roundtrip_all_variants() {
@@ -726,20 +511,20 @@ mod tests {
         }
     }
 
+    /// Код, записанный другой версией формата, не принимается: версия
+    /// занимает биты 31–34 и проверяется вместо контрольной суммы.
     #[test]
-    fn code_rejects_corrupted_char() {
+    fn code_rejects_foreign_version() {
         let r = default_rules();
-        let code = encode(&r);
-        // Портим второй символ: меняем на соседний по алфавиту.
-        let mut chars: Vec<char> = code.chars().collect();
-        let c = chars[1];
-        let pos = ALPHABET.iter().position(|&a| a == c as u8).unwrap();
-        let next = ALPHABET[(pos + 1) % ALPHABET.len()] as char;
-        chars[1] = next;
-        let broken: String = chars.into_iter().collect();
-        if broken != code {
-            assert!(decode(&broken).is_none(), "испорченный код {broken} не декодируется");
-        }
+        let plain: Vec<char> = encode(&r).chars().filter(|c| *c != '-').collect();
+        let mut vals: Vec<u8> = plain
+            .iter()
+            .map(|c| ALPHABET.iter().position(|&a| a == *c as u8).unwrap() as u8)
+            .collect();
+        // Бит 31 — младший бит версии; в седьмом символе это второй бит.
+        vals[6] ^= 0b00010;
+        let broken: String = vals.iter().map(|v| ALPHABET[*v as usize] as char).collect();
+        assert!(decode(&broken).is_none(), "код чужой версии не принимается");
     }
 
     #[test]

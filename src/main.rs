@@ -2922,11 +2922,12 @@ impl App {
                     text,
                     peer_settings,
                 } => {
+                    let rules_code = rulecode::encode(&rules);
                     self.net_status = i18n::trf(
                         "Соединение установлено: {id} · правила {rules}",
                         &[
                             ("id", &net::display_id(&peer_id)),
-                            ("rules", &rulecode::encode_compact(&rules)),
+                            ("rules", rules_code.as_str()),
                         ],
                     );
                     // Хост задаёт сторону: по умолчанию он белые, но может
@@ -3237,10 +3238,8 @@ impl App {
         out.push('\n');
         out.push_str(&i18n::trf("Режим: {mode}", &[("mode", &self.mode_label())]));
         out.push('\n');
-        out.push_str(&i18n::trf(
-            "Код правил: {code}",
-            &[("code", &rulecode::encode_compact(&rulecode::Rules::from_game(&self.game)))],
-        ));
+        let rules_code = rulecode::encode(&rulecode::Rules::from_game(&self.game));
+        out.push_str(&i18n::trf("Код правил: {code}", &[("code", rules_code.as_str())]));
         out.push('\n');
         out.push_str(&i18n::trf("Язык: {lang}", &[("lang", i18n::current().code())]));
         out.push('\n');
@@ -3280,7 +3279,7 @@ impl App {
         let meta = format!(
             "{} · {} · {}",
             VERSION,
-            rulecode::encode_compact(&rulecode::Rules::from_game(&self.game)),
+            rulecode::encode(&rulecode::Rules::from_game(&self.game)),
             i18n::current().code()
         );
         let log = self.report_log_text();
@@ -3375,7 +3374,7 @@ impl App {
         let meta = format!(
             "{} · {} · {}",
             VERSION,
-            rulecode::encode_compact(&rulecode::Rules::from_game(&self.game)),
+            rulecode::encode(&rulecode::Rules::from_game(&self.game)),
             i18n::current().code()
         );
         let log = self.report_log_text();
@@ -7505,9 +7504,10 @@ impl App {
         ry += 16.0;
         group_title(painter, right_x, ry, "Код правил партии", pal.accent);
         ry += 18.0;
-        // Код правил — один блок из 4 символов: тот же, что третий блок
-        // в сетевом коде приглашения (ID+ID+правила).
-        let code = rulecode::encode_compact(&rulecode::Rules::from_game(&self.game));
+        // Код правил один и полный: 7 символов `XXXX-XXX`. Тот же код едет
+        // в приглашении и пишется в логи, поэтому настройки восстанавливаются
+        // бит в бит.
+        let code = rulecode::encode(&rulecode::Rules::from_game(&self.game));
         let code_row_h = 30.0;
         // Код — по вертикальному центру строки, кнопка — у правого края колонки.
         text(
@@ -7563,7 +7563,7 @@ impl App {
             Vec2::new(124.0, 28.0),
         );
         if button(ui, apply_btn, "Применить", false, &pal, 11.5) {
-            match rulecode::decode_compact(&self.rules_code_input) {
+            match rulecode::decode(&self.rules_code_input) {
                 Some(rules) => {
                     rules.apply(&mut self.game);
                     self.rules_code_msg = rules.summary();
@@ -7878,8 +7878,8 @@ impl App {
             return;
         };
         let (id8, rules_part) = match code.chars().count() {
-            // Приглашение: 8 символов ID + 4 символа правил.
-            12 => (Some(code[..8].to_string()), Some(code[8..].to_string())),
+            // Приглашение: 8 символов ID + 7 символов правил (без дефисов).
+            15 => (Some(code[..8].to_string()), Some(code[8..].to_string())),
             8 => (Some(code), None),
             _ => {
                 self.net_status = i18n::tr("Неверный код").to_string();
@@ -7893,7 +7893,7 @@ impl App {
             return;
         }
         let rules_summary = rules_part
-            .and_then(|rc| rulecode::decode_compact(&rc))
+            .and_then(|rc| rulecode::decode(&rc))
             .map(|r| r.summary());
         // 1) Соперник уже виден в локальной сети — прямое подключение.
         let peer = self.net.as_ref().and_then(|n| {
@@ -8182,13 +8182,13 @@ impl App {
                 }
             } else {
                 // --- поиск соперника ---
-                // Код приглашения: сетевой ID + компактный блок настроек
-                // (4 символа). Поле выделяемое мышью — код можно скопировать
-                // и без кнопки.
+                // Код приглашения: сетевой ID и тот же полный код правил,
+                // что в настройках и в логах. Поле выделяемое мышью — код
+                // можно скопировать и без кнопки.
                 let invite = format!(
                     "{}-{}",
                     id,
-                    rulecode::encode_compact(&rulecode::Rules::from_game(&self.game))
+                    rulecode::encode(&rulecode::Rules::from_game(&self.game))
                 );
                 text(
                     cp,
@@ -8286,33 +8286,6 @@ impl App {
                 }
                 y += 14.0;
 
-                // приветствие — единственное сообщение до начала партии
-                text(
-                    cp,
-                    Pos2::new(card.left() + pad, vy(y)),
-                    Align2::LEFT_TOP,
-                    "ПРИВЕТСТВИЕ",
-                    9.0,
-                    alpha(cur.text_dim, 0.75),
-                );
-                y += 16.0;
-                let greet_rect =
-                    Rect::from_min_size(Pos2::new(card.left() + pad, vy(y)), Vec2::new(w, 60.0));
-                rr(
-                    cp,
-                    greet_rect,
-                    8.0,
-                    alpha(Color32::WHITE, 0.05),
-                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
-                );
-                let greet = egui::TextEdit::singleline(&mut self.net_greeting)
-                    .font(FontId::proportional(12.5))
-                    .text_color(cur.text)
-                    .frame(false)
-                    .hint_text(i18n::tr("короткое сообщение сопернику"));
-                ui.put(greet_rect.shrink(6.0), greet);
-                y += 60.0 + 14.0;
-
                 // игроки рядом
                 text(
                     cp,
@@ -8391,6 +8364,33 @@ impl App {
                     }
                     y += 8.0;
                 }
+
+                // приветствие — единственное сообщение до начала партии
+                text(
+                    cp,
+                    Pos2::new(card.left() + pad, vy(y)),
+                    Align2::LEFT_TOP,
+                    "ПРИВЕТСТВИЕ",
+                    9.0,
+                    alpha(cur.text_dim, 0.75),
+                );
+                y += 16.0;
+                let greet_rect =
+                    Rect::from_min_size(Pos2::new(card.left() + pad, vy(y)), Vec2::new(w, 60.0));
+                rr(
+                    cp,
+                    greet_rect,
+                    8.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
+                );
+                let greet = egui::TextEdit::singleline(&mut self.net_greeting)
+                    .font(FontId::proportional(12.5))
+                    .text_color(cur.text)
+                    .frame(false)
+                    .hint_text(i18n::tr("короткое сообщение сопернику"));
+                ui.put(greet_rect.shrink(6.0), greet);
+                y += 60.0 + 14.0;
 
                 // подключение: адрес, ID или код приглашения — и ожидание
                 // соперника в одном ряду, кнопки — у правого края

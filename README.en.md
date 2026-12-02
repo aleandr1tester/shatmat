@@ -110,24 +110,25 @@ folder with these DLLs can be deleted at any time.
 
 ## Rules code
 
-The settings show the code of the current rules — 4 characters like `SVN4`. It
-packs the phase switching (by time or by moves), phase durations, move limit,
-pawn promotion, mandatory capture and the damka mode.
+There is one rules code, and it is complete: **7 characters** like `S3HW-5RT`
+(31 bits of data plus four bits of the format version, 5 bits per character). It
+restores the settings bit for bit — no rounding and no "field missing in this mode".
 
-- the **Copy** button puts the code into the clipboard;
-- the code can be shared with another player and applied in the "rules code"
-  field — **Apply** sets all parameters at once;
-- only characters from the unambiguous base32 alphabet (no I, L, O, U) are
-  accepted; the field is case-insensitive and ignores dashes and spaces.
+The same code lives in three places:
 
-Two more formats exist inside the game. The **log header** keeps the full rules
-code — 8 characters like `S3HW-5RTD`, 31 bits of data plus CRC8 — so a replay can
-be reproduced exactly; you never type it. And over the network the rules travel as
-**bytes**, not text: the channel is already encrypted and authenticated
-(Noise_XX), so a checksum is not needed to catch corruption, while the format
-version in the bytes rejects a build with a different bit layout. The network
-invite code is `ID-XXXX`: 8 characters of the peer ID plus the 4-character rules
-preview.
+- **Settings** — the "game rules code" block: you see it, copy it, paste it into
+  the `XXXX-XXX` field and press **Apply**;
+- **Network window** — inside the invite code `XXXX-XXXX-XXXX-XXX`: the first two
+  blocks are the peer ID, the rest is the same rules code, so you see before
+  connecting what rules the game will use;
+- **Logs** — in the game log header, so a replay is reproduced exactly.
+
+There is no checksum: the code is short, the alphabet has no look-alike characters
+(I, L, O and U are excluded and normalised on input anyway), and a code written by
+a build with a different layout is rejected by the format version in the high bits.
+
+Over the network the rules travel as **bytes**, not text: the channel is already
+encrypted and authenticated (Noise_XX), so there is no need to check integrity twice.
 
 ## Custom pieces and packs
 

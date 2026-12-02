@@ -575,7 +575,9 @@ fn split_captures(recs: &[game::MoveRecord]) -> (Vec<Kind>, Vec<Kind>) {
             }
         }
     }
-    let by_weight = |a: &Kind, b: &Kind| b.material().cmp(&a.material());
+    // От пешек к тяжёлым: первые столбики — самый частый «улов», тяжёлые
+    // фигуры читаются внизу и не отвлекают внимание.
+    let by_weight = |a: &Kind, b: &Kind| a.material().cmp(&b.material());
     white.sort_by(by_weight);
     black.sort_by(by_weight);
     (white, black)
@@ -1575,6 +1577,10 @@ pub struct App {
     local_ip: Option<String>,
     /// Сколько кадров уже пробовали подогнать окно под экран.
     fit_tries: u8,
+    /// Подтверждение копирования в окне журнала: текст и до какого времени
+    /// его показывать (в секундах игрового времени).
+    journal_msg: String,
+    journal_msg_until: f32,
     /// Последний код правил, отправленный в маяк discovery: обновляем,
     /// когда игрок меняет настройки партии, чтобы список «игроки рядом»
     /// у соперника показывал актуальные правила.
@@ -1904,7 +1910,9 @@ impl App {
             captured_view: CapturedView::BlackLeft,
             local_ip: net::local_ip().map(|ip| ip.to_string()),
             fit_tries: 0,
-            beacon_code: String::new(),
+            journal_msg: String::new(),
+        journal_msg_until: 0.0,
+        beacon_code: String::new(),
         net_content_h: 0.0,
             lite,
             perf_start: std::time::Instant::now(),
@@ -5036,7 +5044,11 @@ impl App {
         if self.captured_view == CapturedView::Hidden {
             return;
         }
-        let total = self.game.history.len();
+        // В партии — история игрока, в лобби — демонстрация: «Срублено»
+        // включено по умолчанию, значит и в attract-режиме должно быть видно,
+        // кто кого съел.
+        let src = if self.started { &self.game } else { &self.demo };
+        let total = src.history.len();
         let limit = if self.review {
             self.review_ply.min(total)
         } else if let Some(ply) = self.final_ply {
@@ -5044,7 +5056,7 @@ impl App {
         } else {
             total
         };
-        let (white_lost, black_lost) = split_captures(&self.game.history[..limit]);
+        let (white_lost, black_lost) = split_captures(&src.history[..limit]);
         if white_lost.is_empty() && black_lost.is_empty() {
             return;
         }
@@ -5054,8 +5066,8 @@ impl App {
             CapturedView::BlackLeft => (&black_lost, Side::Black, &white_lost, Side::White),
             CapturedView::Hidden => return,
         };
-        let pal = Palette::for_phase(self.game.phase);
-        let checkers = self.game.phase == Phase::Checkers;
+        let pal = Palette::for_phase(src.phase);
+        let checkers = src.phase == Phase::Checkers;
         // Такой же размер, как фигуры на доске; если места мало — уменьшаем.
         let board_size = layout.cell * 1.08;
         let frame = layout.frame;
@@ -8821,10 +8833,35 @@ impl App {
 
         if button(ui, copy, "Копировать", false, &pal, 12.0) {
             ui.ctx().copy_text(self.journal_text.clone());
+            self.journal_msg = i18n::tr("Журнал скопирован").to_string();
+            self.journal_msg_until = self.time + 2.5;
         }
         if button(ui, copy_path, "Копировать путь", false, &pal, 12.0) {
+            let has_path = self.last_log.is_some();
             if let Some(path) = &self.last_log {
                 ui.ctx().copy_text(path.display().to_string());
+            }
+            self.journal_msg = if has_path {
+                i18n::tr("Путь к логу скопирован").to_string()
+            } else {
+                i18n::tr("Файл не сохранён").to_string()
+            };
+            self.journal_msg_until = self.time + 2.5;
+        }
+        // Подтверждение — между кнопками и «Закрыть», чтобы не искать глазами.
+        if !self.journal_msg.is_empty() && self.time < self.journal_msg_until {
+            let msg_rect = Rect::from_min_max(
+                Pos2::new(copy_path.right() + 14.0, copy_path.top()),
+                Pos2::new(close.left() - 12.0, copy_path.bottom()),
+            );
+            if msg_rect.width() > 40.0 {
+                painter.text(
+                    msg_rect.center(),
+                    Align2::CENTER_CENTER,
+                    &self.journal_msg,
+                    FontId::proportional(11.5),
+                    pal.accent,
+                );
             }
         }
         if button(ui, close, "Закрыть", true, &pal, 13.0) {
@@ -11481,8 +11518,8 @@ mod tests {
             rec(Side::Black, Some((Side::White, Kind::Queen))),
         ];
         let (white, black) = split_captures(&recs);
-        // Сперва тяжёлые, потом мелочь.
-        assert_eq!(white, vec![Kind::Queen, Kind::Pawn]);
+        // Сперва пешки, потом тяжёлые.
+        assert_eq!(white, vec![Kind::Pawn, Kind::Queen]);
         assert_eq!(black, vec![Kind::Rook]);
     }
 

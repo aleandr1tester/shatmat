@@ -1537,3 +1537,9 @@ msgstr "Adresse IP sur le réseau local : {ip}"
 
 msgid "IP-адрес в локальной сети: не определён"
 msgstr "Adresse IP sur le réseau local : non détectée"
+
+msgid "Журнал скопирован"
+msgstr "Journal copié"
+
+msgid "Путь к логу скопирован"
+msgstr "Chemin du journal copié"

@@ -1537,3 +1537,9 @@ msgstr "Yerel ağdaki IP adresi: {ip}"
 
 msgid "IP-адрес в локальной сети: не определён"
 msgstr "Yerel ağdaki IP adresi: belirlenemedi"
+
+msgid "Журнал скопирован"
+msgstr "Günlük kopyalandı"
+
+msgid "Путь к логу скопирован"
+msgstr "Günlük yolu kopyalandı"

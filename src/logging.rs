@@ -213,6 +213,13 @@ pub fn format_game_log(
         "Версия: {version}\n",
         &[("version", env!("CARGO_PKG_VERSION"))],
     ));
+    // Код правил — сразу после версии: по нему лог воспроизводится бит в бит,
+    // и он же связывает лог с настройками и сетью.
+    let rules_code = crate::rulecode::encode(&crate::rulecode::Rules::from_game(game));
+    s.push_str(&crate::i18n::logf(
+        "Код правил: {code}\n",
+        &[("code", &rules_code)],
+    ));
     s.push_str(&crate::i18n::logf("Начало: {start}\n", &[("start", start)]));
     s.push_str(&crate::i18n::logf("Окончание: {end}\n", &[("end", end)]));
     s.push_str(&crate::i18n::logf("Режим: {mode}\n", &[("mode", mode)]));

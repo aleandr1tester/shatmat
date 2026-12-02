@@ -125,12 +125,11 @@ There is one rules code, and it is complete: **7 characters** like `S3HW-5RT`
 (31 bits of data plus four bits of the format version, 5 bits per character). It
 restores the settings bit for bit — no rounding and no "field missing in this mode".
 
-> **Starting with version 0.23.0 new rules codes are in use, and they will not work
-> in previous versions.** The format changed: the old 4-character code was a preview
-> and the 8-character one with a checksum was sent over the wire. Now there is one
-> code — 7 characters with the format version; an old build rejects it, and this
-> build rejects the old codes ("Invalid code"). Both sides in a network game must
-> be on the same version.
+> **Starting with this version 0.23.0, new rules codes are used, and they will not work in
+> previous versions.** The format changed: the old 4-character code was a preview and the
+> 8-character one with a checksum was sent over the wire. Now there is one code — 7
+> characters with the format version — and an old string is honestly rejected ("Invalid
+> code"). In a network game both sides must be on this version.
 
 The same code lives in three places:
 

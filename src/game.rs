@@ -411,7 +411,8 @@ pub struct Game {
     /// Простые шашки бьют только вперёд (вариант для классических шашек);
     /// false — бьют в любую сторону, как в русских.
     pub capture_forward_only: bool,
-    /// Нет хода — поражение (по умолчанию включено).
+    /// «Нет хода — поражение»: правило классических шашек, включено всегда.
+    /// Поле осталось ради сетевого состояния и кода правил.
     pub no_move_loss: bool,
     /// Превращение в бою завершает ход (по умолчанию включено). Выключено —
     /// дамка продолжает серию взятий.
@@ -1634,8 +1635,7 @@ impl Game {
             return;
         }
         // Классические шашки: нечем ходить — поражение, а не пропуск.
-        if self.no_move_loss
-            && self.nature == Nature::Checkers
+        if self.nature == Nature::Checkers
             && !self.twilight_on()
             && self.phase == Phase::Checkers
             && self.chain.is_none()
@@ -1655,18 +1655,12 @@ impl Game {
             if self.twilight_on() {
                 self.start_rescue_twilight();
             } else {
-                // Фиксированная природа: сменить её нельзя. Если «нет хода —
-                // поражение» включено, проигрывает тот, чей ход; иначе — ничья.
-                if self.no_move_loss {
-                    self.status = Status::Win {
-                        side: self.turn.other(),
-                        reason: "у соперника нет ходов".into(),
-                    };
-                } else {
-                    self.status = Status::Draw {
-                        reason: "ни у кого нет ходов".into(),
-                    };
-                }
+                // Классические шашки: сменить природу нельзя, и тот, чей ход
+                // без ходов, проигрывает. Ничьей тут не бывает.
+                self.status = Status::Win {
+                    side: self.turn.other(),
+                    reason: "у соперника нет ходов".into(),
+                };
                 self.end_turn();
             }
             return;

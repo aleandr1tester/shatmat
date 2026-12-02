@@ -6681,8 +6681,6 @@ king_escape={}
 \
 capture_forward={}
 \
-no_move_loss={}
-\
 anim={}
 \
 pulse={}
@@ -6723,7 +6721,6 @@ net_host_black={}
             on(g.max_chain),
             on(g.king_escape),
             on(g.capture_forward_only),
-            on(g.no_move_loss),
             g.move_anim_secs,
             on(self.pulse_on),
             self.font_index,
@@ -6795,7 +6792,6 @@ net_host_black={}
         rules.max_chain = flag("max_chain", rules.max_chain);
         rules.king_escape = flag("king_escape", rules.king_escape);
         rules.capture_forward_only = flag("capture_forward", rules.capture_forward_only);
-        rules.no_move_loss = flag("no_move_loss", rules.no_move_loss);
         rules.apply(&mut self.game);
         self.demo = lobby_demo_game(self.game.nature);
         rules.apply(&mut self.demo);
@@ -7910,29 +7906,7 @@ net_host_black={}
         } else {
             chip_off(painter, forward_chip, forward_label, &pal);
         }
-        let no_move_chip = Rect::from_min_size(
-            Pos2::new(right_x, ry + 102.0),
-            Vec2::new((right_w - 8.0) * 0.5, 28.0),
-        );
-        let no_move_label = if self.game.no_move_loss {
-            "Нет хода — поражение: да"
-        } else {
-            "Нет хода — поражение: нет"
-        };
-        if nature == Nature::Checkers {
-            if chip(
-                ui,
-                no_move_chip,
-                no_move_label,
-                self.game.no_move_loss,
-                &pal,
-            ) {
-                self.game.no_move_loss = !self.game.no_move_loss;
-            }
-        } else {
-            chip_off(painter, no_move_chip, no_move_label, &pal);
-        }
-        ry += 34.0;
+        ry += 104.0;
         text_fit(
             painter,
             Pos2::new(right_x, ry),
@@ -7997,11 +7971,7 @@ net_host_black={}
         text_fit(
             painter,
             Pos2::new(right_x, ry),
-            if self.game.no_move_loss {
-                "Нечем ходить — поражение (иначе был бы пропуск хода)."
-            } else {
-                "Нечем ходить — ход переходит сопернику."
-            },
+            "Нечем ходить — поражение. В шахматах и сумерках это не действует.",
             right_w,
             11.0,
             alpha(pal.text_dim, 0.95),

@@ -7502,6 +7502,17 @@ net_host_black={}
             alpha(pal.text_dim, 0.95),
         );
         ry += 26.0;
+        // «Тронул — ходи» — правило ввода, а не режима: действует везде.
+        let touch_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+        let touch_label = if self.game.touch_move {
+            "Тронул — ходи: да"
+        } else {
+            "Тронул — ходи: нет"
+        };
+        if chip(ui, touch_chip, touch_label, self.game.touch_move, &pal) {
+            self.game.touch_move = !self.game.touch_move;
+        }
+        ry += 36.0;
         group_title(painter, right_x, ry, "Правила партии", pal.accent);
         ry += 17.0;
         // Что применимо в выбранном режиме: превращение — шахматам, правила
@@ -7910,25 +7921,8 @@ net_host_black={}
         // Третья строка настроек шашек: опция про направление взятия.
         let forward_chip = Rect::from_min_size(
             Pos2::new(right_x, ry + 68.0),
-            Vec2::new((right_w - 8.0) * 0.5, 28.0),
+            Vec2::new(right_w, 28.0),
         );
-        // «Тронул — ходи» — в одной строке с направлением боя.
-        let touch_chip = Rect::from_min_size(
-            Pos2::new(right_x + (right_w - 8.0) * 0.5 + 8.0, ry + 68.0),
-            Vec2::new((right_w - 8.0) * 0.5, 28.0),
-        );
-        let touch_label = if self.game.touch_move {
-            "Тронул — ходи: да"
-        } else {
-            "Тронул — ходи: нет"
-        };
-        if nature == Nature::Checkers {
-            if chip(ui, touch_chip, touch_label, self.game.touch_move, &pal) {
-                self.game.touch_move = !self.game.touch_move;
-            }
-        } else {
-            chip_off(painter, touch_chip, touch_label, &pal);
-        }
         let forward_label = if self.game.capture_forward_only {
             "Бить только вперёд: да"
         } else {

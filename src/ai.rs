@@ -113,13 +113,14 @@ pub fn best_move(g: &Game, difficulty: Difficulty, seed: &mut u64) -> Option<Mov
 
     // В шашечной фазе ветвление меньше — смотрим на полуход глубже, иначе
     // серии взятий остаются вне горизонта поиска.
-    // В шашках к глубине добавляется один полуход: ветвление там меньше,
-    // а серии взятий длиннее. Два добавлять пробовали — «сложно» на серии
-    // считает десятки секунд, это уже не игра.
-    let depth = if g.phase == Phase::Checkers {
-        difficulty.depth() + 1
-    } else {
-        difficulty.depth()
+    // В шашках смотрим глубже: ветвление меньше, а серии взятий длиннее.
+    // «Среднему» добавляем два полухода — именно там человек и выигрывал
+    // сериями; «сложному» хватает одного, иначе на цепочках оно считает
+    // десятки секунд.
+    let depth = match (difficulty, g.phase) {
+        (Difficulty::Medium, Phase::Checkers) => difficulty.depth() + 2,
+        (_, Phase::Checkers) => difficulty.depth() + 1,
+        _ => difficulty.depth(),
     };
     let mut best = moves[0];
     let mut best_score = -INF;

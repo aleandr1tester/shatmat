@@ -13,14 +13,29 @@
 //! Ввод нормализуется: регистр любой, дефисы, плюсы и пробелы игнорируются,
 //! O→0, I→1, L→1.
 
-use crate::game::{Game, Phase};
+use crate::game::{Game, Nature, Phase};
 
-/// Версия формата кода: меняется, если состав правил изменится.
+/// База версии формата кода.
 ///
-/// Версия входит в байты, по которым считается CRC. Это ловит не только
-/// опечатки, но и коды, записанные другой версией игры с другой раскладкой
-/// битов: такой код просто не пройдёт проверку.
-const CODE_VERSION: u8 = 3;
+/// Четыре бита версии в старшей части слова несут сразу две вещи: формат
+/// раскладки и фиксированную природу партии. Значения 4..=6 — одна и та же
+/// раскладка payload: `BASE + 0` — гибрид, `+1` — только шахматы,
+/// `+2` — только шашки. Так природа входит в код бесплатно, без новых битов,
+/// а смена самой раскладки начнётся со значения 8.
+pub const CODE_VERSION_BASE: u8 = 4;
+
+/// Версия формата и природа одним числом.
+fn code_version(nature: Nature) -> u8 {
+    CODE_VERSION_BASE + nature.as_u8()
+}
+
+/// Природа по версии кода: чужая версия — None.
+fn nature_of_version(version: u8) -> Option<Nature> {
+    if version < CODE_VERSION_BASE || version > CODE_VERSION_BASE + 2 {
+        return None;
+    }
+    Some(Nature::from_u8(version - CODE_VERSION_BASE))
+}
 
 /// Base32 без похожих символов (Crockford-алфавит).
 ///
@@ -31,6 +46,8 @@ const ALPHABET: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 /// Параметры правил, достаточные для воспроизведения партии.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Rules {
+    /// Природа партии: гибрид или одна игра.
+    pub nature: Nature,
     /// Смена фаз: true — по ходам, false — по времени.
     pub twilight_by_moves: bool,
     /// Случайная длительность фаз (режим «по времени»).
@@ -63,6 +80,7 @@ impl Rules {
     /// Текущие правила партии.
     pub fn from_game(game: &Game) -> Self {
         Self {
+            nature: game.nature,
             twilight_by_moves: game.twilight_by_moves,
             auto_phase: game.auto_phase,
             chess_len: game.chess_len,
@@ -82,6 +100,7 @@ impl Rules {
     /// Применяет правила к партии: сначала лимит хода, затем режим смены фаз,
     /// чтобы новые значения вступили в силу сразу.
     pub fn apply(&self, game: &mut Game) {
+        game.set_nature(self.nature);
         game.set_move_time_limit(self.move_time_limit);
         game.set_twilight_by_moves(self.twilight_by_moves);
         game.set_len(Phase::Chess, self.chess_len);
@@ -99,6 +118,12 @@ impl Rules {
 
     /// Краткое описание правил для сообщения «применено».
     pub fn summary(&self) -> String {
+        if self.nature != Nature::Hybrid {
+            return crate::i18n::trf(
+                "Природа: {mode}",
+                &[("mode", self.nature.one_ru())],
+            );
+        }
         let mode = if self.twilight_by_moves {
             crate::i18n::trf(
                 "по ходам, полных ходов в фазе — шахматы {c}, шашки {s}",
@@ -169,6 +194,7 @@ fn pack(r: &Rules) -> u32 {
 /// Распаковывает payload в правила — обратное к `pack`, бит в бит.
 fn unpack(v: u32) -> Rules {
     Rules {
+        nature: Nature::Hybrid,
         twilight_by_moves: v & 1 != 0,
         auto_phase: (v >> 1) & 1 != 0,
         promotion_choice: (v >> 2) & 1 != 0,
@@ -192,7 +218,7 @@ fn unpack(v: u32) -> Rules {
 /// 7 групп по 5 бит → символы алфавита. Младшие биты идут первыми, поэтому
 /// изменение поля меняет только свой участок строки.
 pub fn encode(r: &Rules) -> String {
-    let bits = (pack(r) as u64) | ((CODE_VERSION as u64) << 31);
+    let bits = (pack(r) as u64) | ((code_version(r.nature) as u64) << 31);
     let mut chars = [0u8; 7];
     for (i, c) in chars.iter_mut().enumerate() {
         *c = ALPHABET[((bits >> (i * 5)) & 0x1F) as usize];
@@ -216,7 +242,7 @@ pub fn encode(r: &Rules) -> String {
 pub fn to_bytes(r: &Rules) -> [u8; 5] {
     let payload = pack(r);
     [
-        CODE_VERSION,
+        code_version(r.nature),
         payload as u8,
         (payload >> 8) as u8,
         (payload >> 16) as u8,
@@ -229,14 +255,14 @@ pub fn to_bytes(r: &Rules) -> [u8; 5] {
 /// Версия в байтах заменяет проверку CRC: сборка с другой раскладкой битов
 /// не примет приветствие вместо того, чтобы начать партию с другими правилами.
 pub fn from_bytes(bytes: &[u8; 5]) -> Option<Rules> {
-    if bytes[0] != CODE_VERSION {
-        return None;
-    }
+    let nature = nature_of_version(bytes[0])?;
     let payload = u32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
     if payload >> 31 != 0 {
         return None;
     }
-    Some(unpack(payload))
+    let mut rules = unpack(payload);
+    rules.nature = nature;
+    Some(rules)
 }
 
 pub fn pretty(code: &str) -> String {
@@ -303,10 +329,10 @@ pub fn decode(input: &str) -> Option<Rules> {
         bits |= (pos as u64) << (i * 5);
     }
     // Версия формата занимает биты 31–34: код другой раскладки не принимаем.
-    if ((bits >> 31) & 0xF) as u8 != CODE_VERSION {
-        return None;
-    }
-    Some(unpack((bits & 0x7FFF_FFFF) as u32))
+    let nature = nature_of_version(((bits >> 31) & 0xF) as u8)?;
+    let mut rules = unpack((bits & 0x7FFF_FFFF) as u32);
+    rules.nature = nature;
+    Some(rules)
 }
 
 /// Кодирует произвольные байты в base32 (Crockford-алфавит, без паддинга).
@@ -415,6 +441,7 @@ mod tests {
     #[test]
     fn codes_carry_new_rules() {
         let r = Rules {
+            nature: crate::game::Nature::Hybrid,
             twilight_by_moves: true,
             auto_phase: false,
             chess_len: 20.0,
@@ -459,6 +486,7 @@ mod tests {
     fn code_roundtrip_all_variants() {
         let variants = [
             Rules {
+            nature: crate::game::Nature::Hybrid,
                 twilight_by_moves: false,
                 auto_phase: false,
                 chess_len: 5.0,
@@ -474,6 +502,7 @@ mod tests {
                 checkers_moves: 6,
             },
             Rules {
+            nature: crate::game::Nature::Hybrid,
                 twilight_by_moves: true,
                 auto_phase: true,
                 chess_len: 60.0,
@@ -489,6 +518,7 @@ mod tests {
                 checkers_moves: 6,
             },
             Rules {
+            nature: crate::game::Nature::Hybrid,
                 twilight_by_moves: false,
                 auto_phase: true,
                 chess_len: 35.0,
@@ -521,8 +551,9 @@ mod tests {
             .iter()
             .map(|c| ALPHABET.iter().position(|&a| a == *c as u8).unwrap() as u8)
             .collect();
-        // Бит 31 — младший бит версии; в седьмом символе это второй бит.
-        vals[6] ^= 0b00010;
+        // Версия занимает биты 31–34 и принимает значения 4..=6 (природа),
+        // поэтому «чужая версия» — это сдвиг в старший бит: 4 → 12.
+        vals[6] ^= 0b01000;
         let broken: String = vals.iter().map(|v| ALPHABET[*v as usize] as char).collect();
         assert!(decode(&broken).is_none(), "код чужой версии не принимается");
     }

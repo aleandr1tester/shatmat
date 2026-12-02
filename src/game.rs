@@ -182,6 +182,64 @@ impl Piece {
     }
 }
 
+/// Зафиксированная природа партии.
+///
+/// «Гибрид» — обычные сумерки: природа меняется по правилам смены фаз.
+/// «Только шахматы» и «Только шашки» фиксируют одну игру: таймер фаз не идёт,
+/// переворот невозможен, а партия заканчивается по правилам этой игры.
+/// В сетевом состоянии и в коде правил природа передаётся одним числом.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Nature {
+    Hybrid,
+    Chess,
+    Checkers,
+}
+
+impl Nature {
+    /// Фаза, в которой партия идёт при фиксированной природе.
+    pub fn fixed_phase(self) -> Option<Phase> {
+        match self {
+            Nature::Hybrid => None,
+            Nature::Chess => Some(Phase::Chess),
+            Nature::Checkers => Some(Phase::Checkers),
+        }
+    }
+
+    /// Подпись для панели: заголовок природы.
+    pub fn label_ru(self) -> &'static str {
+        match self {
+            Nature::Hybrid => crate::i18n::tr("ГИБРИД"),
+            Nature::Chess => crate::i18n::tr("ШАХМАТЫ"),
+            Nature::Checkers => crate::i18n::tr("ШАШКИ"),
+        }
+    }
+
+    /// Подпись строчными — для строк «природа: …» в логах и подсказках.
+    pub fn one_ru(self) -> &'static str {
+        match self {
+            Nature::Hybrid => crate::i18n::tr("гибрид"),
+            Nature::Chess => crate::i18n::tr("только шахматы"),
+            Nature::Checkers => crate::i18n::tr("только шашки"),
+        }
+    }
+
+    pub fn as_u8(self) -> u8 {
+        match self {
+            Nature::Hybrid => 0,
+            Nature::Chess => 1,
+            Nature::Checkers => 2,
+        }
+    }
+
+    pub fn from_u8(v: u8) -> Nature {
+        match v {
+            1 => Nature::Chess,
+            2 => Nature::Checkers,
+            _ => Nature::Hybrid,
+        }
+    }
+}
+
 /// Текущая природа фигур: шахматы или шашки.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Phase {
@@ -293,6 +351,8 @@ pub struct Game {
     pub board: Board,
     pub turn: Side,
     pub phase: Phase,
+    /// Зафиксированная природа: гибрид (сумерки) или одна игра.
+    pub nature: Nature,
     /// Длительность шахматной фазы, секунды.
     pub chess_len: f32,
     /// Длительность шашечной фазы, секунды.
@@ -409,6 +469,7 @@ impl Game {
             board,
             turn: Side::White,
             phase: Phase::Chess,
+            nature: Nature::Hybrid,
             chess_len: phase_len.clamp(MIN_PHASE, MAX_PHASE),
             checkers_len: phase_len.clamp(MIN_PHASE, MAX_PHASE),
             phase_left: phase_len.clamp(MIN_PHASE, MAX_PHASE),
@@ -893,6 +954,31 @@ impl Game {
     }
 
     /// Запускает отсчёт текущей фазы: фиксированный или случайный.
+    /// Фиксирует природу партии или возвращает гибрид.
+    ///
+    /// В фиксированном режиме фаза одна: выставляем её сразу, гасим переход
+    /// и отложки, пересчитываем таймер (он всё равно не тикает) и статус —
+    /// иначе партия осталась бы в состоянии «шах» от прежней природы.
+    pub fn set_nature(&mut self, nature: Nature) {
+        self.nature = nature;
+        self.trans = 0.0;
+        self.chain = None;
+        self.move_twilight_pending = false;
+        self.twilight_hold_secs = 0.0;
+        self.plies_in_phase = 0;
+        self.passes = 0;
+        if let Some(phase) = nature.fixed_phase() {
+            self.phase = phase;
+        }
+        self.refresh_phase_timer();
+        self.refresh_status();
+    }
+
+    /// Идут ли сумерки: при фиксированной природе их нет.
+    pub fn twilight_on(&self) -> bool {
+        self.nature == Nature::Hybrid
+    }
+
     pub fn refresh_phase_timer(&mut self) {
         self.phase_left = if self.auto_phase {
             self.random_phase_len()
@@ -1473,7 +1559,7 @@ impl Game {
         }
         // Сначала пропуски: если оба застряли, сумерки выводят из тупика.
         self.auto_pass();
-        if self.phase == Phase::Checkers && self.passes >= 2 {
+        if self.twilight_on() && self.phase == Phase::Checkers && self.passes >= 2 {
             self.start_rescue_twilight();
             return;
         }
@@ -1483,7 +1569,7 @@ impl Game {
                 self.trans = 0.0;
                 self.flip_phase();
             }
-        } else if self.twilight_by_moves {
+        } else if self.twilight_on() && self.twilight_by_moves {
             if self.move_twilight_pending
                 && self.move_anim >= 1.0
                 && self.chain.is_none()
@@ -1540,7 +1626,8 @@ impl Game {
                     }
                 }
             }
-        } else if !self.phase_hold
+        } else if self.twilight_on()
+            && !self.phase_hold
             && !self.grace_hold()
             && self.move_anim >= 1.0
             && self.chain.is_none()
@@ -1611,7 +1698,8 @@ impl Game {
     /// Переход запускается так же, как обычный, но без паузы и счётчиков:
     /// это не запланированная смена, а спасение партии.
     fn start_rescue_twilight(&mut self) {
-        if self.trans > 0.0 {
+        // В фиксированной природе спасать сумерками нечего.
+        if !self.twilight_on() || self.trans > 0.0 {
             return;
         }
         self.phase_left = 0.0;
@@ -1654,6 +1742,11 @@ impl Game {
     /// (король под шахом после смены получает право ответить) и коронация
     /// фигур на последнем ряду, если включено «Дамки: все».
     fn flip_phase(&mut self) {
+        // Страховка: при фиксированной природе переворота быть не может.
+        if !self.twilight_on() {
+            self.trans = 0.0;
+            return;
+        }
         self.phase = self.phase.other();
         self.twilight_hold_secs = 0.0;
         self.refresh_phase_timer();
@@ -1881,6 +1974,9 @@ impl Game {
         b.extend_from_slice(&self.plies_in_phase.to_le_bytes());
         // Добавлено в 0.21.1: старые состояния короче на один байт.
         b.push(self.kings_only_plies);
+        // Добавлено в 0.24.0: природа партии. Старые сборки читают состояние
+        // без хвоста (у них остаётся гибрид), новые понимают и старый формат.
+        b.push(self.nature.as_u8());
         b
     }
 
@@ -1895,6 +1991,7 @@ impl Game {
             return false;
         };
         self.phase = st.phase;
+        self.nature = st.nature;
         self.turn = st.turn;
         self.board = st.board;
         self.twilight_by_moves = st.twilight_by_moves;
@@ -2753,6 +2850,7 @@ fn unpack_sq(b: u8) -> Option<Square> {
 /// Разобранное состояние партии (см. `Game::export_state`).
 struct GameStateData {
     phase: Phase,
+    nature: Nature,
     turn: Side,
     twilight_by_moves: bool,
     auto_phase: bool,
@@ -2921,8 +3019,14 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
     let plies_in_phase = u16::from_le_bytes([*d.get(i + 3)?, *d.get(i + 4)?]);
     // Байт добавлен в 0.21.1; обрезанные данные по-прежнему отвергаются.
     let kings_only_plies = *d.get(i + 5)?;
+    // Байт добавлен в 0.24.0: без него состояние считается гибридным.
+    let nature = d
+        .get(i + 6)
+        .map(|b| Nature::from_u8(*b))
+        .unwrap_or(Nature::Hybrid);
     Some(GameStateData {
         phase,
+        nature,
         turn,
         twilight_by_moves: flags[0] != 0,
         auto_phase: flags[1] != 0,
@@ -3482,7 +3586,9 @@ mod tests {
             "хеши позиций совпадают после переноса"
         );
         // Повреждённые данные отклоняются.
-        assert!(!back.import_state(&data[..data.len() - 1]));
+        // Последний байт — природа партии, он необязателен (старые сборки
+        // его не присылают), поэтому для проверки отрезаем два байта.
+        assert!(!back.import_state(&data[..data.len() - 2]));
         assert!(!back.import_state(b"XXXX"));
     }
 
@@ -4612,4 +4718,65 @@ mod tests {
         );
     }
 
+}
+
+#[cfg(test)]
+mod nature_tests {
+    use super::*;
+
+    /// «Только шахматы»: переворота не бывает, сколько ни идёт время.
+    #[test]
+    fn chess_only_never_flips() {
+        let mut g = Game::new(5.0);
+        g.set_nature(Nature::Chess);
+        assert_eq!(g.nature, Nature::Chess);
+        assert_eq!(g.phase, Phase::Chess);
+        for _ in 0..400 {
+            g.tick(0.05);
+        }
+        assert_eq!(g.phase, Phase::Chess, "природа зафиксирована");
+        assert!(!g.twilight_on());
+    }
+
+    /// «Только шашки»: партия начинается в шашках и там же остаётся.
+    #[test]
+    fn checkers_only_starts_and_stays_in_checkers() {
+        let mut g = Game::new(5.0);
+        g.set_nature(Nature::Checkers);
+        assert_eq!(g.phase, Phase::Checkers);
+        for _ in 0..400 {
+            g.tick(0.05);
+        }
+        assert_eq!(g.phase, Phase::Checkers);
+    }
+
+    /// Гибрид — прежнее поведение: природа меняется.
+    #[test]
+    fn hybrid_still_flips() {
+        let mut g = Game::new(5.0);
+        // Смена по времени: по умолчанию включена смена по ходам.
+        g.set_twilight_by_moves(false);
+        let mut flipped = false;
+        for _ in 0..2000 {
+            g.tick(0.05);
+            if g.phase == Phase::Checkers {
+                flipped = true;
+                break;
+            }
+        }
+        assert!(flipped, "сумерки должны были перевернуть природу");
+    }
+
+    /// Природа входит в состояние партии, которое уезжает по сети.
+    #[test]
+    fn nature_survives_state_roundtrip() {
+        for nature in [Nature::Hybrid, Nature::Chess, Nature::Checkers] {
+            let mut g = Game::new(20.0);
+            g.set_nature(nature);
+            let bytes = g.export_state();
+            let mut back = Game::new(20.0);
+            assert!(back.import_state(&bytes), "состояние читается");
+            assert_eq!(back.nature, nature);
+        }
+    }
 }

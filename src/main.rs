@@ -39,7 +39,7 @@ use art::{
     sparkle, text, Palette,
 };
 use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, Vec2};
-use game::{Game, Kind, Move, Phase, Piece, Side, Square};
+use game::{Game, Kind, Move, Nature, Phase, Piece, Side, Square};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -5728,7 +5728,10 @@ impl App {
         );
         y += 34.0;
 
-        let countdown_text = if g.trans > 0.0 {
+        let countdown_text = if !g.twilight_on() {
+            // Природа зафиксирована: отсчитывать до смены нечего.
+            String::new()
+        } else if g.trans > 0.0 {
             "···".to_string()
         } else if g.twilight_by_moves {
             let secs = g.move_left.max(0.0).ceil() as i32;
@@ -5737,7 +5740,8 @@ impl App {
             let secs = g.phase_left.max(0.0).ceil() as i32;
             format!("{}:{:02}", secs / 60, secs % 60)
         };
-        let urgent = g.trans == 0.0
+        let urgent = g.twilight_on()
+            && g.trans == 0.0
             && !g.is_over()
             && !g.paused
             && if g.twilight_by_moves {
@@ -5754,16 +5758,28 @@ impl App {
         } else {
             cur.text
         };
-        text(
-            painter,
-            Pos2::new(x, y),
-            Align2::LEFT_TOP,
-            countdown_text,
-            if g.twilight_by_moves { 36.0 } else { 44.0 },
-            countdown_color,
-        );
+        if g.twilight_on() {
+            text(
+                painter,
+                Pos2::new(x, y),
+                Align2::LEFT_TOP,
+                countdown_text,
+                if g.twilight_by_moves { 36.0 } else { 44.0 },
+                countdown_color,
+            );
+        } else {
+            // Вместо часов — пояснение, что природа не меняется.
+            text_fit(
+                painter,
+                Pos2::new(x, y + 2.0),
+                &i18n::trf("без смены природы · {mode}", &[("mode", g.nature.one_ru())]),
+                w,
+                16.0,
+                alpha(cur.accent, 0.95),
+            );
+        }
         // Фиксированная длина фазы: рядом с часами виден срок до смены природы.
-        if g.twilight_by_moves && !g.is_over() && g.trans == 0.0 {
+        if g.twilight_on() && g.twilight_by_moves && !g.is_over() && g.trans == 0.0 {
             let left = g.full_moves_to_switch();
             let label = i18n::trf("смена через {n} х.", &[("n", &left.to_string())]);
             text(
@@ -5790,6 +5806,8 @@ impl App {
         } else if g.grace_hold() {
             // Последние 5 секунд: фигура в руке — таймер ждёт её хода.
             i18n::tr("таймер ждёт вашего хода").to_string()
+        } else if !g.twilight_on() {
+            i18n::tr("природа зафиксирована").to_string()
         } else if g.twilight_by_moves {
             // Обратный отсчёт уже показан крупным таймером выше —
             // подпись только называет событие, без дублирования времени.
@@ -5816,7 +5834,9 @@ impl App {
         );
         y += 72.0;
 
-        let frac = if g.trans > 0.0 {
+        let frac = if !g.twilight_on() {
+            0.0
+        } else if g.trans > 0.0 {
             1.0 - g.trans
         } else if g.twilight_by_moves {
             (g.move_left / g.move_time_limit.max(0.1)).clamp(0.0, 1.0)
@@ -6588,10 +6608,17 @@ impl App {
         } else {
             "time"
         };
+        let nature = match g.nature {
+            Nature::Hybrid => "hybrid",
+            Nature::Chess => "chess",
+            Nature::Checkers => "checkers",
+        };
         format!(
             "version=1
 \
 mode={mode}
+\
+nature={nature}
 \
 difficulty={diff}
 \
@@ -6707,6 +6734,12 @@ net_host_black={}
         };
         // Правила: собираем структурой, чтобы не дублировать проверки диапазонов.
         let mut rules = rulecode::Rules::from_game(&self.game);
+        rules.nature = match get("nature").unwrap_or("") {
+            "chess" => Nature::Chess,
+            "checkers" => Nature::Checkers,
+            "hybrid" => Nature::Hybrid,
+            _ => rules.nature,
+        };
         if let Some(v) = get("phase_mode") {
             rules.twilight_by_moves = v == "by_moves";
             rules.auto_phase = v == "auto";
@@ -7353,8 +7386,48 @@ net_host_black={}
         }
 
 
-        // правая колонка: правила партии и их код для обмена
+        // правая колонка: режим игры, правила партии и их код для обмена
         let mut ry = top - off;
+        // Режим игры: гибрид (сумерки) или одна классическая игра.
+        // Три кнопки в один ряд — переключение одним нажатием.
+        group_title(painter, right_x, ry, "Режим игры", pal.accent);
+        ry += 17.0;
+        let nature_w = (right_w - 2.0 * 6.0) / 3.0;
+        for (i, nature) in [Nature::Hybrid, Nature::Chess, Nature::Checkers]
+            .iter()
+            .enumerate()
+        {
+            let rect = Rect::from_min_size(
+                Pos2::new(right_x + i as f32 * (nature_w + 6.0), ry),
+                Vec2::new(nature_w, 30.0),
+            );
+            let label = match nature {
+                Nature::Hybrid => "Гибрид",
+                Nature::Chess => "Шахматы",
+                Nature::Checkers => "Шашки",
+            };
+            if chip(ui, rect, label, self.game.nature == *nature, &pal)
+                && self.game.nature != *nature
+            {
+                self.game.set_nature(*nature);
+                self.demo.set_nature(*nature);
+            }
+        }
+        ry += 36.0;
+        let nature_hint = if self.game.nature == Nature::Hybrid {
+            "Сумерки: природа фигур меняется по ходу партии."
+        } else {
+            "Классическая игра без смены природы; настройки смены фаз неактивны."
+        };
+        text_fit(
+            painter,
+            Pos2::new(right_x, ry),
+            nature_hint,
+            right_w,
+            10.5,
+            alpha(pal.text_dim, 0.95),
+        );
+        ry += 26.0;
         group_title(painter, right_x, ry, "Правила партии", pal.accent);
         ry += 17.0;
         text(

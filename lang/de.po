@@ -1535,3 +1535,6 @@ msgstr "Mit Host verbinden"
 
 msgid "Я хост. Ждать соперника"
 msgstr "Ich bin Host. Auf Gegner warten"
+
+msgid "Вместо адреса можно ввести «{last}» — если маска 255.255.255.0"
+msgstr "Statt der Adresse genügt „{last}“ — bei Maske 255.255.255.0"

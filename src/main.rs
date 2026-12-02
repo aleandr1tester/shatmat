@@ -7837,9 +7837,39 @@ impl App {
     }
 
     /// Разобрать поле подключения: адрес, ID или код приглашения.
+    /// Последний октет своего адреса: «185» для 192.168.10.185.
+    fn short_last_octet(&self) -> Option<u8> {
+        let own: std::net::Ipv4Addr = self.local_ip.as_deref()?.parse().ok()?;
+        Some(own.octets()[3])
+    }
+
+    /// Короткий адрес для своей сети: «185» → 192.168.10.185:47771.
+    ///
+    /// Берём три октета своего адреса и подставляем введённый последний —
+    /// так работает при маске 255.255.255.0, то есть почти во всех домашних
+    /// сетях. При другой маске прямое подключение не удастся, и игрок просто
+    /// введёт полный адрес или код приглашения.
+    fn short_addr(&self, raw: &str) -> Option<std::net::SocketAddr> {
+        if raw.is_empty() || raw.len() > 3 || !raw.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        let last: u8 = raw.parse().ok()?;
+        let own: std::net::Ipv4Addr = self.local_ip.as_deref()?.parse().ok()?;
+        let o = own.octets();
+        Some(std::net::SocketAddr::from((
+            std::net::Ipv4Addr::new(o[0], o[1], o[2], last),
+            net::TCP_PORT,
+        )))
+    }
+
     fn net_route_connect(&mut self) {
         let raw = self.net_addr_input.trim().to_string();
         if raw.is_empty() {
+            return;
+        }
+        // «185» вместо полного адреса — короткий путь для своей сети.
+        if let Some(addr) = self.short_addr(&raw) {
+            self.net_connect_addr(addr);
             return;
         }
         let Some(code) = normalize_code(&raw) else {
@@ -8237,7 +8267,24 @@ impl App {
                     11.0,
                     alpha(cur.text_dim, 0.9),
                 );
-                y += 16.0 + 14.0;
+                y += 16.0;
+                // Домашняя сеть обычно /24: тогда хватает последнего октета.
+                if let Some(last) = self.short_last_octet() {
+                    let hint = i18n::trf(
+                        "Вместо адреса можно ввести «{last}» — если маска 255.255.255.0",
+                        &[("last", &last.to_string())],
+                    );
+                    text_fit(
+                        cp,
+                        Pos2::new(card.left() + pad, vy(y)),
+                        &hint,
+                        w - 30.0,
+                        11.0,
+                        alpha(cur.text_dim, 0.75),
+                    );
+                    y += 15.0;
+                }
+                y += 14.0;
 
                 // приветствие — единственное сообщение до начала партии
                 text(

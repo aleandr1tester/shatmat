@@ -417,6 +417,11 @@ pub struct Game {
     /// Превращение в бою завершает ход (по умолчанию включено). Выключено —
     /// дамка продолжает серию взятий.
     pub promotion_ends_chain: bool,
+    /// «Тронул — ходи»: выбранную фигуру нельзя отменить, если у неё есть ходы.
+    pub touch_move: bool,
+    /// Ключи позиций партии: нужны для правила троекратного повторения.
+    /// В сетевое состояние не входят — это память конкретной стороны.
+    pub position_history: Vec<u64>,
     /// Длина шахматной фазы в полных ходах (1–8), режим «по ходам».
     pub chess_moves: u8,
     /// Длина шашечной фазы в полных ходах (1–8), режим «по ходам».
@@ -525,6 +530,8 @@ impl Game {
             capture_forward_only: false,
             no_move_loss: true,
             promotion_ends_chain: true,
+            touch_move: false,
+            position_history: Vec::new(),
             // Турнир ИИ (--arena) показал: 6/4 даёт ровный баланс цветов
             // и примерно равные доли мата и взятого короля.
             chess_moves: 6,
@@ -706,6 +713,89 @@ impl Game {
             .count()
     }
 
+    /// Полуходы, где не было взятий и двигались только дамки.
+    ///
+    /// Русские шашки: 15 ходов каждой стороны без взятий и без хода простой
+    /// шашкой — ничья. Считаем именно «тихие» ходы дамок.
+    pub fn quiet_king_plies(&self) -> usize {
+        self.history
+            .iter()
+            .rev()
+            .take_while(|m| m.captured.is_none() && m.damka)
+            .count()
+    }
+
+    /// Запоминает позицию после хода — для правила троекратного повторения.
+    ///
+    /// Храним только последние 64 ключа: для повтора этого с запасом хватает,
+    /// а память не растёт в долгой партии.
+    fn remember_position(&mut self) {
+        self.position_history.push(self.position_key());
+        if self.position_history.len() > 64 {
+            self.position_history.remove(0);
+        }
+    }
+
+    /// Сколько раз текущая позиция уже встречалась в партии.
+    pub fn repetition_count(&self) -> usize {
+        let key = self.position_key();
+        self.position_history.iter().filter(|k| **k == key).count()
+    }
+
+    /// Дамки и простые стороны в шашках.
+    fn kings_men(&self, side: Side) -> (usize, usize) {
+        let (mut kings, mut men) = (0, 0);
+        for row in &self.board {
+            for cell in row {
+                if let Some(p) = cell {
+                    if p.side == side {
+                        if p.crowned {
+                            kings += 1;
+                        } else {
+                            men += 1;
+                        }
+                    }
+                }
+            }
+        }
+        (kings, men)
+    }
+
+    /// Ключ позиции для правила повторения: доска, ход и фаза.
+    ///
+    /// Хеш не криптографический — он нужен только для сравнения позиций
+    /// между собой. Совпадение считается повтором, коллизии редки настолько,
+    /// что на партию их влияния нет.
+    pub fn position_key(&self) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        let mut mix = |v: u64| {
+            h ^= v;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        };
+        for row in &self.board {
+            for cell in row {
+                let v = match cell {
+                    None => 0,
+                    Some(p) => {
+                        (1 + p.kind as u64)
+                            + 8 * (p.side as u64)
+                            + 16 * (p.crowned as u64)
+                    }
+                };
+                mix(v);
+            }
+        }
+        mix(match self.turn {
+            Side::White => 1,
+            Side::Black => 2,
+        });
+        mix(match self.phase {
+            Phase::Chess => 3,
+            Phase::Checkers => 4,
+        });
+        h
+    }
+
     /// Король стороны под боем: соперник может взять его следующим ходом.
     pub fn king_under_attack(&self, side: Side) -> bool {
         if self.phase != Phase::Checkers {
@@ -800,11 +890,11 @@ impl Game {
     /// Игрок держит фигуру в последние 5 секунд до смены — таймер замирает,
     /// чтобы ход успел завершиться и его результат был виден до смены игры.
     pub fn grace_hold(&self) -> bool {
-        !self.is_over()
-            && !self.paused
-            && self.trans == 0.0
-            && self.selected.is_some()
-            && self.active_left() <= GRACE_SECS
+        // Раньше пауза давалась за сам факт выбранной фигуры. Это позволяло
+        // тянуть время: выбрать фигуру заранее и держать её, пока противник
+        // думает. Теперь ход применяется сразу, а анимацию и серию взятий
+        // tick учитывает сам, поэтому отдельная пауза не нужна.
+        false
     }
 
     /// Сколько фигур у стороны, включая короля.
@@ -1217,6 +1307,16 @@ impl Game {
     /// Если ходов нет (чужая фигура, пустая клетка, заблокирована), выбор
     /// снимается: клик по пустому полю должен не «залипать», а сбрасывать.
     pub fn select(&mut self, sq: Square) {
+        // «Тронул — ходи»: пока выбрана фигура с ходами, другую не выбрать.
+        if self.touch_move && self.selected.is_some() && self.selected != Some(sq) {
+            let current = self.selected;
+            let keep = current
+                .map(|c| !self.moves_for(c).is_empty())
+                .unwrap_or(false);
+            if keep {
+                return;
+            }
+        }
         let mv = self.moves_for(sq);
         if mv.is_empty() {
             self.selected = None;
@@ -1232,10 +1332,15 @@ impl Game {
     /// В серии (`chain`) снимать нельзя: фигура обязана продолжить бить,
     /// и подсветка должна остаться.
     pub fn deselect(&mut self) {
-        if self.chain.is_none() {
-            self.selected = None;
-            self.legal.clear();
+        if self.chain.is_some() {
+            return;
         }
+        // «Тронул — ходи»: если у выбранной фигуры есть ходы, снять выбор нельзя.
+        if self.touch_move && self.selected.is_some() && !self.legal.is_empty() {
+            return;
+        }
+        self.selected = None;
+        self.legal.clear();
     }
 
     /// Ходы конкретной фигуры — для подсветки после клика.
@@ -1529,6 +1634,7 @@ impl Game {
         self.chain = None;
         self.passes = 0;
         self.turn = self.turn.other();
+        self.remember_position();
         self.refresh_status();
         self.arm_move_twilight();
     }
@@ -1624,17 +1730,30 @@ impl Game {
         if self.paused || self.is_over() || self.pending_promotion.is_some() {
             return;
         }
-        // Затяжная партия без взятий — ничья: перебор вариантов исчерпан,
-        // и даже в классике это честный исход.
-        if self.nature == Nature::Checkers
-            && self.no_capture_plies() >= self.draw_plies
-            && !self.is_over()
-        {
-            self.status = Status::Draw {
-                reason: "нет взятий".into(),
+        // Классические шашки: канонические ничьи.
+        if self.nature == Nature::Checkers && !self.is_over() {
+            let (wk, wm) = self.kings_men(Side::White);
+            let (bk, bm) = self.kings_men(Side::Black);
+            let no_cap = self.no_capture_plies();
+            let only_kings = wm == 0 && bm == 0;
+            let three_vs_one = only_kings && ((wk == 3 && bk == 1) || (wk == 1 && bk == 3));
+            let one_vs_one = only_kings && wk == 1 && bk == 1;
+            let reason = if (three_vs_one || one_vs_one) && no_cap >= 30 {
+                Some("дамки против дамки")
+            } else if self.quiet_king_plies() >= 30 {
+                Some("15 ходов без взятий")
+            } else if self.repetition_count() >= 3 {
+                Some("троекратное повторение")
+            } else {
+                None
             };
-            self.end_turn();
-            return;
+            if let Some(reason) = reason {
+                self.status = Status::Draw {
+                    reason: reason.into(),
+                };
+                self.end_turn();
+                return;
+            }
         }
         // Классические шашки: нечем ходить — поражение, а не пропуск.
         if self.nature == Nature::Checkers

@@ -2805,6 +2805,12 @@ impl App {
         if self.net_host_black {
             flags |= 2;
         }
+        if self.game.promotion_ends_chain {
+            flags |= 4;
+        }
+        if self.game.touch_move {
+            flags |= 8;
+        }
         flags
     }
 
@@ -2994,6 +3000,8 @@ impl App {
                         peer_settings & 2 != 0
                     };
                     self.net_host_black = host_black;
+        self.game.promotion_ends_chain = peer_settings & 4 != 0;
+        self.game.touch_move = peer_settings & 8 != 0;
                     self.net_is_host = role == net::Role::Host;
                     let my_side = if role == net::Role::Host {
                         if host_black {
@@ -6681,6 +6689,10 @@ king_escape={}
 \
 capture_forward={}
 \
+promotion_ends={}
+\
+touch_move={}
+\
 anim={}
 \
 pulse={}
@@ -6721,6 +6733,8 @@ net_host_black={}
             on(g.max_chain),
             on(g.king_escape),
             on(g.capture_forward_only),
+            on(g.promotion_ends_chain),
+            on(g.touch_move),
             g.move_anim_secs,
             on(self.pulse_on),
             self.font_index,
@@ -6792,6 +6806,8 @@ net_host_black={}
         rules.max_chain = flag("max_chain", rules.max_chain);
         rules.king_escape = flag("king_escape", rules.king_escape);
         rules.capture_forward_only = flag("capture_forward", rules.capture_forward_only);
+        rules.promotion_ends_chain = flag("promotion_ends", rules.promotion_ends_chain);
+        self.game.touch_move = flag("touch_move", self.game.touch_move);
         rules.apply(&mut self.game);
         self.demo = lobby_demo_game(self.game.nature);
         rules.apply(&mut self.demo);
@@ -7888,6 +7904,23 @@ net_host_black={}
             Pos2::new(right_x, ry + 68.0),
             Vec2::new((right_w - 8.0) * 0.5, 28.0),
         );
+        // «Тронул — ходи» — в одной строке с направлением боя.
+        let touch_chip = Rect::from_min_size(
+            Pos2::new(right_x + (right_w - 8.0) * 0.5 + 8.0, ry + 68.0),
+            Vec2::new((right_w - 8.0) * 0.5, 28.0),
+        );
+        let touch_label = if self.game.touch_move {
+            "Тронул — ходи: да"
+        } else {
+            "Тронул — ходи: нет"
+        };
+        if nature == Nature::Checkers {
+            if chip(ui, touch_chip, touch_label, self.game.touch_move, &pal) {
+                self.game.touch_move = !self.game.touch_move;
+            }
+        } else {
+            chip_off(painter, touch_chip, touch_label, &pal);
+        }
         let forward_label = if self.game.capture_forward_only {
             "Бить только вперёд: да"
         } else {

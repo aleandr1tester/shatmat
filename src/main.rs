@@ -6806,7 +6806,7 @@ net_host_black={}
         rules.max_chain = flag("max_chain", rules.max_chain);
         rules.king_escape = flag("king_escape", rules.king_escape);
         rules.capture_forward_only = flag("capture_forward", rules.capture_forward_only);
-        rules.promotion_ends_chain = flag("promotion_ends", rules.promotion_ends_chain);
+        self.game.promotion_ends_chain = flag("promotion_ends", self.game.promotion_ends_chain);
         self.game.touch_move = flag("touch_move", self.game.touch_move);
         rules.apply(&mut self.game);
         self.demo = lobby_demo_game(self.game.nature);

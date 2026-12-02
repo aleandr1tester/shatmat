@@ -3725,7 +3725,7 @@ mod tests {
         // Повреждённые данные отклоняются.
         // Последний байт — природа партии, он необязателен (старые сборки
         // его не присылают), поэтому для проверки отрезаем два байта.
-        assert!(!back.import_state(&data[..data.len() - 4]));
+        assert!(!back.import_state(&data[..data.len() - 5]));
         assert!(!back.import_state(b"XXXX"));
     }
 

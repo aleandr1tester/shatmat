@@ -6170,7 +6170,16 @@ impl App {
         // («по ходам») или диапазон автосмены. Ряд «ритм текущей фазы» убран:
         // он дублировал настройки и позволял бесконечно откладывать сумерки,
         // перезапуская отсчёт кликом.
-        let setup_h = if g.twilight_by_moves {
+        // Упрощённые шахматы живут без фаз и сумерек, поэтому карточка
+        // правил у них своя.
+        let classic_chess = g.nature == Nature::Chess;
+        let setup_h = if classic_chess {
+            if rules_open {
+                152.0
+            } else {
+                38.0
+            }
+        } else if g.twilight_by_moves {
             if rules_open {
                 152.0
             } else {
@@ -6395,7 +6404,7 @@ impl App {
             painter,
             Pos2::new(x + setup_pad, setup_top + head_dy),
             Align2::LEFT_TOP,
-            if g.twilight_by_moves {
+            if classic_chess || g.twilight_by_moves {
                 "ПРАВИЛА ПАРТИИ"
             } else {
                 "АВТОСМЕНА СУМЕРЕК"
@@ -6403,7 +6412,7 @@ impl App {
             9.5,
             alpha(cur.text_dim, 0.9),
         );
-        if g.twilight_by_moves {
+        if classic_chess || g.twilight_by_moves {
             // Ссылка «скрыть/показать» рядом с заголовком карточки.
             let link_label = if rules_open { "скрыть" } else { "показать" };
             let link_txt = i18n::tr_owned(link_label.to_string());
@@ -6447,6 +6456,30 @@ impl App {
                 },
             );
             if rules_open {
+                let txt_a = if classic_chess { 0.0 } else { 0.9 };
+                if classic_chess {
+                    let lines: [&str; 4] = [
+                        "Мат завершает партию, пат — ничья.",
+                        if g.promotion_choice {
+                            "Превращение пешки: игрок сам выбирает фигуру."
+                        } else {
+                            "Превращение пешки: всегда в ферзя."
+                        },
+                        "Рокировки и взятия на проходе нет — это упрощённые правила XV века.",
+                        "Ничьих по ФИДЕ нет: только мёртвые позиции, например король против короля.",
+                    ];
+                    for (i, line) in lines.iter().enumerate() {
+                        text_fit(
+                            painter,
+                            Pos2::new(x + setup_pad, setup_top + 38.0 + i as f32 * 18.0),
+                            line,
+                            setup_w,
+                            10.5,
+                            alpha(cur.text_dim, 0.9),
+                        );
+                    }
+                }
+
                 // Что означает фаза и как она меняется в этой партии.
                 text_fit(
                     painter,
@@ -6460,7 +6493,7 @@ impl App {
                     ),
                     setup_w,
                     10.5,
-                    alpha(cur.text_dim, 0.9),
+                    alpha(cur.text_dim, txt_a),
                 );
                 text_fit(
                     painter,
@@ -6468,7 +6501,7 @@ impl App {
                     "Оба знают, сколько ходов осталось до смены природы.",
                     setup_w,
                     10.5,
-                    alpha(cur.text_dim, 0.9),
+                    alpha(cur.text_dim, txt_a),
                 );
                 divider(painter, x + setup_pad, setup_top + 75.5, setup_w, cur.text_dim);
                 // Подробная памятка: то же, что блок пояснений в настройках.
@@ -6501,7 +6534,7 @@ impl App {
                         line,
                         setup_w,
                         10.5,
-                        alpha(cur.text_dim, 0.9),
+                        alpha(cur.text_dim, txt_a),
                     );
                 }
             }

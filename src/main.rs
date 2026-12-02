@@ -8282,6 +8282,56 @@ impl App {
                 }
                 y += 14.0;
 
+                // подключение: адрес, ID или код приглашения — и ожидание
+                // соперника в одном ряду, кнопки — у правого края
+                text(
+                    cp,
+                    Pos2::new(card.left() + pad, vy(y)),
+                    Align2::LEFT_TOP,
+                    "ПОДКЛЮЧЕНИЕ",
+                    9.0,
+                    alpha(cur.text_dim, 0.75),
+                );
+                y += 16.0;
+                // Кнопки под свои подписи целиком: поле ввода отдаёт им ширину,
+                // его самого хватает на адрес или код приглашения.
+                let btn_gap = 8.0;
+                let btn_w = (w - btn_gap) * 0.5;
+                let go = Rect::from_min_size(
+                    Pos2::new(card.left() + pad, vy(y) + 1.0),
+                    Vec2::new(btn_w, 28.0),
+                );
+                if button(ui, go, "Подключиться к хосту", false, &cur, 11.5) {
+                    self.net_route_connect();
+                }
+                let wait_btn = Rect::from_min_size(
+                    Pos2::new(card.left() + pad + btn_w + btn_gap, vy(y) + 1.0),
+                    Vec2::new(btn_w, 28.0),
+                );
+                if hosting {
+                    if button(ui, wait_btn, "Отменить ожидание", true, &cur, 11.5) {
+                        if let Some(n) = self.net.as_mut() {
+                            n.cancel_hosting();
+                        }
+                        self.net_status.clear();
+                    }
+                } else if button(ui, wait_btn, "Я хост. Ждать соперника", true, &cur, 11.5) {
+                    self.net_left = false;
+                    let flags = self.net_settings_flags();
+                    if let Some(n) = self.net.as_mut() {
+                        n.set_settings(flags);
+                        n.host();
+                    }
+                    self.net_status = match &self.local_ip {
+                        Some(ip) => i18n::trf(
+                            "Ждём соперника: {ip} — пусть введёт этот адрес",
+                            &[("ip", ip)],
+                        ),
+                        None => i18n::tr("Ждём соперника…").to_string(),
+                    };
+                }
+                y += 30.0 + 6.0;
+
                 // игроки рядом
                 text(
                     cp,
@@ -8396,56 +8446,6 @@ impl App {
                     .hint_text(i18n::tr("короткое сообщение сопернику"));
                 ui.put(greet_rect.shrink(6.0), greet);
                 y += 60.0 + 14.0;
-
-                // подключение: адрес, ID или код приглашения — и ожидание
-                // соперника в одном ряду, кнопки — у правого края
-                text(
-                    cp,
-                    Pos2::new(card.left() + pad, vy(y)),
-                    Align2::LEFT_TOP,
-                    "ПОДКЛЮЧЕНИЕ",
-                    9.0,
-                    alpha(cur.text_dim, 0.75),
-                );
-                y += 16.0;
-                // Кнопки под свои подписи целиком: поле ввода отдаёт им ширину,
-                // его самого хватает на адрес или код приглашения.
-                let btn_gap = 8.0;
-                let btn_w = (w - btn_gap) * 0.5;
-                let go = Rect::from_min_size(
-                    Pos2::new(card.left() + pad, vy(y) + 1.0),
-                    Vec2::new(btn_w, 28.0),
-                );
-                if button(ui, go, "Подключиться к хосту", false, &cur, 11.5) {
-                    self.net_route_connect();
-                }
-                let wait_btn = Rect::from_min_size(
-                    Pos2::new(card.left() + pad + btn_w + btn_gap, vy(y) + 1.0),
-                    Vec2::new(btn_w, 28.0),
-                );
-                if hosting {
-                    if button(ui, wait_btn, "Отменить ожидание", true, &cur, 11.5) {
-                        if let Some(n) = self.net.as_mut() {
-                            n.cancel_hosting();
-                        }
-                        self.net_status.clear();
-                    }
-                } else if button(ui, wait_btn, "Я хост. Ждать соперника", true, &cur, 11.5) {
-                    self.net_left = false;
-                    let flags = self.net_settings_flags();
-                    if let Some(n) = self.net.as_mut() {
-                        n.set_settings(flags);
-                        n.host();
-                    }
-                    self.net_status = match &self.local_ip {
-                        Some(ip) => i18n::trf(
-                            "Ждём соперника: {ip} — пусть введёт этот адрес",
-                            &[("ip", ip)],
-                        ),
-                        None => i18n::tr("Ждём соперника…").to_string(),
-                    };
-                }
-                y += 30.0 + 6.0;
 
                 if !self.net_status.is_empty() {
                     text_fit(

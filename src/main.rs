@@ -5822,7 +5822,7 @@ impl App {
         } else if !g.twilight_on() {
             // Диагностика режимов без сумерек: сколько ходов и что блокирует ввод.
             i18n::trf(
-                "ходов: {n} · s{st} p{pa} o{ov} f{fp} r{rv} ch{ch} pp{pp}",
+                "ходов: {n} · s{st} p{pa} o{ov} f{fp} r{rv} ch{ch} pp{pp} mtp{mtp}",
                 &[
                     ("n", &g.all_moves().len().to_string()),
                     ("st", if self.started { "1" } else { "0" }),
@@ -5832,6 +5832,7 @@ impl App {
                     ("rv", if self.review { "1" } else { "0" }),
                     ("ch", if g.chain.is_some() { "1" } else { "0" }),
                     ("pp", if g.pending_promotion.is_some() { "1" } else { "0" }),
+                    ("mtp", if g.move_twilight_pending { "1" } else { "0" }),
                 ],
             )
         } else if g.twilight_by_moves {

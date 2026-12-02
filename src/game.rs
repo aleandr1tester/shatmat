@@ -767,11 +767,11 @@ impl Game {
     /// игрок успевает сделать лишний ход в старой фазе, и счётчик
     /// «смена через N ходов» перестаёт быть правдой.
     pub fn twilight_pause(&self) -> bool {
-        self.move_twilight_pending && self.trans == 0.0 && !self.is_over()
+        self.twilight_on() && self.move_twilight_pending && self.trans == 0.0 && !self.is_over()
     }
 
     pub fn twilight_pending(&self) -> bool {
-        self.trans == 0.0 && self.phase_left <= 0.0 && !self.is_over()
+        self.twilight_on() && self.trans == 0.0 && self.phase_left <= 0.0 && !self.is_over()
     }
 
     /// Остаток таймера текущего режима: фаза по времени или часы хода.
@@ -1123,7 +1123,8 @@ impl Game {
         if self.twilight_by_moves {
             self.move_left = self.move_time_limit;
         }
-        if !self.twilight_by_moves
+        if !self.twilight_on()
+            || !self.twilight_by_moves
             || self.is_over()
             || self.trans > 0.0
             || self.chain.is_some()

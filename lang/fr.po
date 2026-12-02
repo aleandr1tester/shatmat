@@ -1552,3 +1552,6 @@ msgstr "échecs simplifiés du XVe siècle"
 
 msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
 msgstr "Échecs simplifiés du XVe siècle : sans changement de nature, sans roque ni prise en passant."
+
+msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
+msgstr "Crépuscule : la nature des pièces change en cours de partie ; le mode a ses propres règles."

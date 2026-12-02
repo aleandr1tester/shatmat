@@ -208,7 +208,7 @@ impl Nature {
     /// Подпись для панели: заголовок природы.
     pub fn label_ru(self) -> &'static str {
         match self {
-            Nature::Hybrid => crate::i18n::tr("ГИБРИД"),
+            Nature::Hybrid => crate::i18n::tr("СУМЕРКИ"),
             Nature::Chess => crate::i18n::tr("ШАХМАТЫ"),
             Nature::Checkers => crate::i18n::tr("ШАШКИ"),
         }
@@ -217,7 +217,7 @@ impl Nature {
     /// Подпись строчными — для строк «природа: …» в логах и подсказках.
     pub fn one_ru(self) -> &'static str {
         match self {
-            Nature::Hybrid => crate::i18n::tr("гибрид"),
+            Nature::Hybrid => crate::i18n::tr("сумерки"),
             Nature::Chess => crate::i18n::tr("упрощённые шахматы XV века"),
             Nature::Checkers => crate::i18n::tr("только шашки · русские 8×8"),
         }

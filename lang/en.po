@@ -1552,3 +1552,6 @@ msgstr "simplified 15th-century chess"
 
 msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
 msgstr "Simplified 15th-century chess: no nature change, no castling and no en passant."
+
+msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
+msgstr "Twilight: the nature of the pieces changes during the game; the mode has its own rules."

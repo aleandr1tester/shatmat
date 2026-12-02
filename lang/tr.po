@@ -1552,3 +1552,6 @@ msgstr "15. yüzyıl sadeleştirilmiş satrancı"
 
 msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
 msgstr "15. yüzyıl sadeleştirilmiş satrancı: doğa değişimi yok, rok ve geçerken alma yok."
+
+msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
+msgstr "Alacakaranlık: taşların doğası oyun boyunca değişir; modun kendi kuralları vardır."

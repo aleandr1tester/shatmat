@@ -7489,7 +7489,7 @@ net_host_black={}
                 Vec2::new(nature_w, 30.0),
             );
             let label = match nature {
-                Nature::Hybrid => "Гибрид",
+                Nature::Hybrid => "Сумерки",
                 Nature::Chess => "Шахматы",
                 Nature::Checkers => "Шашки",
             };
@@ -7505,7 +7505,7 @@ net_host_black={}
         }
         ry += 36.0;
         let nature_hint = match self.game.nature {
-            Nature::Hybrid => "Сумерки: природа фигур меняется по ходу партии.",
+            Nature::Hybrid => "Сумерки: природа фигур меняется по ходу партии, у режима свои правила.",
             Nature::Chess => "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе.",
             Nature::Checkers => {
                 "Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают."

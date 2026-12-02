@@ -408,6 +408,9 @@ pub struct Game {
     pub max_chain: bool,
     /// Король под боем может уйти вместо обязательного взятия.
     pub king_escape: bool,
+    /// Простые шашки бьют только вперёд (вариант для классических шашек);
+    /// false — бьют в любую сторону, как в русских.
+    pub capture_forward_only: bool,
     /// Длина шахматной фазы в полных ходах (1–8), режим «по ходам».
     pub chess_moves: u8,
     /// Длина шашечной фазы в полных ходах (1–8), режим «по ходам».
@@ -511,6 +514,7 @@ impl Game {
             crown_non_pawns: true,
             max_chain: true,
             king_escape: true,
+            capture_forward_only: false,
             // Турнир ИИ (--arena) показал: 6/4 даёт ровный баланс цветов
             // и примерно равные доли мата и взятого короля.
             chess_moves: 6,
@@ -2035,6 +2039,8 @@ impl Game {
         // Добавлено в 0.24.0: природа партии. Старые сборки читают состояние
         // без хвоста (у них остаётся гибрид), новые понимают и старый формат.
         b.push(self.nature.as_u8());
+        // Добавлено в 0.24.0: «бить только вперёд».
+        b.push(self.capture_forward_only as u8);
         b
     }
 
@@ -2050,6 +2056,7 @@ impl Game {
         };
         self.phase = st.phase;
         self.nature = st.nature;
+        self.capture_forward_only = st.capture_forward_only;
         self.turn = st.turn;
         self.board = st.board;
         self.twilight_by_moves = st.twilight_by_moves;
@@ -2394,6 +2401,10 @@ impl Game {
             }
         } else {
             for (dx, dy) in DIAG {
+                // Опция «бить только вперёд»: назад простая шашка не бьёт.
+                if self.capture_forward_only && dy != p.side.forward() {
+                    continue;
+                }
                 let (vx, vy) = (f + dx, r + dy);
                 let (lx, ly) = (f + 2 * dx, r + 2 * dy);
                 if !self.inb(lx, ly) {
@@ -2918,6 +2929,7 @@ fn unpack_sq(b: u8) -> Option<Square> {
 struct GameStateData {
     phase: Phase,
     nature: Nature,
+    capture_forward_only: bool,
     turn: Side,
     twilight_by_moves: bool,
     auto_phase: bool,
@@ -3091,9 +3103,11 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         .get(i + 6)
         .map(|b| Nature::from_u8(*b))
         .unwrap_or(Nature::Hybrid);
+    let capture_forward_only = d.get(i + 7).map(|b| *b != 0).unwrap_or(false);
     Some(GameStateData {
         phase,
         nature,
+        capture_forward_only,
         turn,
         twilight_by_moves: flags[0] != 0,
         auto_phase: flags[1] != 0,

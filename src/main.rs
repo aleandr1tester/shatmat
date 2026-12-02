@@ -6673,6 +6673,8 @@ max_chain={}
 \
 king_escape={}
 \
+capture_forward={}
+\
 anim={}
 \
 pulse={}
@@ -6712,6 +6714,7 @@ net_host_black={}
             on(g.crown_non_pawns),
             on(g.max_chain),
             on(g.king_escape),
+            on(g.capture_forward_only),
             g.move_anim_secs,
             on(self.pulse_on),
             self.font_index,
@@ -6782,6 +6785,7 @@ net_host_black={}
         rules.crown_non_pawns = flag("crown_non_pawns", rules.crown_non_pawns);
         rules.max_chain = flag("max_chain", rules.max_chain);
         rules.king_escape = flag("king_escape", rules.king_escape);
+        rules.capture_forward_only = flag("capture_forward", rules.capture_forward_only);
         rules.apply(&mut self.game);
         self.demo = lobby_demo_game(self.game.nature);
         rules.apply(&mut self.demo);
@@ -7800,7 +7804,21 @@ net_host_black={}
         ) {
             self.game.king_escape = !self.game.king_escape;
         }
-        ry += 70.0;
+        let forward_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+        if chip(
+            ui,
+            forward_chip,
+            if self.game.capture_forward_only {
+                "Бить только вперёд: да"
+            } else {
+                "Бить только вперёд: нет"
+            },
+            self.game.capture_forward_only,
+            &pal,
+        ) {
+            self.game.capture_forward_only = !self.game.capture_forward_only;
+        }
+        ry += 34.0;
         text_fit(
             painter,
             Pos2::new(right_x, ry),
@@ -9484,6 +9502,8 @@ net_host_black={}
     /// Окно «Логи партий»: список файлов из `logs` и `logs/demo`.
     fn paint_logs(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(170));
+        // Модальный щит: без него клики проходили сквозь окно в настройки под ним.
+        ui.interact(layout.full, ui.id().with("logs_shield"), Sense::click());
         // Высота подобрана под 10 строк списка: остальное прокручивается.
         let card = Rect::from_center_size(layout.full.center(), Vec2::new(760.0, 476.0));
         self.logs_rect = card;

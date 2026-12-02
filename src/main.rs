@@ -8017,7 +8017,9 @@ impl App {
         let view_h = content_h.min(view_max);
         let max_off = (content_h - view_h).max(0.0);
         // Нижнего ряда под «Закрыть» больше нет: кнопка ушла в шапку.
-        let card_h = pad + title_h + gap + view_h + pad;
+        // Нижнее поле чуть больше `pad`: у заголовка сверху есть вынос шрифта,
+        // и без этой добавки низ выглядел поджатым относительно верха.
+        let card_h = pad + title_h + gap + view_h + pad + 5.0;
         let half = card_h * 0.5;
         let mut cy = layout.board.center().y;
         let lo = layout.full.top() + 20.0 + half;
@@ -8036,9 +8038,11 @@ impl App {
             Color32::from_rgb(22, 20, 30),
             Stroke::new(1.0_f32, alpha(cur.accent, 0.25)),
         );
+        // Заголовок: поднимаем на высоту верхнего выноса шрифта, чтобы
+        // визуальный отступ сверху совпадал с отступом снизу (pad).
         text(
             painter,
-            Pos2::new(card.left() + pad, card.top() + pad - 2.0),
+            Pos2::new(card.left() + pad, card.top() + pad - 7.0),
             Align2::LEFT_TOP,
             "СЕТЕВАЯ ИГРА",
             15.0,
@@ -8198,9 +8202,18 @@ impl App {
                 self.net_code_view = invite.clone();
                 // Поле без рамки: сдвигаем на его внутренний отступ, чтобы
                 // текст кода начинался на одной линии с подписью «МОЙ КОД».
+                // Ширину поля считаем по самому коду: так он никогда не
+                // обрезается, а поле не наезжает на соседнее.
                 let code_rect = Rect::from_min_size(
                     Pos2::new(card.left() + pad - 6.0, vy(y)),
-                    Vec2::new(w - 30.0, 30.0),
+                    Vec2::new(
+                        ui.painter()
+                            .layout_no_wrap(invite.clone(), FontId::proportional(14.0), cur.text)
+                            .size()
+                            .x
+                            + 18.0,
+                        30.0,
+                    ),
                 );
                 let code_field = egui::TextEdit::singleline(&mut self.net_code_view)
                     .font(FontId::proportional(14.0))
@@ -8230,11 +8243,25 @@ impl App {
                     ui.ctx().copy_text(invite);
                     self.net_status = i18n::tr("Код скопирован").to_string();
                 }
-                // Поле подключения живёт на одной строке с кодом: справа как раз
-                // остаётся место, а нижний ряд отдан двум кнопкам целиком.
+                // Поле подключения живёт на одной строке с кодом, если справа
+                // остаётся место; на узком окне переезжает на свою строку.
                 let addr_x = card.left() + pad + code_w + 46.0;
-                let addr_w = (card.right() - pad - addr_x).max(120.0);
-                let addr_rect = Rect::from_min_size(Pos2::new(addr_x, vy(y) + 2.0), Vec2::new(addr_w, 26.0));
+                let addr_right = card.right() - pad;
+                let same_row = addr_right - addr_x >= 150.0;
+                if !same_row {
+                    y += 30.0 + 8.0;
+                }
+                let addr_rect = if same_row {
+                    Rect::from_min_size(
+                        Pos2::new(addr_x, vy(y) + 2.0),
+                        Vec2::new(addr_right - addr_x, 26.0),
+                    )
+                } else {
+                    Rect::from_min_size(
+                        Pos2::new(card.left() + pad, vy(y)),
+                        Vec2::new(w, 28.0),
+                    )
+                };
                 rr(
                     cp,
                     addr_rect,
@@ -8248,7 +8275,7 @@ impl App {
                     .frame(false)
                     .hint_text(i18n::tr("IP или код"));
                 ui.put(addr_rect.shrink2(Vec2::new(6.0, 0.0)), addr_field);
-                y += 30.0 + 12.0;
+                y += if same_row { 30.0 + 12.0 } else { 28.0 + 10.0 };
                 // Свой адрес: его достаточно ввести на втором компьютере,
                 // если автоматический поиск не сработал.
                 let addr_text = match &self.local_ip {
@@ -8445,7 +8472,9 @@ impl App {
                     .frame(false)
                     .hint_text(i18n::tr("короткое сообщение сопернику"));
                 ui.put(greet_rect.shrink(6.0), greet);
-                y += 60.0 + 14.0;
+                // Без хвостового отступа: нижнее поле карточки равно верхнему,
+                // его даёт `pad` при расчёте высоты карточки.
+                y += 60.0;
 
                 if !self.net_status.is_empty() {
                     text_fit(

@@ -7466,6 +7466,12 @@ net_host_black={}
         ry += 26.0;
         group_title(painter, right_x, ry, "Правила партии", pal.accent);
         ry += 17.0;
+        // Что применимо в выбранном режиме: превращение — шахматам, правила
+        // шашек — шашкам, смена фаз — только гибриду.
+        let nature = self.game.nature;
+        let phase_ok = nature == Nature::Hybrid;
+        let chess_ok = nature != Nature::Checkers;
+        let checkers_ok = nature != Nature::Chess;
         text(
             painter,
             Pos2::new(right_x, ry),
@@ -7481,11 +7487,16 @@ net_host_black={}
             Pos2::new(right_x + promo_w + 8.0, ry),
             Vec2::new(promo_w, 28.0),
         );
-        if chip(ui, always, "Всегда ферзь", !self.game.promotion_choice, &pal) {
-            self.game.promotion_choice = false;
-        }
-        if chip(ui, choose, "Выбор фигуры", self.game.promotion_choice, &pal) {
-            self.game.promotion_choice = true;
+        if chess_ok {
+            if chip(ui, always, "Всегда ферзь", !self.game.promotion_choice, &pal) {
+                self.game.promotion_choice = false;
+            }
+            if chip(ui, choose, "Выбор фигуры", self.game.promotion_choice, &pal) {
+                self.game.promotion_choice = true;
+            }
+        } else {
+            chip_off(painter, always, "Всегда ферзь", &pal);
+            chip_off(painter, choose, "Выбор фигуры", &pal);
         }
         ry += 36.0;
 
@@ -7504,11 +7515,16 @@ net_host_black={}
             Pos2::new(right_x + mode_w + 8.0, ry),
             Vec2::new(mode_w, 28.0),
         );
-        if chip(ui, by_time_chip, "По времени", !self.game.twilight_by_moves, &pal) {
-            self.game.set_twilight_by_moves(false);
-        }
-        if chip(ui, by_moves_chip, "По ходам", self.game.twilight_by_moves, &pal) {
-            self.game.set_twilight_by_moves(true);
+        if phase_ok {
+            if chip(ui, by_time_chip, "По времени", !self.game.twilight_by_moves, &pal) {
+                self.game.set_twilight_by_moves(false);
+            }
+            if chip(ui, by_moves_chip, "По ходам", self.game.twilight_by_moves, &pal) {
+                self.game.set_twilight_by_moves(true);
+            }
+        } else {
+            chip_off(painter, by_time_chip, "По времени", &pal);
+            chip_off(painter, by_moves_chip, "По ходам", &pal);
         }
         ry += 36.0;
 
@@ -7559,8 +7575,12 @@ net_host_black={}
                         Vec2::new(fw, 26.0),
                     );
                     let label = format!("{n}");
-                    if chip(ui, chip_rect, &label, current == *n, &pal) {
-                        self.game.set_phase_len(phase, *n);
+                    if phase_ok {
+                        if chip(ui, chip_rect, &label, current == *n, &pal) {
+                            self.game.set_phase_len(phase, *n);
+                        }
+                    } else {
+                        chip_off(painter, chip_rect, &label, &pal);
                     }
                 }
                 ry += 15.0 + 26.0 + 8.0;
@@ -7739,88 +7759,146 @@ net_host_black={}
             Pos2::new(right_x + (right_w - 8.0) * 0.5 + 8.0, ry + 34.0),
             Vec2::new((right_w - 8.0) * 0.5, 28.0),
         );
-        if chip(
-            ui,
-            capture_chip,
-            if mandatory {
-                "Взятие: да"
-            } else {
-                "Взятие: нет"
-            },
-            mandatory,
-            &pal,
-        ) {
-            self.game.mandatory_capture = !mandatory;
+        if checkers_ok {
+            if chip(
+                ui,
+                capture_chip,
+                if mandatory {
+                    "Взятие: да"
+                } else {
+                    "Взятие: нет"
+                },
+                mandatory,
+                &pal,
+            ) {
+                self.game.mandatory_capture = !mandatory;
+            }
+        } else {
+            chip_off(
+                painter,
+                capture_chip,
+                if mandatory { "Взятие: да" } else { "Взятие: нет" },
+                &pal,
+            );
         }
-        if chip(
-            ui,
-            icons_chip,
-            if icons {
-                "Иконки: да"
-            } else {
-                "Иконки: нет"
-            },
-            icons,
-            &pal,
-        ) {
-            self.show_checker_icons = !icons;
+        if checkers_ok {
+            if chip(
+                ui,
+                icons_chip,
+                if icons {
+                    "Иконки: да"
+                } else {
+                    "Иконки: нет"
+                },
+                icons,
+                &pal,
+            ) {
+                self.show_checker_icons = !icons;
+            }
+        } else {
+            chip_off(
+                painter,
+                icons_chip,
+                if icons { "Иконки: да" } else { "Иконки: нет" },
+                &pal,
+            );
         }
-        if chip(
-            ui,
-            crown_chip,
-            if crown {
-                "Дамки: все"
-            } else {
-                "Дамки: пешки"
-            },
-            crown,
-            &pal,
-        ) {
-            self.game.crown_non_pawns = !crown;
+        if checkers_ok {
+            if chip(
+                ui,
+                crown_chip,
+                if crown {
+                    "Дамки: все"
+                } else {
+                    "Дамки: пешки"
+                },
+                crown,
+                &pal,
+            ) {
+                self.game.crown_non_pawns = !crown;
+            }
+        } else {
+            chip_off(
+                painter,
+                crown_chip,
+                if crown { "Дамки: все" } else { "Дамки: пешки" },
+                &pal,
+            );
         }
-        if chip(
-            ui,
-            chain_chip,
-            if self.game.max_chain {
-                "Цепочка: максимум"
-            } else {
-                "Цепочка: любая"
-            },
-            self.game.max_chain,
-            &pal,
-        ) {
-            self.game.max_chain = !self.game.max_chain;
+        if checkers_ok {
+            if chip(
+                ui,
+                chain_chip,
+                if self.game.max_chain {
+                    "Цепочка: максимум"
+                } else {
+                    "Цепочка: любая"
+                },
+                self.game.max_chain,
+                &pal,
+            ) {
+                self.game.max_chain = !self.game.max_chain;
+            }
+        } else {
+            chip_off(
+                painter,
+                chain_chip,
+                if self.game.max_chain {
+                    "Цепочка: максимум"
+                } else {
+                    "Цепочка: любая"
+                },
+                &pal,
+            );
         }
-        if chip(
-            ui,
-            escape_chip,
-            if self.game.king_escape {
-                "Король уходит: да"
-            } else {
-                "Король уходит: нет"
-            },
-            self.game.king_escape,
-            &pal,
-        ) {
-            self.game.king_escape = !self.game.king_escape;
+        if checkers_ok {
+            if chip(
+                ui,
+                escape_chip,
+                if self.game.king_escape {
+                    "Король уходит: да"
+                } else {
+                    "Король уходит: нет"
+                },
+                self.game.king_escape,
+                &pal,
+            ) {
+                self.game.king_escape = !self.game.king_escape;
+            }
+        } else {
+            chip_off(
+                painter,
+                escape_chip,
+                if self.game.king_escape {
+                    "Король уходит: да"
+                } else {
+                    "Король уходит: нет"
+                },
+                &pal,
+            );
         }
         // Третья строка настроек шашек: опция про направление взятия.
         let forward_chip = Rect::from_min_size(
             Pos2::new(right_x, ry + 68.0),
             Vec2::new((right_w - 8.0) * 0.5, 28.0),
         );
-        if chip(
-            ui,
-            forward_chip,
-            if self.game.capture_forward_only {
-                "Бить только вперёд: да"
-            } else {
-                "Бить только вперёд: нет"
-            },
-            self.game.capture_forward_only,
-            &pal,
-        ) {
-            self.game.capture_forward_only = !self.game.capture_forward_only;
+        let forward_label = if self.game.capture_forward_only {
+            "Бить только вперёд: да"
+        } else {
+            "Бить только вперёд: нет"
+        };
+        if checkers_ok {
+            if chip(
+                ui,
+                forward_chip,
+                forward_label,
+                self.game.capture_forward_only,
+                &pal,
+            ) {
+                self.game.capture_forward_only = !self.game.capture_forward_only;
+            }
+        } else {
+            chip_off(painter, forward_chip, forward_label, &pal);
         }
         ry += 104.0;
         text_fit(
@@ -11892,6 +11970,30 @@ fn chip(ui: &mut egui::Ui, rect: Rect, label: &str, selected: bool, pal: &Palett
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     resp.clicked()
+}
+
+/// Неактивный чип: тот же вид, но приглушённый и без нажатия.
+///
+/// Нужен для настроек, которые в выбранном режиме ничего не значат: пункт
+/// остаётся на виду (чтобы было понятно, что он есть в гибриде), но нажать
+/// его нельзя, а значение сохраняется и вернётся при смене режима.
+fn chip_off(painter: &egui::Painter, rect: Rect, label: &str, pal: &Palette) {
+    rr(
+        painter,
+        rect,
+        9.0,
+        alpha(Color32::WHITE, 0.02),
+        Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.05)),
+    );
+    let label = i18n::tr_owned(label.to_string());
+    let color = alpha(pal.text_dim, 0.45);
+    let mut galley = painter.layout_no_wrap(label.clone(), FontId::proportional(12.0), color);
+    let max_w = rect.width() - 10.0;
+    if galley.size().x > max_w && max_w > 1.0 {
+        let scaled = (12.0 * max_w / galley.size().x).max(8.0);
+        galley = painter.layout_no_wrap(label, FontId::proportional(scaled), color);
+    }
+    painter.galley(rect.center() - galley.size() * 0.5, galley, color);
 }
 
 /// Маленькая плашка-метка у правого верхнего края (например, «сеть»).

@@ -217,6 +217,7 @@ fn unpack(v: u32) -> Rules {
     Rules {
         nature: Nature::Hybrid,
         capture_forward_only: false,
+            no_move_loss: true,
         no_move_loss: true,
         twilight_by_moves: v & 1 != 0,
         auto_phase: (v >> 1) & 1 != 0,
@@ -470,6 +471,7 @@ mod tests {
         let r = Rules {
             nature: crate::game::Nature::Hybrid,
             capture_forward_only: false,
+            no_move_loss: true,
             twilight_by_moves: true,
             auto_phase: false,
             chess_len: 20.0,
@@ -516,6 +518,7 @@ mod tests {
             Rules {
             nature: crate::game::Nature::Hybrid,
             capture_forward_only: false,
+            no_move_loss: true,
                 twilight_by_moves: false,
                 auto_phase: false,
                 chess_len: 5.0,
@@ -533,6 +536,7 @@ mod tests {
             Rules {
             nature: crate::game::Nature::Hybrid,
             capture_forward_only: false,
+            no_move_loss: true,
                 twilight_by_moves: true,
                 auto_phase: true,
                 chess_len: 60.0,
@@ -550,6 +554,7 @@ mod tests {
             Rules {
             nature: crate::game::Nature::Hybrid,
             capture_forward_only: false,
+            no_move_loss: true,
                 twilight_by_moves: false,
                 auto_phase: true,
                 chess_len: 35.0,

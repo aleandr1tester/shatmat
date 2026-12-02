@@ -713,6 +713,34 @@ impl Game {
             .count()
     }
 
+    /// Полуходы без взятий и без хода пешкой — правило 50 ходов.
+    pub fn chess_quiet_plies(&self) -> usize {
+        self.history
+            .iter()
+            .rev()
+            .take_while(|m| m.captured.is_none() && m.kind != Kind::Pawn)
+            .count()
+    }
+
+    /// Недостаточный материал: король против короля или король с одной
+    /// лёгкой фигурой против короля — такие позиции не выигрываются.
+    pub fn insufficient_material(&self) -> bool {
+        let mut minors = 0;
+        for row in &self.board {
+            for cell in row {
+                let Some(p) = cell else { continue };
+                match p.kind {
+                    Kind::King => {}
+                    Kind::Pawn | Kind::Rook | Kind::Queen => return false,
+                    Kind::Bishop | Kind::Knight => minors += 1,
+                }
+            }
+        }
+        // Считаем только фигуры без королей: двух лёгких на одной стороне
+        // достаточно для мата, но мы упрощаем до «одна лёгкая на доске».
+        minors <= 1
+    }
+
     /// Полуходы, где не было взятий и двигались только дамки.
     ///
     /// Русские шашки: 15 ходов каждой стороны без взятий и без хода простой
@@ -1729,6 +1757,25 @@ impl Game {
         }
         if self.paused || self.is_over() || self.pending_promotion.is_some() {
             return;
+        }
+        // Классические шахматы: ничьи по правилам ФИДЕ.
+        if self.nature == Nature::Chess && !self.is_over() {
+            let reason = if self.insufficient_material() {
+                Some("недостаточный материал")
+            } else if self.chess_quiet_plies() >= 100 {
+                Some("правило 50 ходов")
+            } else if self.repetition_count() >= 3 {
+                Some("троекратное повторение")
+            } else {
+                None
+            };
+            if let Some(reason) = reason {
+                self.status = Status::Draw {
+                    reason: reason.into(),
+                };
+                self.end_turn();
+                return;
+            }
         }
         // Классические шашки: канонические ничьи.
         if self.nature == Nature::Checkers && !self.is_over() {

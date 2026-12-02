@@ -1,6 +1,6 @@
 ﻿[package]
 name = "shatmat"
-version = "0.24.2"
+version = "0.24.3"
 edition = "2021"
 description = "ShatMat — фигуры меняют природу"
 license = "PolyForm-Noncommercial-1.0.0"

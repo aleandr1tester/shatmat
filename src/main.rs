@@ -7404,6 +7404,22 @@ net_host_black={}
             self.mate_escape = !self.mate_escape;
         }
         ly += 32.0;
+        // Иконки в шашках — это оформление, а не правило: на игру они не влияют.
+        let icons_chip = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
+        if chip(
+            ui,
+            icons_chip,
+            if self.show_checker_icons {
+                "Иконки в шашках: да"
+            } else {
+                "Иконки в шашках: нет"
+            },
+            self.show_checker_icons,
+            &pal,
+        ) {
+            self.show_checker_icons = !self.show_checker_icons;
+        }
+        ly += 36.0;
         // Срубленные фигуры: своя подпись и отступы, чтобы строка читалась
         // отдельно от траекторий мата.
         ly += 14.0;
@@ -7764,14 +7780,17 @@ net_host_black={}
         let crown = self.game.crown_non_pawns;
         let icons = self.show_checker_icons;
         let cw = (right_w - 16.0) / 3.0;
-        let capture_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(cw, 28.0));
+        let capture_chip = Rect::from_min_size(
+            Pos2::new(right_x, ry),
+            Vec2::new((right_w - 8.0) * 0.5, 28.0),
+        );
         let icons_chip = Rect::from_min_size(
             Pos2::new(right_x + cw + 8.0, ry),
             Vec2::new(cw, 28.0),
         );
         let crown_chip = Rect::from_min_size(
-            Pos2::new(right_x + (cw + 8.0) * 2.0, ry),
-            Vec2::new(cw, 28.0),
+            Pos2::new(right_x + (right_w - 8.0) * 0.5 + 8.0, ry),
+            Vec2::new((right_w - 8.0) * 0.5, 28.0),
         );
         let chain_chip = Rect::from_min_size(
             Pos2::new(right_x, ry + 34.0),
@@ -7800,28 +7819,6 @@ net_host_black={}
                 painter,
                 capture_chip,
                 if mandatory { "Взятие: да" } else { "Взятие: нет" },
-                &pal,
-            );
-        }
-        if checkers_ok {
-            if chip(
-                ui,
-                icons_chip,
-                if icons {
-                    "Иконки: да"
-                } else {
-                    "Иконки: нет"
-                },
-                icons,
-                &pal,
-            ) {
-                self.show_checker_icons = !icons;
-            }
-        } else {
-            chip_off(
-                painter,
-                icons_chip,
-                if icons { "Иконки: да" } else { "Иконки: нет" },
                 &pal,
             );
         }

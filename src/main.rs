@@ -7632,19 +7632,30 @@ net_host_black={}
                 alpha(pal.text_dim, 0.75),
             );
             ry += 15.0;
-            if let Some(secs) = time_slider(
-                ui,
-                painter,
-                right_x,
-                ry,
-                right_w,
-                self.game.move_time_limit,
-                &pal,
-                "move_time",
-                game::MIN_MOVE_SECS,
-                game::MAX_MOVE_SECS,
-            ) {
-                self.game.set_move_time_limit(secs);
+            // Время хода — понятие сумерек: в классических режимах часов нет.
+            if phase_ok {
+                if let Some(secs) = time_slider(
+                    ui,
+                    painter,
+                    right_x,
+                    ry,
+                    right_w,
+                    self.game.move_time_limit,
+                    &pal,
+                    "move_time",
+                    game::MIN_MOVE_SECS,
+                    game::MAX_MOVE_SECS,
+                ) {
+                    self.game.set_move_time_limit(secs);
+                }
+            } else {
+                rr(
+                    painter,
+                    Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 6.0)),
+                    3.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::NONE,
+                );
             }
             ry += 30.0;
             text_fit(
@@ -8259,7 +8270,31 @@ net_host_black={}
         } else {
             (columns_end + 16.0).max(card.bottom() - 132.0)
         };
-        let summary = if self.game.twilight_by_moves {
+        let summary = if self.game.nature != Nature::Hybrid {
+            // В классических режимах ни фаз, ни часов хода нет: пишем о режиме.
+            match self.game.nature {
+                Nature::Chess => {
+                    if self.game.promotion_choice {
+                        "Сейчас: классические шахматы · превращение с выбором фигуры".to_string()
+                    } else {
+                        "Сейчас: классические шахматы · превращение всегда в ферзя".to_string()
+                    }
+                }
+                _ => {
+                    let forward = if self.game.capture_forward_only {
+                        "бить только вперёд"
+                    } else {
+                        "бить в любую сторону"
+                    };
+                    let touch = if self.game.touch_move {
+                        " · тронул — ходи"
+                    } else {
+                        ""
+                    };
+                    format!("Сейчас: русские шашки 8×8 · {forward}{touch}")
+                }
+            }
+        } else if self.game.twilight_by_moves {
             i18n::trf(
                 "Сейчас: полных ходов в фазе — шахматы {c}, шашки {s}; время хода {secs} с",
                 &[

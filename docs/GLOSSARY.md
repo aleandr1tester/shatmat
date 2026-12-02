@@ -82,4 +82,11 @@
    исключения фиксируются здесь отдельной пометкой.
 4. После правок — `python tools/check_i18n.py` и `cargo test --offline`
    (тест `bundled_po_covers_all_msgids` проверяет полноту каталогов).
+| режим партии | game mode | Spielmodus | modo de partida | mode de partie | oyun modu | один из трёх вариантов игры: сумерки, упрощённые шахматы или русские шашки |
+| сумерки (гибрид) | twilight (hybrid) | Dämmerung (Hybrid) | crepúsculo (híbrido) | crépuscule (hybride) | alacakaranlık (hibrit) | основной режим: природа фигур меняется по ходу партии |
+| упрощённые шахматы XV века | simplified 15th-century chess | vereinfachtes Schach des 15. Jahrhunderts | ajedrez simplificado del siglo XV | échecs simplifiés du XVe siècle | 15. yüzyıl sadeleştirilmiş satrancı | режим шахмат без рокировки и взятия на проходе |
+| русские шашки 8×8 | Russian draughts 8×8 | russisches Damespiel 8×8 | damas rusas 8×8 | dames russes 8×8 | Rus daması 8×8 | классический шашечный режим |
+| тронул — ходи | touch-move | Berühren bedeutet Ziehen | tocar es mover | toucher c'est jouer | dokunulan oynar | правило ввода: выбранную фигуру нельзя отменить |
+| бить только вперёд | capture forward only | nur vorwärts schlagen | capturar solo hacia delante | prise en avant seulement | yalnız ileri alma | вариант шашек: простые бьют только вперёд |
+| нет хода — поражение | no move means a loss | kein Zug — Niederlage | sin jugada — derrota | pas de coup — défaite | hamle yok — yenilgi | правило шашек: у кого нет ходов, тот проиграл |
 | настройки | settings | Einstellungen | ajustes | réglages | ayarlar | файл `settings.cfg` рядом с игрой, создаётся при первом запуске |

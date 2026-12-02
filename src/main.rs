@@ -5815,10 +5815,19 @@ impl App {
             // Последние 5 секунд: фигура в руке — таймер ждёт её хода.
             i18n::tr("таймер ждёт вашего хода").to_string()
         } else if !g.twilight_on() {
-            // Диагностика режимов без сумерек: видно, сколько ходов у стороны.
+            // Диагностика режимов без сумерек: сколько ходов и что блокирует ввод.
             i18n::trf(
-                "природа зафиксирована · ходов: {n}",
-                &[("n", &g.all_moves().len().to_string())],
+                "ходов: {n} · s{st} p{pa} o{ov} f{fp} r{rv} ch{ch} pp{pp}",
+                &[
+                    ("n", &g.all_moves().len().to_string()),
+                    ("st", if self.started { "1" } else { "0" }),
+                    ("pa", if g.paused { "1" } else { "0" }),
+                    ("ov", if g.is_over() { "1" } else { "0" }),
+                    ("fp", if self.final_ply.is_some() { "1" } else { "0" }),
+                    ("rv", if self.review { "1" } else { "0" }),
+                    ("ch", if g.chain.is_some() { "1" } else { "0" }),
+                    ("pp", if g.pending_promotion.is_some() { "1" } else { "0" }),
+                ],
             )
         } else if g.twilight_by_moves {
             // Обратный отсчёт уже показан крупным таймером выше —

@@ -954,6 +954,43 @@ impl Game {
     }
 
     /// Запускает отсчёт текущей фазы: фиксированный или случайный.
+    /// Классическая шашечная расстановка: по 12 шашек на тёмных полях.
+    ///
+    /// Нужна режиму «только шашки»: шахматной расстановки там нет — ни короля,
+    /// ни пешек, только шашки. Тёмные поля — там, где сумма ряда и файла чётна.
+    fn checkers_board() -> Board {
+        let mut board: Board = [[None; 8]; 8];
+        for (r, row) in board.iter_mut().enumerate() {
+            for (f, cell) in row.iter_mut().enumerate() {
+                if (r + f) % 2 != 0 {
+                    continue;
+                }
+                let side = match r {
+                    0..=2 => Side::White,
+                    5..=7 => Side::Black,
+                    _ => continue,
+                };
+                *cell = Some(Piece::new(side, Kind::Pawn));
+            }
+        }
+        board
+    }
+
+    /// Новая партия нужной природы: гибрид и шахматы — обычная расстановка,
+    /// «только шашки» — классическая шашечная.
+    pub fn new_nature(phase_len: f32, nature: Nature) -> Self {
+        let mut g = Game::new(phase_len);
+        g.set_nature(nature);
+        if nature == Nature::Checkers {
+            g.board = Self::checkers_board();
+            g.turn = Side::White;
+            g.last_move = None;
+            g.refresh_phase_timer();
+            g.refresh_status();
+        }
+        g
+    }
+
     /// Фиксирует природу партии или возвращает гибрид.
     ///
     /// В фиксированном режиме фаза одна: выставляем её сразу, гасим переход
@@ -1559,8 +1596,28 @@ impl Game {
         }
         // Сначала пропуски: если оба застряли, сумерки выводят из тупика.
         self.auto_pass();
-        if self.twilight_on() && self.phase == Phase::Checkers && self.passes >= 2 {
-            self.start_rescue_twilight();
+        // Классические шашки без сумерек: затяжная партия без взятий — ничья.
+        if self.nature == Nature::Checkers
+            && self.no_capture_plies() >= self.draw_plies
+            && !self.is_over()
+        {
+            self.status = Status::Draw {
+                reason: "нет взятий".into(),
+            };
+            self.end_turn();
+            return;
+        }
+        if self.phase == Phase::Checkers && self.passes >= 2 {
+            if self.twilight_on() {
+                self.start_rescue_twilight();
+            } else {
+                // Фиксированная природа: сменить её нельзя, и партия, где
+                // ни у кого нет ходов, честно заканчивается ничьей.
+                self.status = Status::Draw {
+                    reason: "ни у кого нет ходов".into(),
+                };
+                self.end_turn();
+            }
             return;
         }
         if self.trans > 0.0 {

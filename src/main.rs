@@ -394,6 +394,11 @@ fn main() -> eframe::Result<()> {
             let mut app = App::new(cc, shot_for_app.clone(), demo_for_app.clone());
             // Настройки с прошлой игры: применяем поверх заводских.
             app.apply_saved_settings();
+            // Природа из настроек могла прийти шашечной: собираем партию
+            // под неё, иначе на доске осталась бы шахматная расстановка.
+            if app.game.nature == Nature::Checkers {
+                app.new_game();
+            }
             // Первый запуск: файл настроек создаём сразу, чтобы его было видно
             // рядом с игрой и можно было править руками.
             let path = App::settings_path();
@@ -531,8 +536,10 @@ fn kind_file(kind: Kind) -> &'static str {
 /// Настройки читаются из `settings.cfg` до создания демо, поэтому лобби
 /// выглядит так же, как будет идти партия: те же длины фаз, та же смена
 /// по времени или по ходам, те же правила шашек.
-fn lobby_demo_game() -> Game {
-    let mut g = Game::new(20.0);
+fn lobby_demo_game(nature: Nature) -> Game {
+    // Демонстрация играет в той же природе, что выбрана в настройках:
+    // в режиме «только шашки» на стартовом экране тоже шашечная позиция.
+    let mut g = Game::new_nature(20.0, nature);
     g.set_twilight_by_moves(true);
     g.set_phase_len(Phase::Chess, 6);
     g.set_phase_len(Phase::Checkers, 4);
@@ -554,7 +561,7 @@ fn lobby_demo_seed() -> u64 {
 
 /// Позиция «в разгаре» для снимка стартового экрана: несколько ходов подряд.
 fn lobby_demo_preset(plies: usize) -> Game {
-    let mut g = lobby_demo_game();
+    let mut g = lobby_demo_game(Nature::Hybrid);
     let mut seed = 0x1234_5678_9ABC_DEF0u64;
     for _ in 0..plies {
         let moves = g.all_moves();
@@ -1969,7 +1976,7 @@ impl App {
             demo: if demo.as_deref() == Some("lobby") {
                 lobby_demo_preset(16)
             } else {
-                lobby_demo_game()
+                lobby_demo_game(Nature::Hybrid)
             },
             demo_seed: lobby_demo_seed(),
             demo_wait: 0.7,
@@ -2524,7 +2531,8 @@ impl App {
         let move_time_limit = self.game.move_time_limit;
         let mandatory_capture = self.game.mandatory_capture;
         let crown_non_pawns = self.game.crown_non_pawns;
-        self.game = Game::new(chess_len);
+        let nature = self.game.nature;
+        self.game = Game::new_nature(chess_len, nature);
         self.game.checkers_len = checkers_len;
         self.game.auto_phase = auto_phase;
         self.game.auto_max = auto_max;
@@ -2618,7 +2626,7 @@ impl App {
             self.demo_end_pause += dt;
             self.demo_replay += dt;
             if self.demo_end_pause > 8.8 {
-                self.demo = lobby_demo_game();
+                self.demo = lobby_demo_game(self.game.nature);
                 self.demo.move_anim_secs = self.game.move_anim_secs;
                 self.demo_seed = lobby_demo_seed();
                 self.demo_seed0 = self.demo_seed;
@@ -6756,7 +6764,7 @@ net_host_black={}
         rules.max_chain = flag("max_chain", rules.max_chain);
         rules.king_escape = flag("king_escape", rules.king_escape);
         rules.apply(&mut self.game);
-        self.demo = lobby_demo_game();
+        self.demo = lobby_demo_game(self.game.nature);
         rules.apply(&mut self.demo);
         self.game.move_anim_secs = num("anim", self.game.move_anim_secs);
         self.pulse_on = flag("pulse", self.pulse_on);
@@ -7409,8 +7417,11 @@ net_host_black={}
             if chip(ui, rect, label, self.game.nature == *nature, &pal)
                 && self.game.nature != *nature
             {
+                // Смена режима меняет и расстановку: классические шашки
+                // начинаются с шашечной позиции, поэтому партия перезапускается.
                 self.game.set_nature(*nature);
-                self.demo.set_nature(*nature);
+                self.new_game();
+                self.demo = lobby_demo_game(*nature);
             }
         }
         ry += 36.0;

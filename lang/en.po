@@ -1555,3 +1555,9 @@ msgstr "Simplified 15th-century chess: no nature change, no castling and no en p
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
 msgstr "Twilight: the nature of the pieces changes during the game; the mode has its own rules."
+
+msgid "Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."
+msgstr "Twilight (hybrid): the nature of the pieces changes during the game; the mode has its own rules."
+
+msgid "сумерки (гибрид)"
+msgstr "twilight (hybrid)"

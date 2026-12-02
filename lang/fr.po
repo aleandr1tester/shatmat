@@ -1555,3 +1555,9 @@ msgstr "Échecs simplifiés du XVe siècle : sans changement de nature, sans roq
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
 msgstr "Crépuscule : la nature des pièces change en cours de partie ; le mode a ses propres règles."
+
+msgid "Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."
+msgstr "Crépuscule (hybride) : la nature des pièces change en cours de partie ; le mode a ses propres règles."
+
+msgid "сумерки (гибрид)"
+msgstr "crépuscule (hybride)"

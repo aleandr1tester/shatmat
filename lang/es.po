@@ -1555,3 +1555,9 @@ msgstr "Ajedrez simplificado del siglo XV: sin cambio de naturaleza, sin enroque
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
 msgstr "Crepúsculo: la naturaleza de las piezas cambia durante la partida; el modo tiene sus propias reglas."
+
+msgid "Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."
+msgstr "Crepúsculo (híbrido): la naturaleza de las piezas cambia durante la partida; el modo tiene sus propias reglas."
+
+msgid "сумерки (гибрид)"
+msgstr "crepúsculo (híbrido)"

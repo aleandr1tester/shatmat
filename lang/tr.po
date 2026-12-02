@@ -1555,3 +1555,9 @@ msgstr "15. yüzyıl sadeleştirilmiş satrancı: doğa değişimi yok, rok ve g
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
 msgstr "Alacakaranlık: taşların doğası oyun boyunca değişir; modun kendi kuralları vardır."
+
+msgid "Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."
+msgstr "Alacakaranlık (hibrit): taşların doğası oyun boyunca değişir; modun kendi kuralları vardır."
+
+msgid "сумерки (гибрид)"
+msgstr "alacakaranlık (hibrit)"

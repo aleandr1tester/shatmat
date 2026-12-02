@@ -1555,3 +1555,9 @@ msgstr "Vereinfachtes Schach des 15. Jahrhunderts: kein Naturwechsel, keine Roch
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
 msgstr "Dämmerung: Die Natur der Figuren ändert sich im Spiel; der Modus hat eigene Regeln."
+
+msgid "Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."
+msgstr "Dämmerung (Hybrid): Die Natur der Figuren ändert sich im Spiel; der Modus hat eigene Regeln."
+
+msgid "сумерки (гибрид)"
+msgstr "Dämmerung (Hybrid)"

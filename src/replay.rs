@@ -587,9 +587,13 @@ fn parse(text: &str) -> Result<Logged, String> {
                 logged.auto_max = v;
             }
             let _ = num;
-        } else if let Some(rest) = line.strip_prefix("Природа партии: ") {
+        } else if let Some(rest) = line.strip_prefix("Природа партии: ")
+            .or_else(|| line.strip_prefix("Режим: "))
+        {
             logged.nature = if rest.contains("шашки") {
                 crate::game::Nature::Checkers
+            } else if rest.contains("сумерки") {
+                crate::game::Nature::Hybrid
             } else {
                 crate::game::Nature::Chess
             };

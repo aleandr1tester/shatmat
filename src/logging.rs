@@ -249,13 +249,12 @@ pub fn format_game_log(
             ],
         ));
     }
-    // Природа партии: в гибриде природа меняется, в остальных режимах — нет.
-    if game.nature != crate::game::Nature::Hybrid {
-        s.push_str(&crate::i18n::logf(
-            "Природа партии: {nature}\n",
-            &[("nature", game.nature.one_ru())],
-        ));
-    }
+    // Режим партии печатается всегда: по логу должно быть видно, играли ли
+    // сумерки, шахматы или шашки, без догадок по ходам.
+    s.push_str(&crate::i18n::logf(
+        "Режим: {mode}\n",
+        &[("mode", game.nature.one_ru())],
+    ));
     // Направление боя в шашках: важно для воспроизведения партии.
     if game.nature != crate::game::Nature::Chess {
         s.push_str(&crate::i18n::logf(

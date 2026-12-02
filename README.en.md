@@ -79,6 +79,16 @@ The **Settings** button in the panel:
   (black left -> white left -> hidden) on click;
 - move smoothness: from 0.05 to 0.60 seconds.
 
+### Settings are saved
+
+Every setting — rules, difficulty, look, sound, network — is written to
+`settings.cfg` next to `shatmat.exe` and picked up on the next launch. No file
+(or a broken one) means factory defaults; deleting the file resets everything.
+The format is plain `key=value` and can be edited by hand.
+
+The start-screen demo plays by the same rules as your settings: phase lengths,
+switch mode and checkers rules come from there.
+
 ## System requirements
 
 - **Windows 10 or 11, 64-bit.** Nothing to install: unpack the archive and run
@@ -113,6 +123,11 @@ folder with these DLLs can be deleted at any time.
 There is one rules code, and it is complete: **7 characters** like `S3HW-5RT`
 (31 bits of data plus four bits of the format version, 5 bits per character). It
 restores the settings bit for bit — no rounding and no "field missing in this mode".
+
+> **Rules codes from versions before 0.23.0 do not work.** The format changed: the
+> old 4-character code was a preview and the 8-character one with a checksum was
+> sent over the wire. Since 0.23.0 there is one code — 7 characters with the format
+> version — and an old string is simply rejected with "Invalid code".
 
 The same code lives in three places:
 

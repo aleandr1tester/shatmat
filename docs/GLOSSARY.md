@@ -38,6 +38,7 @@
 | пропуск | pass | Zug wird übersprungen | se pasa | passe | pas | в шашках нечем ходить — очередь переходит сопернику |
 | ничья | draw | Remis | tablas | nulle | beraberlik | результат без победителя |
 | код правил | rules code | Regeln-Code | código de reglas | code des règles | kurallar kodu | 7 символов `XXXX-XXX`; полный, без контрольной суммы, версия формата в старших битах |
+| приглашение | invite code | Einladungscode | código de invitación | code d'invitation | davet kodu | 8 символов — только ID игрока; правила видны из маяка |
 | журнал партии | game log | Partie-Log | registro de la partida | journal de la partie | parti günlüğü | файл с записью ходов и правил |
 | лог (короткая подпись) | log | Log | registro | journal | günlük | то же, что журнал партии: короткое слово в интерфейсе (кнопки, поля отчёта) |
 | просмотр | review | Ansicht | revisión | revue | inceleme | режим листания партии или лога |

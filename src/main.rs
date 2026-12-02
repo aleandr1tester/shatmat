@@ -391,7 +391,11 @@ fn main() -> eframe::Result<()> {
         "shatmat",
         native,
         Box::new(move |cc| {
-            Ok(Box::new(App::new(cc, shot_for_app.clone(), demo_for_app.clone())))
+            let mut app = App::new(cc, shot_for_app.clone(), demo_for_app.clone());
+            // Настройки с прошлой игры: применяем поверх заводских.
+            app.apply_saved_settings();
+            app.settings_last = app.settings_snapshot();
+            Ok(Box::new(app))
         }),
     );
     if let Err(err) = &result {
@@ -516,6 +520,11 @@ fn kind_file(kind: Kind) -> &'static str {
 }
 
 /// Демонстрационная партия: компьютер играет сам с собой на стартовом экране.
+/// Демонстрация на стартовом экране: те же правила, что у игрока.
+///
+/// Настройки читаются из `settings.cfg` до создания демо, поэтому лобби
+/// выглядит так же, как будет идти партия: те же длины фаз, та же смена
+/// по времени или по ходам, те же правила шашек.
 fn lobby_demo_game() -> Game {
     let mut g = Game::new(20.0);
     g.set_twilight_by_moves(true);
@@ -1577,6 +1586,9 @@ pub struct App {
     local_ip: Option<String>,
     /// Сколько кадров уже пробовали подогнать окно под экран.
     fit_tries: u8,
+    /// Последний сохранённый снимок настроек: по нему видно, что нужно
+    /// записать файл `settings.cfg` (пишем только при изменении).
+    settings_last: String,
     /// Сообщение в окне «Логи партий» (например, что лог не открылся).
     logs_msg: String,
     /// Подтверждение копирования в окне журнала: текст и до какого времени
@@ -1912,7 +1924,8 @@ impl App {
             captured_view: CapturedView::BlackLeft,
             local_ip: net::local_ip().map(|ip| ip.to_string()),
             fit_tries: 0,
-            logs_msg: String::new(),
+            settings_last: String::new(),
+        logs_msg: String::new(),
         journal_msg: String::new(),
         journal_msg_until: 0.0,
         beacon_code: String::new(),
@@ -6520,6 +6533,223 @@ impl App {
         }
     }
 
+    // ------------------------- сохранение настроек -------------------------
+
+    /// Файл настроек рядом с игрой: `settings.cfg`.
+    ///
+    /// Формат — плоский `ключ=значение`, как у `packs/current.txt`: его можно
+    /// прочитать и поправить руками, а отсутствие файла означает «как с завода».
+    /// Ключи сети лежат отдельно (`keys.bin`) — там приватный ключ, и переписывать
+    /// его ради настроек нельзя.
+    fn settings_path() -> PathBuf {
+        std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("settings.cfg")
+    }
+
+    /// Текущие настройки одной строкой — для файла и для сравнения.
+    fn settings_snapshot(&self) -> String {
+        let g = &self.game;
+        let on = |v: bool| if v { "1" } else { "0" };
+        let mode = match self.mode {
+            Mode::Hotseat => "hotseat",
+            Mode::Computer => "computer",
+            Mode::Network => "network",
+        };
+        let diff = match self.difficulty {
+            Difficulty::Easy => "easy",
+            Difficulty::Medium => "medium",
+            Difficulty::Hard => "hard",
+        };
+        let captured = match self.captured_view {
+            CapturedView::WhiteLeft => "white_left",
+            CapturedView::BlackLeft => "black_left",
+            CapturedView::Hidden => "hidden",
+        };
+        let phase_mode = if g.twilight_by_moves {
+            "by_moves"
+        } else if g.auto_phase {
+            "auto"
+        } else {
+            "time"
+        };
+        format!(
+            "version=1
+\
+mode={mode}
+\
+difficulty={diff}
+\
+phase_mode={phase_mode}
+\
+chess_len={}
+\
+checkers_len={}
+\
+auto_max={}
+\
+move_time={}
+\
+chess_moves={}
+\
+checkers_moves={}
+\
+promotion={}
+\
+mandatory_capture={}
+\
+crown_non_pawns={}
+\
+max_chain={}
+\
+king_escape={}
+\
+anim={}
+\
+pulse={}
+\
+captured={captured}
+\
+font_index={}
+\
+piece_preset={}
+\
+sound={}
+\
+music={}
+\
+log_enabled={}
+\
+checker_icons={}
+\
+mate_lines={}
+\
+mate_escape={}
+\
+net_enabled={}
+\
+net_chat_in_pause={}
+\
+net_host_black={}
+",
+            g.chess_len,
+            g.checkers_len,
+            g.auto_max,
+            g.move_time_limit,
+            g.chess_moves,
+            g.checkers_moves,
+            on(g.promotion_choice),
+            on(g.mandatory_capture),
+            on(g.crown_non_pawns),
+            on(g.max_chain),
+            on(g.king_escape),
+            g.move_anim_secs,
+            on(self.pulse_on),
+            self.font_index,
+            self.piece_preset.clone().unwrap_or_default(),
+            on(sound::enabled()),
+            on(music::enabled()),
+            on(self.log_enabled),
+            on(self.show_checker_icons),
+            on(self.mate_lines),
+            on(self.mate_escape),
+            on(self.net_enabled),
+            on(self.net_chat_in_pause),
+            on(self.net_host_black),
+        )
+    }
+
+    /// Записывает настройки, если они изменились с прошлого кадра.
+    fn save_settings_if_changed(&mut self) {
+        let snap = self.settings_snapshot();
+        if snap == self.settings_last {
+            return;
+        }
+        self.settings_last = snap.clone();
+        let path = Self::settings_path();
+        // Сбой записи не должен мешать игре: настройки — удобство, не данные.
+        let _ = std::fs::write(path, snap);
+    }
+
+    /// Применяет настройки с прошлого запуска. Нет файла — остаются заводские.
+    fn apply_saved_settings(&mut self) {
+        let Ok(text) = std::fs::read_to_string(Self::settings_path()) else {
+            return;
+        };
+        let mut map = std::collections::HashMap::new();
+        for line in text.lines() {
+            if let Some((k, v)) = line.split_once('=') {
+                map.insert(k.trim().to_string(), v.trim().to_string());
+            }
+        }
+        let get = |k: &str| map.get(k).map(|s| s.as_str());
+        let flag = |k: &str, def: bool| get(k).map(|v| v == "1").unwrap_or(def);
+        let num = |k: &str, def: f32| {
+            get(k)
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|v| v.is_finite())
+                .unwrap_or(def)
+        };
+        // Правила: собираем структурой, чтобы не дублировать проверки диапазонов.
+        let mut rules = rulecode::Rules::from_game(&self.game);
+        if let Some(v) = get("phase_mode") {
+            rules.twilight_by_moves = v == "by_moves";
+            rules.auto_phase = v == "auto";
+        }
+        rules.chess_len = num("chess_len", rules.chess_len);
+        rules.checkers_len = num("checkers_len", rules.checkers_len);
+        rules.auto_max = num("auto_max", rules.auto_max);
+        rules.move_time_limit = num("move_time", rules.move_time_limit);
+        rules.chess_moves = num("chess_moves", rules.chess_moves as f32) as u8;
+        rules.checkers_moves = num("checkers_moves", rules.checkers_moves as f32) as u8;
+        rules.promotion_choice = flag("promotion", rules.promotion_choice);
+        rules.mandatory_capture = flag("mandatory_capture", rules.mandatory_capture);
+        rules.crown_non_pawns = flag("crown_non_pawns", rules.crown_non_pawns);
+        rules.max_chain = flag("max_chain", rules.max_chain);
+        rules.king_escape = flag("king_escape", rules.king_escape);
+        rules.apply(&mut self.game);
+        self.demo = lobby_demo_game();
+        rules.apply(&mut self.demo);
+        self.game.move_anim_secs = num("anim", self.game.move_anim_secs);
+        self.pulse_on = flag("pulse", self.pulse_on);
+        self.captured_view = match get("captured").unwrap_or("") {
+            "white_left" => CapturedView::WhiteLeft,
+            "hidden" => CapturedView::Hidden,
+            "black_left" => CapturedView::BlackLeft,
+            _ => self.captured_view,
+        };
+        if let Some(v) = get("mode") {
+            self.mode = match v {
+                "computer" => Mode::Computer,
+                "network" => Mode::Network,
+                _ => Mode::Hotseat,
+            };
+        }
+        // «По сети» без живого контекста сети показывать нечего.
+        if self.mode == Mode::Network && !self.net_enabled {
+            self.mode = Mode::Hotseat;
+        }
+        self.difficulty = match get("difficulty").unwrap_or("") {
+            "easy" => Difficulty::Easy,
+            "hard" => Difficulty::Hard,
+            _ => self.difficulty,
+        };
+        self.log_enabled = flag("log_enabled", self.log_enabled);
+        self.show_checker_icons = flag("checker_icons", self.show_checker_icons);
+        self.mate_lines = flag("mate_lines", self.mate_lines);
+        self.mate_escape = flag("mate_escape", self.mate_escape);
+        self.net_chat_in_pause = flag("net_chat_in_pause", self.net_chat_in_pause);
+        self.net_host_black = flag("net_host_black", self.net_host_black);
+        sound::set_enabled(flag("sound", sound::enabled()));
+        music::set_enabled(flag("music", music::enabled()));
+        let fi = num("font_index", self.font_index as f32) as usize;
+        if fi < self.font_faces.len() && fi != self.font_index {
+            self.font_index = fi;
+        }
+    }
+
     /// Поднять сетевой контекст при первом обращении к сети.
     /// Сокеты (UDP-обнаружение и приём TCP) открываются только здесь, поэтому
     /// запрос доступа брандмауэра Windows появляется лишь при включении режима.
@@ -10308,6 +10538,11 @@ impl eframe::App for App {
     /// В просмотре и подсказках `request_repaint` вызывается всегда: там
     /// идут анимации, и ждать ввода бессмысленно.
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Настройки пишутся в `settings.cfg`, только когда что-то поменялось:
+        // в скриншот-режиме и демо — не пишутся вовсе.
+        if self.logging_allowed {
+            self.save_settings_if_changed();
+        }
         // Код правил в маяке: обновляем только когда он меняется — соседи
         // видят актуальные правила ещё до подключения.
         if self.net_enabled {

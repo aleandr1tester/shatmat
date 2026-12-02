@@ -46,6 +46,9 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 // ---------------------------------------------------------------------------
 // Вид плашки паузы — правится здесь.
 // Плотность подложки (0.0 — прозрачная, 1.0 — непрозрачная):
+/// Сколько секунд молчания сетевого соперника считаем зависанием.
+const NET_IDLE_LIMIT_SECS: f32 = 120.0;
+
 const PAUSE_PLAQUE_ALPHA: f32 = 0.60;
 /// То же для паузы с чатом: под ней текст сообщений, нужна плотнее.
 const PAUSE_CHAT_ALPHA: f32 = 0.80;
@@ -1807,6 +1810,8 @@ pub struct App {
     pause_side: Option<Side>,
     /// Соперник вышел из игры: партия остановлена, ждать нечего.
     net_left: bool,
+    /// Сколько секунд сетевой соперник не делает ход: страховка от зависания.
+    net_idle: f32,
     /// Выбранная фигура соперника (он «взял» её в руку) — только отметка, без хода.
     peer_picked: Option<Square>,
     /// Что мы последний раз отправили сопернику как выбор.
@@ -2099,6 +2104,7 @@ impl App {
             net_flash_t: 0.0,
             pause_side: None,
             net_left: false,
+        net_idle: 0.0,
             peer_picked: None,
             net_pick_sent: None,
             net_chat_in_pause: false,
@@ -5823,6 +5829,8 @@ impl App {
             String::new()
         } else if self.net_left {
             i18n::tr("Соперник вышел из игры").to_string()
+        } else if self.mode == Mode::Network && self.net_idle >= NET_IDLE_LIMIT_SECS {
+            i18n::tr("соперник не ходит — можно завершить партию").to_string()
         } else if g.paused {
             match self.pause_side {
                 Some(side) if self.mode == Mode::Network => {
@@ -6566,7 +6574,11 @@ impl App {
             self.settings = true;
             self.rules = false;
         }
-        let pause_label = if !self.started {
+        let net_stalled =
+            self.mode == Mode::Network && self.net_idle >= NET_IDLE_LIMIT_SECS && self.started;
+        let pause_label = if net_stalled {
+            "Завершить"
+        } else if !self.started {
             "Играть"
         } else if self.game.paused {
             "Играть"
@@ -6582,7 +6594,13 @@ impl App {
             13.5,
             i18n::tr("Space — игра/пауза"),
         ).clicked() {
-            if !self.started {
+            if net_stalled {
+                // Соперник молчит слишком долго: завершаем партию, как при
+                // выходе соперника, и пишем это в журнал.
+                self.net_close(i18n::tr("соперник не отвечал"));
+                self.finalize_log("прервана (соперник не отвечал)");
+                self.net_idle = 0.0;
+            } else if !self.started {
                 self.start_game();
             } else {
                 self.net_set_pause(!self.game.paused);
@@ -10986,6 +11004,17 @@ impl eframe::App for App {
                 && self.game.turn == Side::Black
                 && !self.game.is_over();
             self.game.tick(dt);
+            // Страховка от зависшей сетевой партии: считаем, сколько соперник
+            // молчит. На своём ходу счётчик сбрасывается.
+            if self.net_active() && !self.game.is_over() && !self.game.paused {
+                if self.net_side == Some(self.game.turn) {
+                    self.net_idle = 0.0;
+                } else {
+                    self.net_idle += dt;
+                }
+            } else {
+                self.net_idle = 0.0;
+            }
         // Фанфара в конце партии — один раз.
         if matches!(self.game.status, game::Status::Win { .. }) && !self.win_sound_played {
             self.win_sound_played = true;

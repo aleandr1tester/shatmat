@@ -9965,7 +9965,7 @@ net_host_black={}
             Vec2::new(82.0, 30.0),
         );
         let gap = 8.0;
-        let widths = [126.0, 140.0, 140.0, 126.0, 190.0];
+        let widths = [118.0, 132.0, 132.0, 118.0, 96.0];
         let mut cx = left_x;
         let rules_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[0], 30.0));
         cx += widths[0] + gap;
@@ -10007,7 +10007,7 @@ net_host_black={}
             self.guide_damka = false;
             self.guide_demo = None;
         }
-        if chip(ui, demo_chip, "Интерактивный гид", self.guide_section == 4, &pal) {
+        if chip(ui, demo_chip, "ГИД", self.guide_section == 4, &pal) {
             self.guide_section = 4;
             self.guide_rules = true;
             self.guide_page = 0;

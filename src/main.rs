@@ -7804,7 +7804,11 @@ net_host_black={}
         ) {
             self.game.king_escape = !self.game.king_escape;
         }
-        let forward_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+        // Третья строка настроек шашек: опция про направление взятия.
+        let forward_chip = Rect::from_min_size(
+            Pos2::new(right_x, ry + 68.0),
+            Vec2::new((right_w - 8.0) * 0.5, 28.0),
+        );
         if chip(
             ui,
             forward_chip,
@@ -7818,7 +7822,7 @@ net_host_black={}
         ) {
             self.game.capture_forward_only = !self.game.capture_forward_only;
         }
-        ry += 34.0;
+        ry += 104.0;
         text_fit(
             painter,
             Pos2::new(right_x, ry),
@@ -7861,6 +7865,19 @@ net_host_black={}
                 "Король под боем может уйти вместо обязательного взятия."
             } else {
                 "Под боем король бьёт наравне со всеми — без исключений."
+            },
+            right_w,
+            11.0,
+            alpha(pal.text_dim, 0.95),
+        );
+        ry += 15.0;
+        text_fit(
+            painter,
+            Pos2::new(right_x, ry),
+            if self.game.capture_forward_only {
+                "Простые шашки бьют только вперёд — вариант классических шашек."
+            } else {
+                "Простые шашки бьют и вперёд, и назад — как в русских шашках."
             },
             right_w,
             11.0,

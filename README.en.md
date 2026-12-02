@@ -110,15 +110,24 @@ folder with these DLLs can be deleted at any time.
 
 ## Rules code
 
-The settings show the code of the current rules — 8 characters like
-`S3HW-5RTD`. It packs the phase switching (by time or by moves), phase
-durations, move limit, pawn promotion, mandatory capture and the damka mode.
+The settings show the code of the current rules — 4 characters like `SVN4`. It
+packs the phase switching (by time or by moves), phase durations, move limit,
+pawn promotion, mandatory capture and the damka mode.
 
 - the **Copy** button puts the code into the clipboard;
 - the code can be shared with another player and applied in the "rules code"
   field — **Apply** sets all parameters at once;
-- a corrupted code (a wrong character) is rejected by the checksum: the game
-  reports "Invalid code" and keeps the rules unchanged.
+- only characters from the unambiguous base32 alphabet (no I, L, O, U) are
+  accepted; the field is case-insensitive and ignores dashes and spaces.
+
+Two more formats exist inside the game. The **log header** keeps the full rules
+code — 8 characters like `S3HW-5RTD`, 31 bits of data plus CRC8 — so a replay can
+be reproduced exactly; you never type it. And over the network the rules travel as
+**bytes**, not text: the channel is already encrypted and authenticated
+(Noise_XX), so a checksum is not needed to catch corruption, while the format
+version in the bytes rejects a build with a different bit layout. The network
+invite code is `ID-XXXX`: 8 characters of the peer ID plus the 4-character rules
+preview.
 
 ## Custom pieces and packs
 

@@ -478,18 +478,19 @@ pub struct Greeting {
 
 /// Собирает приветствие для рукопожатия.
 ///
-/// Раскладка: версия (1 байт), ID (8), код правил (8, без дефиса), длина
-/// текста (2, little-endian), текст, флаги настроек (1). Флаги дописаны
-/// в хвост, а не в начало: старые сборки просто не дочитают лишний байт,
-/// и совместимость не ломается.
+/// Раскладка: версия (1 байт), ID (8), правила (5: версия формата и payload),
+/// длина текста (2, little-endian), текст, флаги настроек (1).
+///
+/// Правила едут байтами, а не текстовым кодом: канал уже шифруется и
+/// аутентифицируется, так что CRC для обнаружения порчи не нужен, а версия
+/// формата в байтах отсекает сборку с другой раскладкой. Текстовый код
+/// с контрольной суммой остаётся для людей — в логах и в поле «код правил».
 fn encode_greeting(g: &Greeting) -> Vec<u8> {
-    // Код правил для рукопожатия — ровно 8 символов без дефиса:
-    // decode_greeting читает 8 байт, а rulecode::encode отдаёт "XXXX-XXXX".
-    let code = rulecode::encode(&g.rules).replace('-', "");
-    let mut b = Vec::with_capacity(21 + MAX_TEXT);
+    let rules = rulecode::to_bytes(&g.rules);
+    let mut b = Vec::with_capacity(18 + MAX_TEXT);
     b.push(GREETING_VERSION);
     b.extend_from_slice(g.id.as_bytes());
-    b.extend_from_slice(code.as_bytes());
+    b.extend_from_slice(&rules);
     let text = truncate_utf8(&g.text, MAX_TEXT);
     b.extend_from_slice(&(text.len() as u16).to_le_bytes());
     b.extend_from_slice(text);
@@ -502,17 +503,17 @@ fn encode_greeting(g: &Greeting) -> Vec<u8> {
 /// границы текста. Любое несоответствие — ошибка соединения, а не паника:
 /// приветствие приходит из сети и может быть чем угодно.
 fn decode_greeting(bytes: &[u8]) -> io::Result<Greeting> {
-    if bytes.len() < 19 || bytes[0] != GREETING_VERSION {
+    if bytes.len() < 16 || bytes[0] != GREETING_VERSION {
         return Err(bad("приветствие"));
     }
     let id = std::str::from_utf8(&bytes[1..9]).map_err(|_| bad("ID"))?;
     if !valid_id(id) {
         return Err(bad("ID"));
     }
-    let code = std::str::from_utf8(&bytes[9..17]).map_err(|_| bad("код правил"))?;
-    let rules = rulecode::decode(code).ok_or_else(|| bad("код правил"))?;
-    let text_len = u16::from_le_bytes([bytes[17], bytes[18]]) as usize;
-    let rest = &bytes[19..];
+    let rules_bytes: [u8; 5] = bytes[9..14].try_into().map_err(|_| bad("правила"))?;
+    let rules = rulecode::from_bytes(&rules_bytes).ok_or_else(|| bad("правила"))?;
+    let text_len = u16::from_le_bytes([bytes[14], bytes[15]]) as usize;
+    let rest = &bytes[16..];
     if text_len > rest.len() {
         return Err(bad("приветствие"));
     }

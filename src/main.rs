@@ -193,6 +193,8 @@ fn main() -> eframe::Result<()> {
     i18n::init();
     let args: Vec<String> = std::env::args().collect();
     let mut shot_path: Option<PathBuf> = None;
+    let mut frames_dir_arg: Option<PathBuf> = None;
+    let mut frames_want_arg: usize = 40;
     let mut demo: Option<String> = None;
     let mut write_sounds: Option<PathBuf> = None;
     let mut check_update = false;
@@ -214,6 +216,18 @@ fn main() -> eframe::Result<()> {
         if args[i] == "--screenshot" {
             if let Some(p) = args.get(i + 1) {
                 shot_path = Some(PathBuf::from(p));
+                i += 1;
+            }
+        }
+        if args[i] == "--frames" {
+            if let Some(p) = args.get(i + 1) {
+                frames_dir_arg = Some(PathBuf::from(p));
+                i += 1;
+            }
+        }
+        if args[i] == "--frames-want" {
+            if let Some(p) = args.get(i + 1) {
+                frames_want_arg = p.parse().unwrap_or(frames_want_arg);
                 i += 1;
             }
         }
@@ -389,12 +403,18 @@ fn main() -> eframe::Result<()> {
     };
 
     let shot_for_app = shot_path.clone();
+    let frames_dir_for_app = frames_dir_arg.clone();
+    let frames_want_for_app = frames_want_arg;
     let demo_for_app = demo.clone();
     let result = eframe::run_native(
         "shatmat",
         native,
         Box::new(move |cc| {
-            let mut app = App::new(cc, shot_for_app.clone(), demo_for_app.clone());
+            let frames_for_app = frames_dir_for_app
+                .clone()
+                .map(|d| (d, frames_want_for_app));
+            let mut app =
+                App::new(cc, shot_for_app.clone(), demo_for_app.clone(), frames_for_app);
             // Настройки с прошлой игры: применяем поверх заводских.
             app.apply_saved_settings();
             // Природа из настроек могла прийти шашечной: собираем партию
@@ -1666,6 +1686,11 @@ pub struct App {
     demo_logged: bool,
     shot: Option<Shot>,
     frames: u32,
+    /// Покадровая съёмка для сайта: `--frames <папка>`.
+    frames_dir: Option<PathBuf>,
+    frames_want: usize,
+    frames_saved: usize,
+    frames_busy: bool,
     twilight_sounded: bool,
     replay: f32,
     logging_allowed: bool,
@@ -1849,7 +1874,12 @@ impl App {
     /// эффекты урезаются, а частота кадров ограничивается. Состояние
     /// остальных подсистем (паки, шрифты, сеть, звук) собирается тут же,
     /// чтобы в `update` не было ленивых инициализаций.
-    fn new(cc: &eframe::CreationContext<'_>, shot: Option<PathBuf>, demo: Option<String>) -> Self {
+    fn new(
+        cc: &eframe::CreationContext<'_>,
+        shot: Option<PathBuf>,
+        demo: Option<String>,
+        frames: Option<(PathBuf, usize)>,
+    ) -> Self {
         if let Some(gl) = cc.gl.as_ref() {
             unsafe {
                 use eframe::glow::{self, HasContext};
@@ -2005,6 +2035,10 @@ impl App {
                 saved: false,
             }),
             frames: 0,
+            frames_dir: frames.as_ref().map(|f| f.0.clone()),
+            frames_want: frames.as_ref().map(|f| f.1).unwrap_or(40),
+            frames_saved: 0,
+            frames_busy: false,
             twilight_sounded: false,
             replay: 0.0,
             logging_allowed,
@@ -10968,6 +11002,56 @@ net_host_black={}
         }
     }
 
+    /// Стартует партию и сумерки перед покадровой съёмкой.
+    fn begin_frames_capture(&mut self) {
+        if self.frames_dir.is_some() && self.frames == 5 {
+            self.start_game();
+            self.game.trans = 0.0001;
+        }
+    }
+
+    /// Покадровая съёмка сумерек: пишет кадры в папку `--frames`.
+    fn handle_frames(&mut self, ctx: &egui::Context) {
+        let Some(dir) = self.frames_dir.clone() else {
+            return;
+        };
+        self.begin_frames_capture();
+        self.frames += 1;
+        if self.frames % 2 == 0 && !self.frames_busy {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+            self.frames_busy = true;
+        }
+        let image = ctx.input(|i| {
+            i.events.iter().find_map(|e| match e {
+                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            })
+        });
+        if let Some(img) = image {
+            self.frames_busy = false;
+            let _ = std::fs::create_dir_all(&dir);
+            let path = dir.join(format!("f{:04}.png", self.frames_saved));
+            let mut bytes = Vec::with_capacity(img.pixels.len() * 4);
+            for p in &img.pixels {
+                bytes.push(p.r());
+                bytes.push(p.g());
+                bytes.push(p.b());
+                bytes.push(p.a());
+            }
+            let _ = image::save_buffer(
+                &path,
+                &bytes,
+                img.size[0] as u32,
+                img.size[1] as u32,
+                image::ColorType::Rgba8,
+            );
+            self.frames_saved += 1;
+            if self.frames_saved >= self.frames_want || self.frames > 900 {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
+
     /// Снимок для `--screenshot`: сохраняет кадр в PNG и закрывает окно.
     fn handle_shot(&mut self, ctx: &egui::Context) {
         let Some(shot) = &mut self.shot else {
@@ -11109,6 +11193,7 @@ impl eframe::App for App {
             }
             self.draw(ctx, &layout);
             self.handle_shot(ctx);
+        self.handle_frames(ctx);
             return;
         }
         if let Some(ply) = self.panel_jump.take() {
@@ -11149,6 +11234,7 @@ impl eframe::App for App {
             self.handle_pointer(ctx, &layout);
             self.draw(ctx, &layout);
             self.handle_shot(ctx);
+        self.handle_frames(ctx);
             return;
         }
         if self.started && !self.rules && !self.settings && self.final_ply.is_none() {
@@ -11352,6 +11438,7 @@ impl eframe::App for App {
         }
         self.draw(ctx, &layout);
         self.handle_shot(ctx);
+        self.handle_frames(ctx);
     }
 }
 

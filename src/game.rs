@@ -413,6 +413,9 @@ pub struct Game {
     pub capture_forward_only: bool,
     /// Нет хода — поражение (по умолчанию включено).
     pub no_move_loss: bool,
+    /// Превращение в бою завершает ход (по умолчанию включено). Выключено —
+    /// дамка продолжает серию взятий.
+    pub promotion_ends_chain: bool,
     /// Длина шахматной фазы в полных ходах (1–8), режим «по ходам».
     pub chess_moves: u8,
     /// Длина шашечной фазы в полных ходах (1–8), режим «по ходам».
@@ -518,6 +521,7 @@ impl Game {
             king_escape: true,
             capture_forward_only: false,
             no_move_loss: true,
+            promotion_ends_chain: true,
             // Турнир ИИ (--arena) показал: 6/4 даёт ровный баланс цветов
             // и примерно равные доли мата и взятого короля.
             chess_moves: 6,
@@ -1483,22 +1487,13 @@ impl Game {
             }
         }
 
-        // Шашечная фаза: коронация и продолжение серии.
+        // Шашечная фаза: сначала коронация, затем продолжение серии.
         //
-        // Гибрид (правила ShatMat): шашка становится дамкой сразу, как только
-        // встала на последний ряд, и продолжает серию уже как дамка.
-        //
-        // «Только шашки» (русские шашки): превращение возможно только там, где
-        // серия заканчивается. Шашка, дошедшая до последнего ряда боем, бьёт
-        // всю серию как простая, а встав на последний ряд — становится дамкой,
-        // и ход на этом заканчивается, даже если дамка могла бы бить дальше.
-        // Шашечная фаза: коронация и продолжение серии взятий.
-        //
-        // Гибрид (правила ShatMat): шашка становится дамкой сразу, как только
-        // встала на последний ряд, и продолжает серию уже как дамка.
-        //
-        // «Только шашки» (русские шашки): та же коронация, но ход на этом
-        // заканчивается — даже если дамка могла бы бить дальше.
+        // Шашка, вставшая на последний ряд, становится дамкой и продолжает
+        // серию уже как дамка. Что делать дальше — решает сама серия: если
+        // взятие обязательно («Цепочка: максимум»), игрок обязан её завершить;
+        // при «Цепочке: любая» он может остановиться сам. Так покрываются оба
+        // варианта: закончить ход на дамочном поле или бить дальше уже дамкой.
         if self.phase == Phase::Checkers {
             let mut crowned_now = false;
             if let Some(mut p) = self.board[to.1][to.0] {
@@ -1511,10 +1506,13 @@ impl Game {
                     crowned_now = true;
                 }
             }
-            if mv.captured.is_some() {
+            // «Превращение завершает ход»: в классических шашках дамка,
+            // появившаяся на последнем ряду, не продолжает серию.
+            let stop_after_promo =
+                crowned_now && self.nature == Nature::Checkers && self.promotion_ends_chain;
+            if mv.captured.is_some() && !stop_after_promo {
                 let more = self.checker_captures_from(to);
-                let stop_after_promo = crowned_now && self.nature == Nature::Checkers;
-                if !more.is_empty() && !stop_after_promo {
+                if !more.is_empty() {
                     self.chain = Some(to);
                     self.selected = Some(to);
                     self.legal = more;
@@ -2090,6 +2088,7 @@ impl Game {
         // Добавлено в 0.24.0: «бить только вперёд».
         b.push(self.capture_forward_only as u8);
         b.push(self.no_move_loss as u8);
+        b.push(self.promotion_ends_chain as u8);
         b
     }
 
@@ -2107,6 +2106,7 @@ impl Game {
         self.nature = st.nature;
         self.capture_forward_only = st.capture_forward_only;
         self.no_move_loss = st.no_move_loss;
+        self.promotion_ends_chain = st.promotion_ends_chain;
         self.turn = st.turn;
         self.board = st.board;
         self.twilight_by_moves = st.twilight_by_moves;
@@ -2981,6 +2981,7 @@ struct GameStateData {
     nature: Nature,
     capture_forward_only: bool,
     no_move_loss: bool,
+    promotion_ends_chain: bool,
     turn: Side,
     twilight_by_moves: bool,
     auto_phase: bool,
@@ -3156,11 +3157,13 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         .unwrap_or(Nature::Hybrid);
     let capture_forward_only = d.get(i + 7).map(|b| *b != 0).unwrap_or(false);
     let no_move_loss = d.get(i + 8).map(|b| *b != 0).unwrap_or(true);
+    let promotion_ends_chain = d.get(i + 9).map(|b| *b != 0).unwrap_or(true);
     Some(GameStateData {
         phase,
         nature,
         capture_forward_only,
         no_move_loss,
+        promotion_ends_chain,
         turn,
         twilight_by_moves: flags[0] != 0,
         auto_phase: flags[1] != 0,

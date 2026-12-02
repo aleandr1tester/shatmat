@@ -119,6 +119,23 @@ slower — around 10–20 frames per second. The game enables its lite mode
 automatically (fewer effects, frame cap); force it with `SHATMAT_LITE=1`. The
 folder with these DLLs can be deleted at any time.
 
+## Game modes
+
+The mode is chosen in Settings, right column — "Game mode", three buttons:
+
+- **Hybrid (twilight)** — the main mode, on by default: the nature of the pieces
+  changes during the game, the king can be captured, all ShatMat rules apply.
+- **Classic chess** — ordinary 8×8 chess without nature changes; win by mate or
+  stalemate, pawn promotion with a piece choice (default).
+- **Classic checkers (Russian, 8×8)** — its own 12×12 setup on dark squares. Men
+  move forward only, capture in any direction, kings fly, capturing is
+  compulsory, "Chain: any" by default. Promotion during a capture ends the move,
+  and having no move means a loss.
+
+Settings that mean nothing in the chosen mode are shown greyed out and cannot be
+clicked. Their values are not reset: switch back to hybrid and everything is as
+it was.
+
 ## Rules code
 
 There is one rules code, and it is complete: **7 characters** like `S3HW-5RT`

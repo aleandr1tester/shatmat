@@ -1177,6 +1177,8 @@ struct RuleDemo {
     promote: bool,
     /// Что показывает кнопка «Показать».
     action: RuleAction,
+    /// Раздел гида: 1 — сумерки, 2 — шахматы, 3 — шашки.
+    section: u8,
     /// Дополнительные варианты демонстрации (например, способы взять короля).
     variants: &'static [RuleVariant],
 }
@@ -1184,6 +1186,7 @@ struct RuleDemo {
 const RULE_DEMOS: &[RuleDemo] = &[
     RuleDemo {
         title: "Смена природы",
+        section: 1,
         text: "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Фигуры превращаются: пешка становится шашкой, ферзь — дамкой, король в шашках остаётся с меткой и его можно взять. Нажмите «Показать» и посмотрите на доску.",
         pieces: &[
             // белые: весь набор рангов и одна дамка
@@ -1215,6 +1218,7 @@ const RULE_DEMOS: &[RuleDemo] = &[
     },
     RuleDemo {
         title: "Серия взятий",
+        section: 3,
         text: "В шашках взятие обязательно, если оно есть. Бить нужно самую длинную серию: красным пульсирует шашка, у которой серия длиннее. Она бьёт одну фигуру, остаётся на новом поле и продолжает — пока есть цель.",
         pieces: &[
             ((2, 2), Side::White, Kind::Pawn, false, true),
@@ -1244,6 +1248,7 @@ const RULE_DEMOS: &[RuleDemo] = &[
     },
     RuleDemo {
         title: "Король",
+        section: 1,
         text: "В шахматах короля не берут — ему ставят мат. В шашках король ходит и бьёт как дамка, но его можно взять, и это сразу поражение. Три способа взять короля — ниже.",
         pieces: &[
             ((2, 2), Side::White, Kind::Pawn, false, true),
@@ -1306,6 +1311,7 @@ const RULE_DEMOS: &[RuleDemo] = &[
     },
     RuleDemo {
         title: "Коронация",
+        section: 3,
         text: "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все».",
         pieces: &[
             ((1, 6), Side::White, Kind::Pawn, false, true),
@@ -1322,6 +1328,7 @@ const RULE_DEMOS: &[RuleDemo] = &[
     },
     RuleDemo {
         title: "Победа и ничья",
+        section: 1,
         text: "Победа: король соперника взят или ему мат. Ничья: остались только короли, или двадцать полуходов без взятий при одиноком короле.",
         pieces: &[
             ((4, 0), Side::White, Kind::King, false, false),
@@ -2216,8 +2223,8 @@ impl App {
         if demo.as_deref() == Some("guide_inter") {
             // Скриншоты: интерактивный гид с демонстрацией смены природы.
             app.guide = true;
-            app.guide_section = 4;
-            app.guide_rules = true;
+            app.guide_section = 1;
+            app.guide_rules = false;
             app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
         }
@@ -9965,7 +9972,7 @@ net_host_black={}
             Vec2::new(82.0, 30.0),
         );
         let gap = 8.0;
-        let widths = [118.0, 132.0, 132.0, 118.0, 96.0];
+        let widths = [146.0, 156.0, 166.0, 146.0];
         let mut cx = left_x;
         let rules_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[0], 30.0));
         cx += widths[0] + gap;
@@ -9974,21 +9981,18 @@ net_host_black={}
         let chess_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[2], 30.0));
         cx += widths[2] + gap;
         let check_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[3], 30.0));
-        cx += widths[3] + gap;
-        let demo_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[4], 30.0));
 
         if chip(ui, rules_chip, "ПРАВИЛА", self.guide_section == 0, &pal) {
             self.guide_section = 0;
             self.guide_rules = false;
         }
         if chip(ui, twilight_chip, "СУМЕРКИ", self.guide_section == 1, &pal) {
-            // Раздел сумерек: здесь же живёт «пешка-король» — в классических
-            // шашках короля нет, это правило только гибрида.
+            // Сумерки — это и правила природы, и их демонстрации.
             self.guide_section = 1;
             self.guide_rules = false;
-            self.guide_checkers = true;
-            self.guide_kind = Kind::King;
-            self.guide_damka = false;
+            self.guide_page = 0;
+            self.rule_t = 0.0;
+            self.rule_playing = false;
             self.guide_demo = None;
         }
         if chip(ui, chess_chip, "ШАХМАТЫ", self.guide_section == 2, &pal) {
@@ -10000,17 +10004,12 @@ net_host_black={}
             self.guide_demo = None;
         }
         if chip(ui, check_chip, "ШАШКИ", self.guide_section == 3, &pal) {
+            // Шашки — правила шашек и их демонстрации (взятие, коронация).
             self.guide_section = 3;
             self.guide_rules = false;
-            self.guide_checkers = true;
-            self.guide_kind = Kind::Pawn;
-            self.guide_damka = false;
-            self.guide_demo = None;
-        }
-        if chip(ui, demo_chip, "ГИД", self.guide_section == 4, &pal) {
-            self.guide_section = 4;
-            self.guide_rules = true;
             self.guide_page = 0;
+            self.rule_t = 0.0;
+            self.rule_playing = false;
             self.guide_demo = None;
         }
         if button(ui, close, "Закрыть", false, &pal, 10.5) {
@@ -10020,7 +10019,8 @@ net_host_black={}
             self.paint_guide_text(ui, painter, card, &pal);
             return;
         }
-        if self.guide_rules {
+        if self.guide_section != 2 {
+            // Сумерки и шашки показывают страницы демонстраций своего раздела.
             self.paint_guide_rules(ui, painter, card, &pal);
             return;
         }
@@ -10238,6 +10238,29 @@ net_host_black={}
     }
 
     /// Гид: страницы правил с примером на маленькой доске.
+    /// Индекс страницы демонстраций для текущего раздела гида.
+    fn rule_page_index(&self) -> usize {
+        let pages: Vec<usize> = RULE_DEMOS
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.section as usize == self.guide_section)
+            .map(|(i, _)| i)
+            .collect();
+        if pages.is_empty() {
+            return 0;
+        }
+        pages[self.guide_page.min(pages.len() - 1)]
+    }
+
+    /// Сколько демонстраций в текущем разделе.
+    fn rule_page_count(&self) -> usize {
+        RULE_DEMOS
+            .iter()
+            .filter(|p| p.section as usize == self.guide_section)
+            .count()
+            .max(1)
+    }
+
     fn paint_guide_rules(
         &mut self,
         ui: &mut egui::Ui,
@@ -10247,7 +10270,7 @@ net_host_black={}
     ) {
         let pad = 30.0;
         let left_x = card.left() + pad;
-        let page = &RULE_DEMOS[self.guide_page.min(RULE_DEMOS.len() - 1)];
+        let page = &RULE_DEMOS[self.rule_page_index()];
         let variants = page.variants;
         let v_idx = if variants.is_empty() {
             0
@@ -10309,12 +10332,12 @@ net_host_black={}
             23.0,
             pal.text,
         );
-        let last = RULE_DEMOS.len() - 1;
+        let last = self.rule_page_count() - 1;
         text(
             painter,
             Pos2::new(card.right() - pad, card.top() + 132.0),
             Align2::RIGHT_TOP,
-            format!("{} / {}", self.guide_page + 1, RULE_DEMOS.len()),
+            format!("{} / {}", self.guide_page.min(last) + 1, self.rule_page_count()),
             12.0,
             alpha(pal.text_dim, 0.9),
         );
@@ -11061,7 +11084,7 @@ impl eframe::App for App {
                 // У смены природы демонстрация двусторонняя: дошла до шашек —
                 // возвращается к шахматам, чтобы показывать цикл, а не тупик.
                 let flip = RULE_DEMOS
-                    .get(self.guide_page)
+                    .get(self.rule_page_index())
                     .map(|p| matches!(p.action, RuleAction::Flip))
                     .unwrap_or(false);
                 self.rule_t += dt / 1.2;

@@ -217,7 +217,6 @@ fn unpack(v: u32) -> Rules {
     Rules {
         nature: Nature::Hybrid,
         capture_forward_only: false,
-            no_move_loss: true,
         no_move_loss: true,
         twilight_by_moves: v & 1 != 0,
         auto_phase: (v >> 1) & 1 != 0,

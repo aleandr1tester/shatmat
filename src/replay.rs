@@ -44,6 +44,10 @@ struct Logged {
     auto_max: f32,
     auto_phase: bool,
     time_mode: bool,
+    /// Природа партии из шапки: гибрид, только шахматы, только шашки.
+    nature: crate::game::Nature,
+    /// Простые шашки бьют только вперёд.
+    capture_forward_only: bool,
     move_time: f32,
     mandatory_capture: bool,
     crown_non_pawns: bool,
@@ -243,6 +247,10 @@ pub fn load_game(path: &Path) -> Option<Game> {
     let text = std::fs::read_to_string(path).ok()?;
     let logged = parse(&text).ok()?;
     let mut g = Game::new(60.0);
+    // Природа партии влияет на разбор: в классических режимах нет сумерек,
+    // а «бить только вперёд» меняет допустимые ходы.
+    g.nature = logged.nature;
+    g.capture_forward_only = logged.capture_forward_only;
     if let Some((chess_moves, checkers_moves)) = logged.lengths {
         g.set_twilight_by_moves(true);
         g.set_phase_len(Phase::Chess, chess_moves);
@@ -492,6 +500,8 @@ fn parse(text: &str) -> Result<Logged, String> {
         auto_max: 60.0,
         auto_phase: false,
         time_mode: false,
+        nature: crate::game::Nature::Hybrid,
+        capture_forward_only: false,
         move_time: 60.0,
         mandatory_capture: true,
         crown_non_pawns: true,
@@ -577,6 +587,14 @@ fn parse(text: &str) -> Result<Logged, String> {
                 logged.auto_max = v;
             }
             let _ = num;
+        } else if let Some(rest) = line.strip_prefix("Природа партии: ") {
+            logged.nature = if rest.contains("шашки") {
+                crate::game::Nature::Checkers
+            } else {
+                crate::game::Nature::Chess
+            };
+        } else if let Some(rest) = line.strip_prefix("Бить только вперёд: ") {
+            logged.capture_forward_only = rest.trim().starts_with("вкл");
         } else if line.starts_with("Обязательное взятие:") {
             logged.mandatory_capture = line.ends_with("вкл");
         } else if line.starts_with("Коронация не-пешек:") {

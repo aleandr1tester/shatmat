@@ -2920,7 +2920,13 @@ impl App {
     /// Новая сетевая партия: правила хоста + seed.
     fn net_start_game(&mut self, seed: u64) {
         let smooth = self.game.move_anim_secs;
-        let mut g = Game::new(self.game.chess_len);
+        // Природа хоста определяет и расстановку: в «только шашки» доска
+        // должна быть шашечной, а не шахматной.
+        let nature = self
+            .net_rules
+            .map(|r| r.nature)
+            .unwrap_or(self.game.nature);
+        let mut g = Game::new_nature(self.game.chess_len, nature);
         if let Some(rules) = self.net_rules.take() {
             rules.apply(&mut g);
         }
@@ -8065,7 +8071,16 @@ net_host_black={}
         if button(ui, apply_rect, "Применить", false, &pal, 11.5) {
             match rulecode::decode(&self.rules_code_input) {
                 Some(rules) => {
+                    // Переход в «только шашки» меняет расстановку, поэтому
+                    // партия начинается заново; в остальных случаях правила
+                    // применяются к текущей позиции.
+                    let restart =
+                        rules.nature == Nature::Checkers && self.game.nature != Nature::Checkers;
                     rules.apply(&mut self.game);
+                    if restart {
+                        self.new_game();
+                        rules.apply(&mut self.game);
+                    }
                     self.rules_code_msg = rules.summary();
                 }
                 None => {
@@ -9649,13 +9664,15 @@ net_host_black={}
         if button(ui, close, "Закрыть", false, &pal, 11.5) {
             self.logs_window = false;
         }
-        let list_top = card.top() + 76.0;
+        // Отступ от строки с путём до списка: иначе они слипаются.
+        let list_top = card.top() + 96.0;
         let list_bottom = card.bottom() - 60.0;
         let track = Rect::from_min_max(
             Pos2::new(card.left() + pad, list_top),
             Pos2::new(card.right() - pad - 8.0, list_bottom),
         );
-        let row_h = 34.0;
+        // Плотнее строки: список читается как таблица, а не как абзацы.
+        let row_h = 26.0;
         let content_h = self.logs_list.len() as f32 * row_h;
         let max_off = (content_h - track.height()).max(0.0);
         if let Some(m) = ui.input(|i| i.pointer.latest_pos()) {
@@ -9690,8 +9707,9 @@ net_host_black={}
                 clip.rect_filled(row, 8.0, alpha(pal.accent, 0.10));
                 ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
             }
+            // Строки выровнены по левой колонке окна (как заголовок и путь).
             clip.text(
-                Pos2::new(row.left() + 10.0, row.center().y),
+                Pos2::new(row.left(), row.center().y),
                 Align2::LEFT_CENTER,
                 caption,
                 FontId::proportional(11.5),

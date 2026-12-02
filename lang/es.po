@@ -1452,12 +1452,6 @@ msgstr "Capturadas: no"
 msgid "СРУБЛЕННЫЕ ФИГУРЫ"
 msgstr "PIEZAS CAPTURADAS"
 
-msgid "Адрес в сети: {ip}"
-msgstr "Dirección de red: {ip}"
-
-msgid "Адрес в сети: не определён"
-msgstr "Dirección de red: no detectada"
-
 msgid "Не видит автоматически — введите на другом компьютере адрес {ip}."
 msgstr "No se encontró automáticamente: introduzca {ip} en el otro equipo."
 
@@ -1538,3 +1532,9 @@ msgstr "Soy el anfitrión. Esperar rival"
 
 msgid "Вместо адреса можно ввести «{last}» — если маска 255.255.255.0"
 msgstr "En lugar de la dirección basta «{last}» — si la máscara es 255.255.255.0"
+
+msgid "IP-адрес в локальной сети: {ip}"
+msgstr "Dirección IP en la red local: {ip}"
+
+msgid "IP-адрес в локальной сети: не определён"
+msgstr "Dirección IP en la red local: no detectada"

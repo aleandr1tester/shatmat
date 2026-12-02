@@ -1452,12 +1452,6 @@ msgstr "Geschlagen: nein"
 msgid "СРУБЛЕННЫЕ ФИГУРЫ"
 msgstr "GESCHLAGENE FIGUREN"
 
-msgid "Адрес в сети: {ip}"
-msgstr "Netzadresse: {ip}"
-
-msgid "Адрес в сети: не определён"
-msgstr "Netzadresse: nicht erkannt"
-
 msgid "Не видит автоматически — введите на другом компьютере адрес {ip}."
 msgstr "Nicht automatisch gefunden — geben Sie {ip} am anderen Computer ein."
 
@@ -1538,3 +1532,9 @@ msgstr "Ich bin Host. Auf Gegner warten"
 
 msgid "Вместо адреса можно ввести «{last}» — если маска 255.255.255.0"
 msgstr "Statt der Adresse genügt „{last}“ — bei Maske 255.255.255.0"
+
+msgid "IP-адрес в локальной сети: {ip}"
+msgstr "IP-Adresse im lokalen Netzwerk: {ip}"
+
+msgid "IP-адрес в локальной сети: не определён"
+msgstr "IP-Adresse im lokalen Netzwerk: nicht ermittelt"

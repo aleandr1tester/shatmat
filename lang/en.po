@@ -1452,12 +1452,6 @@ msgstr "Captured: off"
 msgid "СРУБЛЕННЫЕ ФИГУРЫ"
 msgstr "CAPTURED PIECES"
 
-msgid "Адрес в сети: {ip}"
-msgstr "Network address: {ip}"
-
-msgid "Адрес в сети: не определён"
-msgstr "Network address: not detected"
-
 msgid "Не видит автоматически — введите на другом компьютере адрес {ip}."
 msgstr "Not found automatically — enter {ip} on the other computer."
 
@@ -1538,3 +1532,9 @@ msgstr "I'm the host. Wait for opponent"
 
 msgid "Вместо адреса можно ввести «{last}» — если маска 255.255.255.0"
 msgstr "Instead of the address you can type “{last}” — if the mask is 255.255.255.0"
+
+msgid "IP-адрес в локальной сети: {ip}"
+msgstr "IP address on the local network: {ip}"
+
+msgid "IP-адрес в локальной сети: не определён"
+msgstr "IP address on the local network: not detected"

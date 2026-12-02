@@ -1452,12 +1452,6 @@ msgstr "Alınanlar: yok"
 msgid "СРУБЛЕННЫЕ ФИГУРЫ"
 msgstr "ALINAN TAŞLAR"
 
-msgid "Адрес в сети: {ip}"
-msgstr "Ağ adresi: {ip}"
-
-msgid "Адрес в сети: не определён"
-msgstr "Ağ adresi: bulunamadı"
-
 msgid "Не видит автоматически — введите на другом компьютере адрес {ip}."
 msgstr "Otomatik bulunamadı — diğer bilgisayara {ip} adresini girin."
 
@@ -1538,3 +1532,9 @@ msgstr "Ben host'um. Rakip bekle"
 
 msgid "Вместо адреса можно ввести «{last}» — если маска 255.255.255.0"
 msgstr "Adres yerine «{last}» yazabilirsiniz — maske 255.255.255.0 ise"
+
+msgid "IP-адрес в локальной сети: {ip}"
+msgstr "Yerel ağdaki IP adresi: {ip}"
+
+msgid "IP-адрес в локальной сети: не определён"
+msgstr "Yerel ağdaki IP adresi: belirlenemedi"

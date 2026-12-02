@@ -1826,7 +1826,7 @@ impl Game {
     /// природы меняет правила, и позиция оживает. Поэтому пат запускает
     /// переход и пишется в журнал, а не завершает партию.
     fn start_stalemate_twilight(&mut self) {
-        if self.trans > 0.0 {
+        if !self.twilight_on() || self.trans > 0.0 {
             return;
         }
         self.trans = 0.0001;
@@ -2211,10 +2211,15 @@ impl Game {
                             side: self.turn.other(),
                             reason: reason.into(),
                         };
-                    } else {
-                        // Пат — не ничья: сумерки переводят бой в шашки.
+                    } else if self.twilight_on() {
+                        // Гибрид: пат — не ничья, сумерки переводят бой в шашки.
                         self.status = Status::Playing;
                         self.start_stalemate_twilight();
+                    } else {
+                        // Классические шахматы: пат — ничья, как и положено.
+                        self.status = Status::Draw {
+                            reason: "пат".into(),
+                        };
                     }
                 } else if checked {
                     self.status = Status::Check(self.turn);

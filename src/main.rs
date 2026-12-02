@@ -7992,7 +7992,11 @@ net_host_black={}
             text_fit(
                 painter,
                 Pos2::new(right_x, ry),
-                "Иконки — кроме пешек; дамки — все или только пешки.",
+                if self.game.crown_non_pawns {
+                    "Дамками становятся все фигуры на последнем ряду, а не только пешки."
+                } else {
+                    "Дамками становятся только пешки."
+                },
                 right_w,
                 11.0,
                 alpha(pal.text_dim, 0.95),

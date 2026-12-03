@@ -1546,7 +1546,7 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
     }
     push_line(
         &mut job,
-        &i18n::tr_owned("КОГДА ФИГУРЫ — ШАХМАТЫ\n".to_string()),
+        &i18n::tr_owned("КОГДА ФИГУРЫ — ШАХМАТЫ".to_string()),
         14.5,
         chess_col,
     );
@@ -1561,7 +1561,7 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
     push_line(&mut job, "\n\n", 13.5, body);
     push_line(
         &mut job,
-        &i18n::tr_owned("КОГДА ФИГУРЫ — ШАШКИ\n".to_string()),
+        &i18n::tr_owned("КОГДА ФИГУРЫ — ШАШКИ".to_string()),
         14.5,
         check_col,
     );
@@ -1576,7 +1576,7 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
     push_line(&mut job, "\n\n", 13.5, body);
     push_line(
         &mut job,
-        &i18n::tr_owned("СУМЕРКИ\n".to_string()),
+        &i18n::tr_owned("СУМЕРКИ".to_string()),
         14.5,
         shared_col,
     );
@@ -1591,7 +1591,7 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
     push_line(&mut job, "\n\n", 13.5, body);
     push_line(
         &mut job,
-        &i18n::tr_owned("НИЧЬИ\n".to_string()),
+        &i18n::tr_owned("НИЧЬИ".to_string()),
         14.5,
         draw_col,
     );

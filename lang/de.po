@@ -1660,3 +1660,38 @@ msgstr "Dame (nach dem Wechsel)"
 
 msgid "Простая"
 msgstr "Einfacher Stein"
+
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ
+"
+msgstr "WENN FIGUREN SCHACH SIND
+"
+
+msgid "КОГДА ФИГУРЫ — ШАШКИ
+"
+msgstr "WENN FIGUREN DAME SIND
+"
+
+msgid "СУМЕРКИ
+"
+msgstr "MODESHIFT
+"
+
+msgid "НИЧЬИ
+"
+msgstr "REMIS
+"
+
+msgid "Возьмите фигуру в руку — соперник видит, какую"
+msgstr "Nehmen Sie eine Figur — der Gegner sieht welche"
+
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ"
+msgstr "WENN FIGUREN SCHACH SIND"
+
+msgid "КОГДА ФИГУРЫ — ШАШКИ"
+msgstr "WENN FIGUREN DAME SIND"
+
+msgid "(дамка)"
+msgstr "(Dame)"
+
+msgid "· тронул — ходи"
+msgstr "· Berühren heißt Ziehen"

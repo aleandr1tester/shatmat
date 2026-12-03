@@ -1660,3 +1660,38 @@ msgstr "Queen (after the flip)"
 
 msgid "Простая"
 msgstr "Man"
+
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ
+"
+msgstr "WHEN PIECES ARE CHESS
+"
+
+msgid "КОГДА ФИГУРЫ — ШАШКИ
+"
+msgstr "WHEN PIECES ARE DRAUGHTS
+"
+
+msgid "СУМЕРКИ
+"
+msgstr "MODESHIFT
+"
+
+msgid "НИЧЬИ
+"
+msgstr "DRAWS
+"
+
+msgid "Возьмите фигуру в руку — соперник видит, какую"
+msgstr "Pick up a piece — the opponent sees which one"
+
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ"
+msgstr "WHEN PIECES ARE CHESS"
+
+msgid "КОГДА ФИГУРЫ — ШАШКИ"
+msgstr "WHEN PIECES ARE DRAUGHTS"
+
+msgid "(дамка)"
+msgstr "(king)"
+
+msgid "· тронул — ходи"
+msgstr "· touch-move"

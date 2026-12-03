@@ -1660,3 +1660,38 @@ msgstr "Dama (tras el cambio)"
 
 msgid "Простая"
 msgstr "Pieza simple"
+
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ
+"
+msgstr "CUANDO LAS PIEZAS SON AJEDREZ
+"
+
+msgid "КОГДА ФИГУРЫ — ШАШКИ
+"
+msgstr "CUANDO LAS PIEZAS SON DAMAS
+"
+
+msgid "СУМЕРКИ
+"
+msgstr "MODESHIFT
+"
+
+msgid "НИЧЬИ
+"
+msgstr "TABLAS
+"
+
+msgid "Возьмите фигуру в руку — соперник видит, какую"
+msgstr "Toma una pieza: el rival ve cuál"
+
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ"
+msgstr "CUANDO LAS PIEZAS SON AJEDREZ"
+
+msgid "КОГДА ФИГУРЫ — ШАШКИ"
+msgstr "CUANDO LAS PIEZAS SON DAMAS"
+
+msgid "(дамка)"
+msgstr "(dama)"
+
+msgid "· тронул — ходи"
+msgstr "· tocar es mover"

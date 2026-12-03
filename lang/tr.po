@@ -1660,3 +1660,38 @@ msgstr "Vezir (değişimden sonra)"
 
 msgid "Простая"
 msgstr "Basit taş"
+
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ
+"
+msgstr "TAŞLAR SATRANÇKEN
+"
+
+msgid "КОГДА ФИГУРЫ — ШАШКИ
+"
+msgstr "TAŞLAR DAMAYKEN
+"
+
+msgid "СУМЕРКИ
+"
+msgstr "MODESHIFT
+"
+
+msgid "НИЧЬИ
+"
+msgstr "BERABERLİKLER
+"
+
+msgid "Возьмите фигуру в руку — соперник видит, какую"
+msgstr "Bir taşı elinize alın — rakip hangisini görür"
+
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ"
+msgstr "TAŞLAR SATRANÇKEN"
+
+msgid "КОГДА ФИГУРЫ — ШАШКИ"
+msgstr "TAŞLAR DAMAYKEN"
+
+msgid "(дамка)"
+msgstr "(dama)"
+
+msgid "· тронул — ходи"
+msgstr "· dokunulan oynar"

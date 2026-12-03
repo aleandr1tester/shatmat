@@ -1563,10 +1563,10 @@ msgid "сумерки (гибрид)"
 msgstr "crepúsculo (híbrido)"
 
 msgid "Иконки в шашках: да"
-msgstr "Иконки en damas: sí"
+msgstr "Iconos en damas: sí"
 
 msgid "Иконки в шашках: нет"
-msgstr "Иконки en damas: no"
+msgstr "Iconos en damas: no"
 
 msgid "Режим игры"
 msgstr "Modo de partida"

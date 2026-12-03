@@ -11242,10 +11242,10 @@ impl eframe::App for App {
             self.perf_frames += 1;
             let elapsed = self.perf_start.elapsed().as_secs_f32();
             if self.perf_frames >= 180 && elapsed > 0.5 {
-                logging::startup(&format!(
-                    "скорость: {:.0} кадров в секунду",
-                    self.perf_frames as f32 / elapsed
-                ));
+                logging::startup(&i18n::trf(
+            "скорость: {fps} кадров в секунду",
+            &[("fps", &format!("{:.0}", self.perf_frames as f32 / elapsed))],
+        ));
                 self.perf_logged = true;
             }
         }

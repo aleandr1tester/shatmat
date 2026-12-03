@@ -1627,3 +1627,36 @@ msgstr "Les règles de dames concernent le mode Dames, pas les échecs."
 
 msgid "Сумерки"
 msgstr "ModeShift"
+
+msgid "Простые шашки идут только вперёд, бьют в любую сторону."
+msgstr "Les pions avancent seulement et prennent dans toutes les directions."
+
+msgid "Простые шашки идут только вперёд и бьют только вперёд."
+msgstr "Les pions avancent et prennent seulement en avant."
+
+msgid "Взятие обязательно; достаточно любой серии."
+msgstr "La prise est obligatoire ; toute chaîne suffit."
+
+msgid "Взятие не обязательно."
+msgstr "La prise est facultative."
+
+msgid "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
+msgstr "La promotion pendant une prise termine le coup : dernière rangée — dame."
+
+msgid "Нет хода — поражение; ничьи — только по мёртвым позициям."
+msgstr "Pas de coup — défaite ; nulle seulement pour positions mortes."
+
+msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
+msgstr "Règles de dames : les pions avancent, prennent dans toutes les directions, les dames volent."
+
+msgid "Правила игры в шахматы: мат, пат и превращение с выбором фигуры, без рокировки и взятия на проходе."
+msgstr "Règles d'échecs : mat, pat et promotion avec choix ; sans roque ni prise en passant."
+
+msgid "В режиме по ходам у каждого хода есть время 10–180 с; по истечении ход переходит противнику."
+msgstr "En mode par coups, chaque coup a 10–180 s ; à expiration le trait passe."
+
+msgid "Дама (после переворота)"
+msgstr "Dame (après le changement)"
+
+msgid "Простая"
+msgstr "Pion"

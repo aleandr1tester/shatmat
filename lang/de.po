@@ -1627,3 +1627,36 @@ msgstr "Dame-Regeln gelten nur im Modus Dame, nicht im Schach."
 
 msgid "Сумерки"
 msgstr "ModeShift"
+
+msgid "Простые шашки идут только вперёд, бьют в любую сторону."
+msgstr "Einfache Steine ziehen nur vorwärts und schlagen in jede Richtung."
+
+msgid "Простые шашки идут только вперёд и бьют только вперёд."
+msgstr "Einfache Steine ziehen und schlagen nur vorwärts."
+
+msgid "Взятие обязательно; достаточно любой серии."
+msgstr "Schlagen ist Pflicht; jede Kettenlänge genügt."
+
+msgid "Взятие не обязательно."
+msgstr "Schlagen ist freiwillig."
+
+msgid "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
+msgstr "Umwandlung im Schlag beendet den Zug: letzte Reihe — Dame."
+
+msgid "Нет хода — поражение; ничьи — только по мёртвым позициям."
+msgstr "Kein Zug — Niederlage; Remis nur bei toten Stellungen."
+
+msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
+msgstr "Dame-Regeln: einfache Steine ziehen nur vorwärts, schlagen in jede Richtung, Damen fliegen."
+
+msgid "Правила игры в шахматы: мат, пат и превращение с выбором фигуры, без рокировки и взятия на проходе."
+msgstr "Schachregeln: Matt, Patt und Umwandlung mit Figurenwahl; keine Rochade, kein en passant."
+
+msgid "В режиме по ходам у каждого хода есть время 10–180 с; по истечении ход переходит противнику."
+msgstr "Im Zugmodus hat jeder Zug 10–180 s; danach geht der Zug über."
+
+msgid "Дама (после переворота)"
+msgstr "Dame (nach dem Wechsel)"
+
+msgid "Простая"
+msgstr "Einfacher Stein"

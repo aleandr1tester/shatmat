@@ -1627,3 +1627,36 @@ msgstr "Dama kuralları Dama moduna aittir, satrançta geçerli değildir."
 
 msgid "Сумерки"
 msgstr "ModeShift"
+
+msgid "Простые шашки идут только вперёд, бьют в любую сторону."
+msgstr "Basit taşlar yalnız ileri gider ve her yöne alır."
+
+msgid "Простые шашки идут только вперёд и бьют только вперёд."
+msgstr "Basit taşlar yalnız ileri gider ve yalnız ileri alır."
+
+msgid "Взятие обязательно; достаточно любой серии."
+msgstr "Alma zorunludur; her zincir uzunluğu yeterlidir."
+
+msgid "Взятие не обязательно."
+msgstr "Alma isteğe bağlıdır."
+
+msgid "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
+msgstr "Alma sırasında terfi hamleyi bitirir: son sıra — dama."
+
+msgid "Нет хода — поражение; ничьи — только по мёртвым позициям."
+msgstr "Hamle yok — yenilgi; beraberlik yalnız ölü pozisyonlarda."
+
+msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
+msgstr "Dama kuralları: basit taşlar ileri gider, her yöne alır, damalar uçar."
+
+msgid "Правила игры в шахматы: мат, пат и превращение с выбором фигуры, без рокировки и взятия на проходе."
+msgstr "Satranç kuralları: mat, pat ve taş seçimiyle terfi; rok ve geçerken alma yok."
+
+msgid "В режиме по ходам у каждого хода есть время 10–180 с; по истечении ход переходит противнику."
+msgstr "Hamle modunda her hamle 10–180 s; süre bitince sıra geçer."
+
+msgid "Дама (после переворота)"
+msgstr "Vezir (değişimden sonra)"
+
+msgid "Простая"
+msgstr "Basit taş"

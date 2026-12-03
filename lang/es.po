@@ -1627,3 +1627,36 @@ msgstr "Las reglas de damas son del modo Damas, no del ajedrez."
 
 msgid "Сумерки"
 msgstr "ModeShift"
+
+msgid "Простые шашки идут только вперёд, бьют в любую сторону."
+msgstr "Las piezas simples van solo hacia delante y capturan en cualquier dirección."
+
+msgid "Простые шашки идут только вперёд и бьют только вперёд."
+msgstr "Las piezas simples van y capturan solo hacia delante."
+
+msgid "Взятие обязательно; достаточно любой серии."
+msgstr "Las capturas son obligatorias; cualquier cadena vale."
+
+msgid "Взятие не обязательно."
+msgstr "Capturar es opcional."
+
+msgid "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
+msgstr "La coronación en la captura termina el turno: última fila — dama."
+
+msgid "Нет хода — поражение; ничьи — только по мёртвым позициям."
+msgstr "Sin jugada — derrota; tablas solo por posiciones muertas."
+
+msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
+msgstr "Reglas de damas: las simples van hacia delante, capturan en cualquier dirección, las damas vuelan."
+
+msgid "Правила игры в шахматы: мат, пат и превращение с выбором фигуры, без рокировки и взятия на проходе."
+msgstr "Reglas de ajedrez: mate, ahogado y coronación con elección; sin enroque ni al paso."
+
+msgid "В режиме по ходам у каждого хода есть время 10–180 с; по истечении ход переходит противнику."
+msgstr "En modo por jugadas cada jugada tiene 10–180 s; al agotarse pasa el turno."
+
+msgid "Дама (после переворота)"
+msgstr "Dama (tras el cambio)"
+
+msgid "Простая"
+msgstr "Pieza simple"

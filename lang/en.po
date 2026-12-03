@@ -1627,3 +1627,36 @@ msgstr "Draughts rules belong to the Draughts mode and do not apply in chess."
 
 msgid "Сумерки"
 msgstr "ModeShift"
+
+msgid "Простые шашки идут только вперёд, бьют в любую сторону."
+msgstr "Men move forward only and capture in any direction."
+
+msgid "Простые шашки идут только вперёд и бьют только вперёд."
+msgstr "Men move forward only and capture forward only."
+
+msgid "Взятие обязательно; достаточно любой серии."
+msgstr "Captures are compulsory; any chain length is enough."
+
+msgid "Взятие не обязательно."
+msgstr "Capturing is optional."
+
+msgid "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
+msgstr "Promotion during a capture ends the move: reaching the last row makes a king."
+
+msgid "Нет хода — поражение; ничьи — только по мёртвым позициям."
+msgstr "No move means a loss; draws only for dead positions."
+
+msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
+msgstr "Draughts rules: men move forward only, capture in any direction, kings fly."
+
+msgid "Правила игры в шахматы: мат, пат и превращение с выбором фигуры, без рокировки и взятия на проходе."
+msgstr "Chess rules: mate, stalemate and promotion with a piece choice; no castling or en passant."
+
+msgid "В режиме по ходам у каждого хода есть время 10–180 с; по истечении ход переходит противнику."
+msgstr "In move mode each move has a limit of 10–180 s; when it runs out the turn passes."
+
+msgid "Дама (после переворота)"
+msgstr "Queen (after the flip)"
+
+msgid "Простая"
+msgstr "Man"

@@ -1695,3 +1695,45 @@ msgstr "(dama)"
 
 msgid "· тронул — ходи"
 msgstr "· dokunulan oynar"
+
+msgid "без смены природы · {mode}"
+msgstr "doğa değişimi yok · {mode}"
+
+msgid "соперник не ходит — можно завершить партию"
+msgstr "rakip oynamıyor — oyunu bitirebilirsiniz"
+
+msgid "ходов: {n} · s{st} p{pa} o{ov} f{fp} r{rv} ch{ch} pp{pp} mtp{mtp}"
+msgstr "hamle: {n} · s{st} p{pa} o{ov} f{fp} r{rv} ch{ch} pp{pp} mtp{mtp}"
+
+msgid "Мат завершает партию, пат — ничья."
+msgstr "Mat oyunu bitirir, pat beraberliktir."
+
+msgid "Превращение пешки: игрок сам выбирает фигуру."
+msgstr "Piyon terfisi: oyuncu taşı seçer."
+
+msgid "Превращение пешки: всегда в ферзя."
+msgstr "Piyon terfisi: her zaman vezir."
+
+msgid "Рокировки и взятия на проходе нет — это упрощённые правила XV века."
+msgstr "Rok ve geçerken alma yok — 15. yüzyıl sadeleştirilmiş kuralları."
+
+msgid "Ничьих по ФИДЕ нет: только мёртвые позиции."
+msgstr "FIDE beraberliği yok: yalnız ölü pozisyonlar."
+
+msgid "Взятие обязательно; брать можно только самую длинную серию."
+msgstr "Alma zorunlu; yalnız en uzun zincir alınabilir."
+
+msgid "Простые шашки бьют только вперёд."
+msgstr "Basit taşlar yalnız ileri alır."
+
+msgid "Простые шашки бьют и вперёд, и назад."
+msgstr "Basit taşlar ileri ve geri alır."
+
+msgid "Завершить"
+msgstr "Bitir"
+
+msgid "соперник не отвечал"
+msgstr "rakip yanıt vermedi"
+
+msgid "прервана (соперник не отвечал)"
+msgstr "iptal (rakip yanıt vermedi)"

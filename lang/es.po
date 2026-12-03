@@ -1695,3 +1695,45 @@ msgstr "(dama)"
 
 msgid "· тронул — ходи"
 msgstr "· tocar es mover"
+
+msgid "без смены природы · {mode}"
+msgstr "sin cambio de naturaleza · {mode}"
+
+msgid "соперник не ходит — можно завершить партию"
+msgstr "el rival no se mueve — puedes terminar la partida"
+
+msgid "ходов: {n} · s{st} p{pa} o{ov} f{fp} r{rv} ch{ch} pp{pp} mtp{mtp}"
+msgstr "jugadas: {n} · s{st} p{pa} o{ov} f{fp} r{rv} ch{ch} pp{pp} mtp{mtp}"
+
+msgid "Мат завершает партию, пат — ничья."
+msgstr "El mate termina la partida, el ahogado son tablas."
+
+msgid "Превращение пешки: игрок сам выбирает фигуру."
+msgstr "Coronación del peón: el jugador elige la pieza."
+
+msgid "Превращение пешки: всегда в ферзя."
+msgstr "Coronación del peón: siempre dama."
+
+msgid "Рокировки и взятия на проходе нет — это упрощённые правила XV века."
+msgstr "Sin enroque ni captura al paso: reglas simplificadas del siglo XV."
+
+msgid "Ничьих по ФИДЕ нет: только мёртвые позиции."
+msgstr "Sin tablas FIDE: solo posiciones muertas."
+
+msgid "Взятие обязательно; брать можно только самую длинную серию."
+msgstr "Capturar es obligatorio; solo la cadena más larga."
+
+msgid "Простые шашки бьют только вперёд."
+msgstr "Las piezas simples comen solo hacia delante."
+
+msgid "Простые шашки бьют и вперёд, и назад."
+msgstr "Las piezas simples comen hacia delante y atrás."
+
+msgid "Завершить"
+msgstr "Terminar"
+
+msgid "соперник не отвечал"
+msgstr "el rival no respondió"
+
+msgid "прервана (соперник не отвечал)"
+msgstr "interrumpida (el rival no respondió)"

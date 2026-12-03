@@ -1695,3 +1695,45 @@ msgstr "(Dame)"
 
 msgid "· тронул — ходи"
 msgstr "· Berühren heißt Ziehen"
+
+msgid "без смены природы · {mode}"
+msgstr "ohne Naturwechsel · {mode}"
+
+msgid "соперник не ходит — можно завершить партию"
+msgstr "der Gegner zieht nicht — Partie beenden möglich"
+
+msgid "ходов: {n} · s{st} p{pa} o{ov} f{fp} r{rv} ch{ch} pp{pp} mtp{mtp}"
+msgstr "Züge: {n} · s{st} p{pa} o{ov} f{fp} r{rv} ch{ch} pp{pp} mtp{mtp}"
+
+msgid "Мат завершает партию, пат — ничья."
+msgstr "Matt beendet die Partie, Patt ist Remis."
+
+msgid "Превращение пешки: игрок сам выбирает фигуру."
+msgstr "Bauernumwandlung: der Spieler wählt die Figur."
+
+msgid "Превращение пешки: всегда в ферзя."
+msgstr "Bauernumwandlung: immer zur Dame."
+
+msgid "Рокировки и взятия на проходе нет — это упрощённые правила XV века."
+msgstr "Keine Rochade, kein en passant — vereinfachtes Schach des 15. Jahrhunderts."
+
+msgid "Ничьих по ФИДЕ нет: только мёртвые позиции."
+msgstr "Keine FIDE-Remisregeln: nur tote Stellungen."
+
+msgid "Взятие обязательно; брать можно только самую длинную серию."
+msgstr "Schlagen ist Pflicht; nur die längste Kette ist erlaubt."
+
+msgid "Простые шашки бьют только вперёд."
+msgstr "Einfache Steine schlagen nur vorwärts."
+
+msgid "Простые шашки бьют и вперёд, и назад."
+msgstr "Einfache Steine schlagen vorwärts und rückwärts."
+
+msgid "Завершить"
+msgstr "Beenden"
+
+msgid "соперник не отвечал"
+msgstr "der Gegner antwortete nicht"
+
+msgid "прервана (соперник не отвечал)"
+msgstr "abgebrochen (der Gegner antwortete nicht)"

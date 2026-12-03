@@ -155,10 +155,6 @@ def main():
     return 1 if errors else 0
 
 
-if __name__ == "__main__":
-    sys.exit(main())
-
-
 def check_layout():
     """Раскладка интерактивных элементов и вместимость текста."""
     script = os.path.join(ROOT, "tools", "check_layout.py")
@@ -170,3 +166,7 @@ def check_layout():
     if proc.returncode != 0:
         for line in (proc.stdout or "").strip().split("\n")[-6:]:
             errors.append("раскладка: " + line)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

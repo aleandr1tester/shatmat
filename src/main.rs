@@ -6478,10 +6478,16 @@ impl App {
                     alpha(cur.text_dim, 0.78),
                 );
             }
-            let tip = i18n::tr_owned(
-                "Совет: в шашечной фазе король превращается в дамку — съешьте его и победите."
-                    .to_string(),
-            );
+            // Совет про шашечную фазу нужен только в сумерках: в одной игре
+            // фазы не меняются.
+            let tip = if self.game.nature == Nature::Hybrid {
+                i18n::tr_owned(
+                    "Совет: в шашечной фазе король превращается в дамку — съешьте его и победите."
+                        .to_string(),
+                )
+            } else {
+                String::new()
+            };
             let galley = painter.layout(
                 tip,
                 FontId::proportional(11.5),

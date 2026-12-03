@@ -1,6 +1,3 @@
-msgid "ShatMat — режимный сдвиг: биполярность"
-msgstr "ShatMat — mode shift: bipolarity"
-
 msgid "победа {side} — {reason}"
 msgstr "{side} wins — {reason}"
 
@@ -1866,3 +1863,4 @@ msgstr "speed: {fps} frames per second"
 
 msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
 msgstr "In draughts the king moves like a flying king but can be taken — protect it until chess returns."
+

@@ -5882,7 +5882,8 @@ impl App {
             text_fit(
                 painter,
                 Pos2::new(x, y + 2.0),
-                &i18n::trf("без смены природы · {mode}", &[("mode", g.nature.one_ru())]),
+                // В одной игре природа не меняется — оставляем только режим.
+            g.nature.one_ru(),
                 w,
                 16.0,
                 alpha(cur.accent, 0.95),
@@ -5918,8 +5919,9 @@ impl App {
         } else if g.grace_hold() {
             // Последние 5 секунд: фигура в руке — таймер ждёт её хода.
             i18n::tr("таймер ждёт вашего хода").to_string()
-        } else if !g.twilight_on() {
+        } else if !g.twilight_on() && std::env::var_os("SHATMAT_DIAG").is_some() {
             // Диагностика режимов без сумерек: сколько ходов и что блокирует ввод.
+            // Скрыта по умолчанию; включается переменной SHATMAT_DIAG=1.
             i18n::trf(
                 "ходов: {n} · s{st} p{pa} o{ov} f{fp} r{rv} ch{ch} pp{pp} mtp{mtp}",
                 &[
@@ -5934,6 +5936,8 @@ impl App {
                     ("mtp", if g.move_twilight_pending { "1" } else { "0" }),
                 ],
             )
+        } else if !g.twilight_on() {
+            String::new()
         } else if g.twilight_by_moves {
             // Обратный отсчёт уже показан крупным таймером выше —
             // подпись только называет событие, без дублирования времени.
@@ -5979,10 +5983,16 @@ impl App {
         );
         y += 18.0;
 
-        // предпросмотр фаз — высота как у нижнего ряда кнопок
+        // Предпросмотр фаз — только для сумерек: в одной игре природа
+        // зафиксирована, переключать нечего.
+        let phase_iter: &[Phase] = if g.nature == Nature::Hybrid {
+            &[Phase::Chess, Phase::Checkers]
+        } else {
+            &[]
+        };
         let pill_h = 36.0;
         let ph_half = (w - 8.0) * 0.5;
-        for (i, ph) in [Phase::Chess, Phase::Checkers].iter().enumerate() {
+        for (i, ph) in phase_iter.iter().enumerate() {
             let pill = Rect::from_min_size(
                 Pos2::new(x + i as f32 * (ph_half + 8.0), y),
                 Vec2::new(ph_half, pill_h),
@@ -6009,7 +6019,9 @@ impl App {
                 },
             );
         }
-        y += pill_h + 12.0;
+        if !phase_iter.is_empty() {
+            y += pill_h + 12.0;
+        }
 
         // соперник
         let label_w = 66.0;
@@ -7086,6 +7098,15 @@ net_host_black={}
         let card = Rect::from_center_size(layout.full.center(), Vec2::new(760.0, card_h));
         self.settings_rect = card;
         let pal = Palette::for_phase(self.game.phase);
+    // Сумерки — смешение стилей: акцент берём у шашек (голубой),
+    // а не золотой шахматный. В одной игре цвета остаются родные.
+    let pal = if self.game.nature == Nature::Hybrid {
+        let mut mixed = pal;
+        mixed.accent = Palette::checkers().accent;
+        mixed
+    } else {
+        pal
+    };
         rr(
             painter,
             card,

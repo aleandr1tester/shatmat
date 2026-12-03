@@ -1866,3 +1866,4 @@ msgstr "Tempo: {fps} Bilder pro Sekunde"
 
 msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
 msgstr "Im Dame-Spiel zieht der König wie eine Dame, kann aber geschlagen werden — schützen Sie ihn."
+

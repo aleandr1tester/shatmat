@@ -1477,11 +1477,8 @@ msgstr "Günlük yolu kopyalandı"
 msgid "Не удалось открыть лог"
 msgstr "Günlük açılamadı"
 
-msgid "упрощённые шахматы XV века"
+msgid "Упрощённые шахматы XV века"
 msgstr "15. yüzyıl sadeleştirilmiş satrancı"
-
-msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
-msgstr "15. yüzyıl sadeleştirilmiş satrancı: doğa değişimi yok, rok ve geçerken alma yok."
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
 msgstr "ModeShift: taşların doğası oyun boyunca değişir; modun kendi kuralları vardır."
@@ -1720,8 +1717,8 @@ msgstr "Oyun sonu"
 msgid "сумерки"
 msgstr "modeshift"
 
-msgid "только шашки · русские 8×8"
-msgstr "yalnız dama · Rus 8×8"
+msgid "Русские шашки 8×8"
+msgstr "Rus daması 8×8"
 
 msgid "только шахматы · упрощённые XV века"
 msgstr "yalnız satranç · 15. yy"
@@ -1864,3 +1861,5 @@ msgstr "hız: {fps} saniyede kare"
 msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
 msgstr "Damada şah dama gibi gider ama alınabilir — satranca dönene kadar koruyun."
 
+msgid "без смены природы, без рокировки и взятия на проходе."
+msgstr "doğa değişimi yok, rok ve geçerken alma yok."

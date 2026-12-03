@@ -1477,11 +1477,8 @@ msgstr "Ruta del registro copiada"
 msgid "Не удалось открыть лог"
 msgstr "No se pudo abrir el registro"
 
-msgid "упрощённые шахматы XV века"
-msgstr "ajedrez simplificado del siglo XV"
-
-msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
-msgstr "Ajedrez simplificado del siglo XV: sin cambio de naturaleza, sin enroque ni captura al paso."
+msgid "Упрощённые шахматы XV века"
+msgstr "Ajedrez simplificado del siglo XV"
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
 msgstr "ModeShift: la naturaleza de las piezas cambia durante la partida; el modo tiene sus propias reglas."
@@ -1720,8 +1717,8 @@ msgstr "Fin de partida"
 msgid "сумерки"
 msgstr "modeshift"
 
-msgid "только шашки · русские 8×8"
-msgstr "solo damas · rusas 8×8"
+msgid "Русские шашки 8×8"
+msgstr "Damas rusas 8×8"
 
 msgid "только шахматы · упрощённые XV века"
 msgstr "solo ajedrez · siglo XV"
@@ -1864,3 +1861,5 @@ msgstr "velocidad: {fps} cuadros por segundo"
 msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
 msgstr "En damas el rey mueve como dama pero puede ser comido: protégelo hasta volver al ajedrez."
 
+msgid "без смены природы, без рокировки и взятия на проходе."
+msgstr "sin cambio de naturaleza, sin enroque ni captura al paso."

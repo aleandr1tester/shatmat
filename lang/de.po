@@ -1480,11 +1480,8 @@ msgstr "Protokollpfad kopiert"
 msgid "Не удалось открыть лог"
 msgstr "Protokoll konnte nicht geöffnet werden"
 
-msgid "упрощённые шахматы XV века"
-msgstr "vereinfachtes Schach des 15. Jahrhunderts"
-
-msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
-msgstr "Vereinfachtes Schach des 15. Jahrhunderts: kein Naturwechsel, keine Rochade und kein en passant."
+msgid "Упрощённые шахматы XV века"
+msgstr "Vereinfachtes Schach des 15. Jahrhunderts"
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
 msgstr "ModeShift: Die Natur der Figuren ändert sich im Spiel; der Modus hat eigene Regeln."
@@ -1723,8 +1720,8 @@ msgstr "Partieende"
 msgid "сумерки"
 msgstr "ModeShift"
 
-msgid "только шашки · русские 8×8"
-msgstr "nur Dame · russisch 8×8"
+msgid "Русские шашки 8×8"
+msgstr "Russische Dame 8×8"
 
 msgid "только шахматы · упрощённые XV века"
 msgstr "nur Schach · vereinfacht 15. Jh."
@@ -1867,3 +1864,5 @@ msgstr "Tempo: {fps} Bilder pro Sekunde"
 msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
 msgstr "Im Dame-Spiel zieht der König wie eine Dame, kann aber geschlagen werden — schützen Sie ihn."
 
+msgid "без смены природы, без рокировки и взятия на проходе."
+msgstr "ohne Naturwechsel, ohne Rochade und en passant."

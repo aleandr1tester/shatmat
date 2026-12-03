@@ -1477,11 +1477,8 @@ msgstr "Chemin du journal copié"
 msgid "Не удалось открыть лог"
 msgstr "Impossible d'ouvrir le journal"
 
-msgid "упрощённые шахматы XV века"
-msgstr "échecs simplifiés du XVe siècle"
-
-msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
-msgstr "Échecs simplifiés du XVe siècle : sans changement de nature, sans roque ni prise en passant."
+msgid "Упрощённые шахматы XV века"
+msgstr "Échecs simplifiés du XVe siècle"
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
 msgstr "ModeShift : la nature des pièces change en cours de partie ; le mode a ses propres règles."
@@ -1720,8 +1717,8 @@ msgstr "Fin de partie"
 msgid "сумерки"
 msgstr "modeshift"
 
-msgid "только шашки · русские 8×8"
-msgstr "dames seulement · russes 8×8"
+msgid "Русские шашки 8×8"
+msgstr "Dames russes 8×8"
 
 msgid "только шахматы · упрощённые XV века"
 msgstr "échecs seulement · XVe siècle"
@@ -1864,3 +1861,5 @@ msgstr "vitesse : {fps} images par seconde"
 msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
 msgstr "Aux dames le roi se déplace comme une dame mais peut être pris : protégez-le."
 
+msgid "без смены природы, без рокировки и взятия на проходе."
+msgstr "sans changement de nature, sans roque ni prise en passant."

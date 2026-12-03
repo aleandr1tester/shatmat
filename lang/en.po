@@ -1477,11 +1477,8 @@ msgstr "Log path copied"
 msgid "Не удалось открыть лог"
 msgstr "Could not open the log"
 
-msgid "упрощённые шахматы XV века"
-msgstr "simplified 15th-century chess"
-
-msgid "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."
-msgstr "Simplified 15th-century chess: no nature change, no castling and no en passant."
+msgid "Упрощённые шахматы XV века"
+msgstr "Simplified 15th-century chess"
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
 msgstr "ModeShift: the nature of the pieces changes during the game; the mode has its own rules."
@@ -1720,8 +1717,8 @@ msgstr "Game end"
 msgid "сумерки"
 msgstr "ModeShift"
 
-msgid "только шашки · русские 8×8"
-msgstr "draughts only · Russian 8×8"
+msgid "Русские шашки 8×8"
+msgstr "Russian draughts 8×8"
 
 msgid "только шахматы · упрощённые XV века"
 msgstr "chess only · simplified 15th century"
@@ -1864,3 +1861,5 @@ msgstr "speed: {fps} frames per second"
 msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
 msgstr "In draughts the king moves like a flying king but can be taken — protect it until chess returns."
 
+msgid "без смены природы, без рокировки и взятия на проходе."
+msgstr "no nature change, no castling or en passant."

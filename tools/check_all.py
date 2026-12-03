@@ -10,13 +10,15 @@
   - метаданные картинок (docs/img/shots.json): язык съёмки совпадает с языком
     страницы, файлы свежее словарей (после правок перевода скриншоты надо переснять);
   - анимации: кадров не меньше 40 и язык кадров совпадает с языком страницы.
+
+Кнопки, текст и языки интерфейса проверяет отдельный тяжёлый тест
+`tools/test_ui.py` — он запускается перед публикацией, а не на каждую правку.
 """
 
 import io
 import json
 import os
 import re
-import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -143,9 +145,8 @@ def check_site():
 
 
 def main():
-    if "--no-layout" in sys.argv:
-        os.environ["SHATMAT_NO_LAYOUT"] = "1"
-    check_layout()
+    # Тяжёлый UI-тест (кнопки/текст/языки) вынесен в tools/test_ui.py:
+    # он долгий и запускается только перед публикацией (tools/release.ps1).
     check_dicts()
     check_docs()
     check_modals()
@@ -156,22 +157,6 @@ def main():
         print("ОШИБКА: " + e)
     print("итого: ошибок %d, предупреждений %d" % (len(errors), len(warnings)))
     return 1 if errors else 0
-
-
-def check_layout():
-    if os.environ.get("SHATMAT_NO_LAYOUT"):
-        warnings.append("аудит раскладки отключён (SHATMAT_NO_LAYOUT)")
-        return
-    """Раскладка интерактивных элементов и вместимость текста."""
-    script = os.path.join(ROOT, "tools", "check_layout.py")
-    exe = os.path.join(os.environ.get("CARGO_TARGET_DIR", ""), "release", "shatmat.exe")
-    if not exe or not os.path.exists(exe):
-        warnings.append("аудит раскладки пропущен: нет release exe")
-        return
-    proc = subprocess.run([sys.executable, script], capture_output=True, text=True)
-    if proc.returncode != 0:
-        for line in (proc.stdout or "").strip().split("\n")[-6:]:
-            errors.append("раскладка: " + line)
 
 
 if __name__ == "__main__":

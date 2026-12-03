@@ -9,9 +9,13 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 $py = if ($env:SHATMAT_PYTHON) { $env:SHATMAT_PYTHON } else { "python" }
 $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
 
-Write-Host "== проверки (включая аудит раскладки) =="
+Write-Host "== проверки =="
 & $py tools/check_all.py
 if ($LASTEXITCODE -ne 0) { throw "проверки не пройдены — релиз отменён" }
+
+Write-Host "== тяжёлый UI-тест: кнопки, текст, языки (144 запуска) =="
+& $py tools/test_ui.py
+if ($LASTEXITCODE -ne 0) { throw "UI-тест не пройден — релиз отменён" }
 
 $ver = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
 if (-not $ver) { throw "не удалось прочитать версию из Cargo.toml" }

@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
 
+# Правило проекта: здесь только быстрые проверки. Тяжёлый tools/test_ui.py
+# (324 GUI-прогона) запускается перед релизом в tools/release.ps1.
 jobs:
   windows:
     runs-on: windows-latest

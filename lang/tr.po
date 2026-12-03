@@ -46,13 +46,13 @@ msgid "фигуры меняют природу"
 msgstr "taşlar doğasını değiştirir"
 
 msgid "СУМЕРКИ"
-msgstr "ALACAKARANLIK"
+msgstr "MODESHIFT"
 
 msgid "мат"
 msgstr "mat"
 
 msgid "мат после сумерек"
-msgstr "alacakaranlıktan sonra mat"
+msgstr "ModeShifttan sonra mat"
 
 msgid "ПАУЗА"
 msgstr "DURAKLATILDI"
@@ -67,10 +67,10 @@ msgid "Справа — «Играть», настройки и правила"
 msgstr "Sağda «Oyna», ayarlar ve kurallar"
 
 msgid "ПРОТОТИП · СУМЕРКИ · v{VERSION}"
-msgstr "PROTOTİP · ALACAKARANLIK · v{VERSION}"
+msgstr "PROTOTİP · MODESHIFT · v{VERSION}"
 
 msgid "сумерки: фигуры меняются"
-msgstr "alacakaranlık: taşlar değişiyor"
+msgstr "ModeShift: taşlar değişiyor"
 
 msgid "пауза"
 msgstr "durakla"
@@ -85,7 +85,7 @@ msgid "переход ждёт конца взятия"
 msgstr "geçiş, alma işleminin bitmesini bekliyor"
 
 msgid "нет ходов — сумерки выводят из тупика"
-msgstr "hamle yok — alacakaranlık çıkmazı çözer"
+msgstr "hamle yok — ModeShift çıkmazı çözer"
 
 msgid "компьютер думает…"
 msgstr "bilgisayar düşünüyor…"
@@ -152,7 +152,7 @@ msgid "СМЕНА ФАЗ"
 msgstr "FAZ DEĞİŞİMİ"
 
 msgid "АВТОСМЕНА СУМЕРЕК"
-msgstr "OTOMATİK ALACAKARANLIK"
+msgstr "OTOMATİK MODESHIFT"
 
 msgid "РИТМ ТЕКУЩЕЙ ФАЗЫ"
 msgstr "GEÇERLİ FAZIN RİTMİ"
@@ -395,7 +395,7 @@ msgid "Шах и мат работают: короля нельзя остави
 msgstr "Şah ve mat geçerli: şah tehdit altında bırakılamaz."
 
 msgid "Пат не ничья: сумерки сразу продолжают бой."
-msgstr "Pat beraberlik değil: alacakaranlık hemen oyunu sürdürür."
+msgstr "Pat beraberlik değil: ModeShift hemen oyunu sürdürür."
 
 msgid "В этом гибриде простые шашки ходят по диагонали вперёд и назад."
 msgstr "Bu hibritte düz pullar çapraz olarak ileri ve geri gider."
@@ -431,10 +431,10 @@ msgid "Короля можно съесть и победить."
 msgstr "Şahı alıp kazanabilirsiniz."
 
 msgid "Если застряли оба — сумерки сразу выводят в шахматы."
-msgstr "İkisi de sıkışırsa — alacakaranlık hemen satranca geçirir."
+msgstr "İkisi de sıkışırsa — ModeShift hemen satranca geçirir."
 
 msgid "Сумерки длятся 1,7 секунды: ходы замирают, фигуры перетекают."
-msgstr "Alacakaranlık 1,7 saniye sürer: hamleler durur, taşlar akıp dönüşür."
+msgstr "ModeShift 1,7 saniye sürer: hamleler durur, taşlar akıp dönüşür."
 
 msgid "Переход ждёт, пока игрок завершит серию взятий."
 msgstr "Geçiş, oyuncu alma serisini bitirene kadar bekler."
@@ -475,7 +475,7 @@ msgid "КОГДА ФИГУРЫ — ШАШКИ\n"
 msgstr "TAŞLAR DAMA İKEN\n"
 
 msgid "СУМЕРКИ\n"
-msgstr "ALACAKARANLIK\n"
+msgstr "MODESHIFT\n"
 
 msgid "Понятно"
 msgstr "Anlaşıldı"
@@ -676,7 +676,7 @@ msgid "демо: шахматы 25 с, шашки 10 с"
 msgstr "demo: satranç 25 s, dama 10 s"
 
 msgid "демо: автосмена сумерек"
-msgstr "demo: otomatik alacakaranlık"
+msgstr "demo: otomatik ModeShift"
 
 msgid "демо: смена фаз по ходам"
 msgstr "demo: hamleye göre faz değişimi"
@@ -760,10 +760,10 @@ msgid "— {side} нечем ходить: пропуск"
 msgstr "— {side} oynayamıyor: pas"
 
 msgid "— в шашках застряли оба: сумерки выводят в шахматы"
-msgstr "— damada ikisi de sıkıştı: alacakaranlık satranca geçiriyor"
+msgstr "— damada ikisi de sıkıştı: ModeShift satranca geçiriyor"
 
 msgid "— пат: сумерки продолжают бой"
-msgstr "— pat: alacakaranlık oyunu sürdürüyor"
+msgstr "— pat: ModeShift oyunu sürdürüyor"
 
 msgid "{side} — пешка {sq} стала ферзём"
 msgstr "{side} — {sq} piyonu vezir oldu"
@@ -805,7 +805,7 @@ msgid "Смена фаз: по ходам (случайно после кажд�
 msgstr "Faz değişimi: hamleye göre (her hamleden sonra rastgele), hamle süresi {secs} s\n"
 
 msgid "Автосмена сумерек: случайно 10–{secs} с\n"
-msgstr "Otomatik alacakaranlık: rastgele 10–{secs} s\n"
+msgstr "Otomatik ModeShift: rastgele 10–{secs} s\n"
 
 msgid "Время фаз: шахматы {chess} с, шашки {checkers} с\n"
 msgstr "Faz süreleri: satranç {chess} s, dama {checkers} s\n"
@@ -1161,10 +1161,10 @@ msgid "Король под боем может уйти вместо обяза�
 msgstr "Tehdit altındaki şah zorunlu vuruş yerine kaçabilir — «Şah kaçabilir» ayarı."
 
 msgid "Сумерки — это смена игрового режима: игра идёт по правилам шашек, природа фигур и правила меняются вместе с ними."
-msgstr "Alacakaranlık bir oyun modu değişimidir: dama kurallarıyla oynanır; taşların doğası ve kurallar birlikte değişir."
+msgstr "ModeShift bir oyun modu değişimidir: dama kurallarıyla oynanır; taşların doğası ve kurallar birlikte değişir."
 
 msgid "Смена фаз не начинается, пока в текущем режиме не решена ясная ситуация: в шашках — если можно съесть короля, в шахматах — если не отыгран шах. Сумерки ждут следующий ход."
-msgstr "Mevcut modda net bir durum çözülmeden faz değişmez: damada — şah yenilebiliyorsa, satrançta — şah çekilmişse. Alacakaranlık bir sonraki hamleyi bekler."
+msgstr "Mevcut modda net bir durum çözülmeden faz değişmez: damada — şah yenilebiliyorsa, satrançta — şah çekilmişse. ModeShift bir sonraki hamleyi bekler."
 
 msgid "НИЧЬИ"
 msgstr "BERABERE"
@@ -1176,7 +1176,7 @@ msgid "Одинокий король против короля и одной с�
 msgstr "Yalnız şah, şah ve bir güçlü taşa karşı: vuruşsuz 20 yarım hamleden sonra — berabere, pozisyon bitirilemez."
 
 msgid "Держать сумерки дольше двух ходов подряд нельзя: если смена фаз всё-таки наступила, а короли стоят вплотную, тот, чей ход, забирает чужого короля."
-msgstr "Alacakaranlık iki hamleden fazla tutulamaz: faz değişimi yine de şahlar yan yanayken gerçekleşirse, sıra kimdeyse rakibin şahını alır."
+msgstr "ModeShift iki hamleden fazla tutulamaz: faz değişimi yine de şahlar yan yanayken gerçekleşirse, sıra kimdeyse rakibin şahını alır."
 
 msgid "Запуск игры"
 msgstr "Oyunu başlat"
@@ -1554,13 +1554,13 @@ msgid "Упрощённые шахматы XV века: без смены при
 msgstr "15. yüzyıl sadeleştirilmiş satrancı: doğa değişimi yok, rok ve geçerken alma yok."
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
-msgstr "Alacakaranlık: taşların doğası oyun boyunca değişir; modun kendi kuralları vardır."
+msgstr "ModeShift: taşların doğası oyun boyunca değişir; modun kendi kuralları vardır."
 
 msgid "Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."
-msgstr "Alacakaranlık (hibrit): taşların doğası oyun boyunca değişir; modun kendi kuralları vardır."
+msgstr "ModeShift (hibrit): taşların doğası oyun boyunca değişir; modun kendi kuralları vardır."
 
 msgid "сумерки (гибрид)"
-msgstr "alacakaranlık (hibrit)"
+msgstr "ModeShift (hibrit)"
 
 msgid "Иконки в шашках: да"
 msgstr "Dama simgeleri: var"
@@ -1620,10 +1620,10 @@ msgid " · тронул — ходи"
 msgstr " · dokunulan oynar"
 
 msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
-msgstr "Hamle yok — yenilgi. Satranç ve alacakaranlıkta geçerli değildir."
+msgstr "Hamle yok — yenilgi. Satranç ve ModeShiftta geçerli değildir."
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Dama kuralları Dama moduna aittir, satrançta geçerli değildir."
 
 msgid "Сумерки"
-msgstr "Alacakaranlık"
+msgstr "ModeShift"

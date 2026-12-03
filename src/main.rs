@@ -10022,6 +10022,8 @@ net_host_black={}
     /// Окно подсказок: как ходит выбранная фигура, с анимированным примером.
     fn paint_guide(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(180));
+        // Модальное окно гида: клики под ним не должны доходить до настроек.
+        ui.interact(layout.full, ui.id().with("guide_shield"), Sense::click());
         let card = Rect::from_center_size(
             layout.full.center(),
             Vec2::new(860.0, if self.guide_rules { 540.0 } else { 570.0 }),
@@ -11053,6 +11055,22 @@ net_host_black={}
     }
 
     /// Снимок для `--screenshot`: сохраняет кадр в PNG и закрывает окно.
+    /// Сохраняет найденные проблемы раскладки: наложения и невлезший текст.
+    fn dump_audit(&self, tag: &str) {
+        let Ok(dir) = std::env::var("SHATMAT_AUDIT_DIR") else {
+            return;
+        };
+        let msgs = audit_dump();
+        let _ = std::fs::create_dir_all(&dir);
+        let path = std::path::Path::new(&dir).join(format!("audit-{tag}.txt"));
+        let body = if msgs.is_empty() {
+            String::new()
+        } else {
+            msgs.join("\n") + "\n"
+        };
+        let _ = std::fs::write(path, body);
+    }
+
     fn handle_shot(&mut self, ctx: &egui::Context) {
         let Some(shot) = &mut self.shot else {
             return;
@@ -11103,6 +11121,12 @@ net_host_black={}
                 }
             }
             shot.saved = true;
+            let tag = self
+                .shot
+                .as_ref()
+                .and_then(|s| s.path.file_stem().map(|x| x.to_string_lossy().into_owned()))
+                .unwrap_or_else(|| "shot".into());
+            self.dump_audit(&tag);
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
@@ -11473,6 +11497,45 @@ fn lerp_pos(a: Pos2, b: Pos2, t: f32) -> Pos2 {
 
 /// Текст с переносом по ширине; возвращает высоту, чтобы вызывающий код
 /// мог сдвинуть следующий блок.
+// Аудит раскладки для `tools/check_all.py`: ловит наложения кнопок друг на
+// друга и текст, который не влез даже минимальным шрифтом. Включается, когда
+// задан SHATMAT_AUDIT_DIR, иначе ничего не стоит.
+thread_local! {
+    static AUDIT: std::cell::RefCell<(Vec<(String, Rect)>, Vec<String>)> =
+        std::cell::RefCell::new((Vec::new(), Vec::new()));
+}
+
+fn audit_rect(name: &str, r: Rect) {
+    AUDIT.with(|a| {
+        let mut a = a.borrow_mut();
+        let overlaps: Vec<String> = a
+            .0
+            .iter()
+            .filter(|(_, q)| {
+                let inter = r.intersect(*q);
+                inter.width() > 1.0 && inter.height() > 1.0
+            })
+            .map(|(n, _)| format!("наложение: «{name}» и «{n}»"))
+            .collect();
+        a.1.extend(overlaps);
+        a.0.push((name.to_string(), r));
+    });
+}
+
+fn audit_text(s: &str, need_w: f32, max_w: f32) {
+    if need_w > max_w + 0.5 {
+        AUDIT.with(|a| a.borrow_mut().1.push(format!("текст не влез: «{s}»")));
+    }
+}
+
+fn audit_reset() {
+    AUDIT.with(|a| a.borrow_mut().0.clear());
+}
+
+fn audit_dump() -> Vec<String> {
+    AUDIT.with(|a| a.borrow_mut().1.clone())
+}
+
 fn wrapped_text(
     painter: &egui::Painter,
     pos: Pos2,
@@ -11496,6 +11559,13 @@ fn wrapped_text(
 /// уменьшаются, но не выходят за границу.
 /// Текст, уменьшающий шрифт, если не влезает в `max_w` (но не мельче 8 px).
 fn text_fit(painter: &egui::Painter, pos: Pos2, s: &str, max_w: f32, size: f32, color: Color32) {
+    if std::env::var_os("SHATMAT_AUDIT_DIR").is_some() {
+        let need = painter
+            .layout_no_wrap(s.to_string(), FontId::proportional(size), color)
+            .size()
+            .x;
+        audit_text(s, need, max_w);
+    }
     let s = i18n::tr_owned(s.to_string());
     let mut galley = painter.layout_no_wrap(s.clone(), FontId::proportional(size), color);
     if galley.size().x > max_w && max_w > 1.0 {
@@ -12294,6 +12364,9 @@ fn draw_copy_icon(ui: &mut egui::Ui, rect: Rect, pal: &Palette, hovered: bool) {
 
 /// Переключатель-«чип»: выбран/не выбран, возвращает true при клике.
 fn chip(ui: &mut egui::Ui, rect: Rect, label: &str, selected: bool, pal: &Palette) -> bool {
+    if std::env::var_os("SHATMAT_AUDIT_DIR").is_some() {
+        audit_rect(label, rect);
+    }
     // В ID входит и X, и Y: иначе одинаковые подписи в разных строках
     // (например, один пак в списках звуков и музыки) конфликтуют.
     let id = ui.id().with(("chip", label, rect.left() as i32, rect.top() as i32));

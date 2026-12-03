@@ -46,13 +46,13 @@ msgid "фигуры меняют природу"
 msgstr "las piezas cambian de naturaleza"
 
 msgid "СУМЕРКИ"
-msgstr "CREPÚSCULO"
+msgstr "MODESHIFT"
 
 msgid "мат"
 msgstr "mate"
 
 msgid "мат после сумерек"
-msgstr "jaque mate tras el crepúsculo"
+msgstr "jaque mate tras el ModeShift"
 
 msgid "ПАУЗА"
 msgstr "PAUSA"
@@ -67,10 +67,10 @@ msgid "Справа — «Играть», настройки и правила"
 msgstr "A la derecha: «Jugar», ajustes y reglas"
 
 msgid "ПРОТОТИП · СУМЕРКИ · v{VERSION}"
-msgstr "PROTOTIPO · CREPÚSCULO · v{VERSION}"
+msgstr "PROTOTIPO · MODESHIFT · v{VERSION}"
 
 msgid "сумерки: фигуры меняются"
-msgstr "crepúsculo: las piezas cambian"
+msgstr "ModeShift: las piezas cambian"
 
 msgid "пауза"
 msgstr "pausa"
@@ -85,7 +85,7 @@ msgid "переход ждёт конца взятия"
 msgstr "el cambio espera al final de la captura"
 
 msgid "нет ходов — сумерки выводят из тупика"
-msgstr "sin movimientos: el crepúsculo resuelve el bloqueo"
+msgstr "sin movimientos: el ModeShift resuelve el bloqueo"
 
 msgid "компьютер думает…"
 msgstr "la computadora está pensando…"
@@ -152,7 +152,7 @@ msgid "СМЕНА ФАЗ"
 msgstr "CAMBIO DE FASES"
 
 msgid "АВТОСМЕНА СУМЕРЕК"
-msgstr "CAMBIO AUTOMÁTICO DEL CREPÚSCULO"
+msgstr "CAMBIO AUTOMÁTICO DEL MODESHIFT"
 
 msgid "РИТМ ТЕКУЩЕЙ ФАЗЫ"
 msgstr "RITMO DE LA FASE ACTUAL"
@@ -395,7 +395,7 @@ msgid "Шах и мат работают: короля нельзя остави
 msgstr "El jaque y el mate funcionan: el rey no puede quedar bajo ataque."
 
 msgid "Пат не ничья: сумерки сразу продолжают бой."
-msgstr "El ahogado no son tablas: el crepúsculo continúa el combate de inmediato."
+msgstr "El ahogado no son tablas: el ModeShift continúa el combate de inmediato."
 
 msgid "В этом гибриде простые шашки ходят по диагонали вперёд и назад."
 msgstr "En este híbrido las fichas simples se mueven en diagonal hacia adelante y hacia atrás."
@@ -431,10 +431,10 @@ msgid "Короля можно съесть и победить."
 msgstr "Se puede capturar al rey y ganar."
 
 msgid "Если застряли оба — сумерки сразу выводят в шахматы."
-msgstr "Si ambos quedan bloqueados, el crepúsculo pasa de inmediato al ajedrez."
+msgstr "Si ambos quedan bloqueados, el ModeShift pasa de inmediato al ajedrez."
 
 msgid "Сумерки длятся 1,7 секунды: ходы замирают, фигуры перетекают."
-msgstr "El crepúsculo dura 1,7 segundos: los movimientos se congelan y las piezas fluyen."
+msgstr "El ModeShift dura 1,7 segundos: los movimientos se congelan y las piezas fluyen."
 
 msgid "Переход ждёт, пока игрок завершит серию взятий."
 msgstr "El cambio espera a que el jugador termine la serie de capturas."
@@ -475,7 +475,7 @@ msgid "КОГДА ФИГУРЫ — ШАШКИ\n"
 msgstr "CUANDO LAS PIEZAS SON DE DAMAS\n"
 
 msgid "СУМЕРКИ\n"
-msgstr "CREPÚSCULO\n"
+msgstr "MODESHIFT\n"
 
 msgid "Понятно"
 msgstr "Entendido"
@@ -676,7 +676,7 @@ msgid "демо: шахматы 25 с, шашки 10 с"
 msgstr "demo: ajedrez 25 s, damas 10 s"
 
 msgid "демо: автосмена сумерек"
-msgstr "demo: cambio automático del crepúsculo"
+msgstr "demo: cambio automático del ModeShift"
 
 msgid "демо: смена фаз по ходам"
 msgstr "demo: cambio de fases por movimientos"
@@ -760,10 +760,10 @@ msgid "— {side} нечем ходить: пропуск"
 msgstr "— {side} no tiene movimientos: se pasa"
 
 msgid "— в шашках застряли оба: сумерки выводят в шахматы"
-msgstr "— en damas ambos están bloqueados: el crepúsculo los pasa al ajedrez"
+msgstr "— en damas ambos están bloqueados: el ModeShift los pasa al ajedrez"
 
 msgid "— пат: сумерки продолжают бой"
-msgstr "— ahogado: el crepúsculo continúa el combate"
+msgstr "— ahogado: el ModeShift continúa el combate"
 
 msgid "{side} — пешка {sq} стала ферзём"
 msgstr "{side} — el peón de {sq} se convirtió en reina"
@@ -805,7 +805,7 @@ msgid "Смена фаз: по ходам (случайно после кажд�
 msgstr "Cambio de fases: por movimientos (aleatorio tras cada movimiento), tiempo del movimiento {secs} s\n"
 
 msgid "Автосмена сумерек: случайно 10–{secs} с\n"
-msgstr "Cambio automático del crepúsculo: aleatorio 10–{secs} s\n"
+msgstr "Cambio automático del ModeShift: aleatorio 10–{secs} s\n"
 
 msgid "Время фаз: шахматы {chess} с, шашки {checkers} с\n"
 msgstr "Tiempo de fases: ajedrez {chess} s, damas {checkers} s\n"
@@ -1161,10 +1161,10 @@ msgid "Король под боем может уйти вместо обяза�
 msgstr "Un rey amenazado puede huir en lugar de la captura obligatoria: opción «El rey puede huir»."
 
 msgid "Сумерки — это смена игрового режима: игра идёт по правилам шашек, природа фигур и правила меняются вместе с ними."
-msgstr "El crepúsculo es un cambio de modo de juego: se juega con reglas de damas, y la naturaleza de las piezas y las reglas cambian con ellas."
+msgstr "El ModeShift es un cambio de modo de juego: se juega con reglas de damas, y la naturaleza de las piezas y las reglas cambian con ellas."
 
 msgid "Смена фаз не начинается, пока в текущем режиме не решена ясная ситуация: в шашках — если можно съесть короля, в шахматах — если не отыгран шах. Сумерки ждут следующий ход."
-msgstr "El cambio de fase no empieza mientras haya una situación clara sin resolver: en damas — si se puede comer un rey, en ajedrez — si hay un jaque sin responder. El crepúsculo espera la siguiente jugada."
+msgstr "El cambio de fase no empieza mientras haya una situación clara sin resolver: en damas — si se puede comer un rey, en ajedrez — si hay un jaque sin responder. El ModeShift espera la siguiente jugada."
 
 msgid "НИЧЬИ"
 msgstr "TABLAS"
@@ -1176,7 +1176,7 @@ msgid "Одинокий король против короля и одной с�
 msgstr "Un rey solitario contra rey y una pieza fuerte: tras 20 medias jugadas sin capturas — tablas, la posición no se puede acabar."
 
 msgid "Держать сумерки дольше двух ходов подряд нельзя: если смена фаз всё-таки наступила, а короли стоят вплотную, тот, чей ход, забирает чужого короля."
-msgstr "El crepúsculo no puede retenerse más de dos jugadas seguidas: si el cambio de fase ocurre igualmente con los reyes juntos, el bando que mueve se lleva el rey contrario."
+msgstr "El ModeShift no puede retenerse más de dos jugadas seguidas: si el cambio de fase ocurre igualmente con los reyes juntos, el bando que mueve se lleva el rey contrario."
 
 msgid "Запуск игры"
 msgstr "Iniciar partida"
@@ -1554,13 +1554,13 @@ msgid "Упрощённые шахматы XV века: без смены при
 msgstr "Ajedrez simplificado del siglo XV: sin cambio de naturaleza, sin enroque ni captura al paso."
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
-msgstr "Crepúsculo: la naturaleza de las piezas cambia durante la partida; el modo tiene sus propias reglas."
+msgstr "ModeShift: la naturaleza de las piezas cambia durante la partida; el modo tiene sus propias reglas."
 
 msgid "Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."
-msgstr "Crepúsculo (híbrido): la naturaleza de las piezas cambia durante la partida; el modo tiene sus propias reglas."
+msgstr "ModeShift (híbrido): la naturaleza de las piezas cambia durante la partida; el modo tiene sus propias reglas."
 
 msgid "сумерки (гибрид)"
-msgstr "crepúsculo (híbrido)"
+msgstr "ModeShift (híbrido)"
 
 msgid "Иконки в шашках: да"
 msgstr "Iconos en damas: sí"
@@ -1620,10 +1620,10 @@ msgid " · тронул — ходи"
 msgstr " · tocar es mover"
 
 msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
-msgstr "Sin jugada — derrota. En ajedrez y crepúsculo no se aplica."
+msgstr "Sin jugada — derrota. En ajedrez y ModeShift no se aplica."
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Las reglas de damas son del modo Damas, no del ajedrez."
 
 msgid "Сумерки"
-msgstr "Crepúsculo"
+msgstr "ModeShift"

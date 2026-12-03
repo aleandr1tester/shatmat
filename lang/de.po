@@ -46,13 +46,13 @@ msgid "фигуры меняют природу"
 msgstr "Figuren ändern ihr Wesen"
 
 msgid "СУМЕРКИ"
-msgstr "DÄMMERUNG"
+msgstr "MODESHIFT"
 
 msgid "мат"
 msgstr "Matt"
 
 msgid "мат после сумерек"
-msgstr "Matt nach der Dämmerung"
+msgstr "Matt nach der ModeShift"
 
 msgid "ПАУЗА"
 msgstr "PAUSE"
@@ -67,10 +67,10 @@ msgid "Справа — «Играть», настройки и правила"
 msgstr "Rechts — „Spielen“, Einstellungen und Regeln"
 
 msgid "ПРОТОТИП · СУМЕРКИ · v{VERSION}"
-msgstr "PROTOTYP · DÄMMERUNG · v{VERSION}"
+msgstr "PROTOTYP · MODESHIFT · v{VERSION}"
 
 msgid "сумерки: фигуры меняются"
-msgstr "Dämmerung: Figuren verwandeln sich"
+msgstr "ModeShift: Figuren verwandeln sich"
 
 msgid "пауза"
 msgstr "Pause"
@@ -85,7 +85,7 @@ msgid "переход ждёт конца взятия"
 msgstr "Wechsel wartet auf das Ende des Schlagens"
 
 msgid "нет ходов — сумерки выводят из тупика"
-msgstr "Keine Züge — die Dämmerung löst die Blockade"
+msgstr "Keine Züge — die ModeShift löst die Blockade"
 
 msgid "компьютер думает…"
 msgstr "Computer denkt …"
@@ -152,7 +152,7 @@ msgid "СМЕНА ФАЗ"
 msgstr "PHASENWECHSEL"
 
 msgid "АВТОСМЕНА СУМЕРЕК"
-msgstr "AUTOMATISCHER DÄMMERUNGSWECHSEL"
+msgstr "AUTOMATISCHER MODESHIFTSWECHSEL"
 
 msgid "РИТМ ТЕКУЩЕЙ ФАЗЫ"
 msgstr "TAKT DER AKTUELLEN PHASE"
@@ -395,7 +395,7 @@ msgid "Шах и мат работают: короля нельзя остави
 msgstr "Schach und Matt gelten: Der König darf nicht im Schach stehen bleiben."
 
 msgid "Пат не ничья: сумерки сразу продолжают бой."
-msgstr "Patt ist kein Remis: Die Dämmerung setzt den Kampf sofort fort."
+msgstr "Patt ist kein Remis: Die ModeShift setzt den Kampf sofort fort."
 
 msgid "В этом гибриде простые шашки ходят по диагонали вперёд и назад."
 msgstr "In diesem Hybrid ziehen einfache Steine diagonal vorwärts und rückwärts."
@@ -431,10 +431,10 @@ msgid "Короля можно съесть и победить."
 msgstr "Man kann den König schlagen und so gewinnen."
 
 msgid "Если застряли оба — сумерки сразу выводят в шахматы."
-msgstr "Stecken beide fest, führt die Dämmerung sofort ins Schach."
+msgstr "Stecken beide fest, führt die ModeShift sofort ins Schach."
 
 msgid "Сумерки длятся 1,7 секунды: ходы замирают, фигуры перетекают."
-msgstr "Die Dämmerung dauert 1,7 Sekunden: Die Züge erstarren, die Figuren fließen ineinander."
+msgstr "Die ModeShift dauert 1,7 Sekunden: Die Züge erstarren, die Figuren fließen ineinander."
 
 msgid "Переход ждёт, пока игрок завершит серию взятий."
 msgstr "Der Wechsel wartet, bis der Spieler seine Schlagserie beendet."
@@ -475,7 +475,7 @@ msgid "КОГДА ФИГУРЫ — ШАШКИ\n"
 msgstr "WENN DIE FIGUREN DAMESPIEL SIND\n"
 
 msgid "СУМЕРКИ\n"
-msgstr "DÄMMERUNG\n"
+msgstr "MODESHIFT\n"
 
 msgid "Понятно"
 msgstr "Verstanden"
@@ -676,7 +676,7 @@ msgid "демо: шахматы 25 с, шашки 10 с"
 msgstr "Demo: Schach 25 s, Damespiel 10 s"
 
 msgid "демо: автосмена сумерек"
-msgstr "Demo: automatischer Dämmerungswechsel"
+msgstr "Demo: automatischer ModeShiftswechsel"
 
 msgid "демо: смена фаз по ходам"
 msgstr "Demo: Phasenwechsel nach Zügen"
@@ -760,10 +760,10 @@ msgid "— {side} нечем ходить: пропуск"
 msgstr "— {side} kann nicht ziehen: Zug wird übersprungen"
 
 msgid "— в шашках застряли оба: сумерки выводят в шахматы"
-msgstr "— im Damespiel stecken beide fest: Die Dämmerung führt ins Schach"
+msgstr "— im Damespiel stecken beide fest: Die ModeShift führt ins Schach"
 
 msgid "— пат: сумерки продолжают бой"
-msgstr "— Patt: Die Dämmerung setzt den Kampf fort"
+msgstr "— Patt: Die ModeShift setzt den Kampf fort"
 
 msgid "{side} — пешка {sq} стала ферзём"
 msgstr "{side} — Bauer {sq} wurde zur Dame"
@@ -805,7 +805,7 @@ msgid "Смена фаз: по ходам (случайно после кажд�
 msgstr "Phasenwechsel: nach Zügen (zufällig nach jedem Zug), Zugzeit {secs} s\n"
 
 msgid "Автосмена сумерек: случайно 10–{secs} с\n"
-msgstr "Automatischer Dämmerungswechsel: zufällig 10–{secs} s\n"
+msgstr "Automatischer ModeShiftswechsel: zufällig 10–{secs} s\n"
 
 msgid "Время фаз: шахматы {chess} с, шашки {checkers} с\n"
 msgstr "Phasenzeit: Schach {chess} s, Damespiel {checkers} s\n"
@@ -1161,10 +1161,10 @@ msgid "Король под боем может уйти вместо обяза�
 msgstr "Ein bedrohter König darf statt des Pflichtschlags fliehen — Einstellung „König darf fliehen“."
 
 msgid "Сумерки — это смена игрового режима: игра идёт по правилам шашек, природа фигур и правила меняются вместе с ними."
-msgstr "Die Dämmerung ist ein Wechsel des Spielmodus: Es wird nach Damenregeln gespielt, und die Natur der Figuren und die Regeln ändern sich mit ihnen."
+msgstr "Die ModeShift ist ein Wechsel des Spielmodus: Es wird nach Damenregeln gespielt, und die Natur der Figuren und die Regeln ändern sich mit ihnen."
 
 msgid "Смена фаз не начинается, пока в текущем режиме не решена ясная ситуация: в шашках — если можно съесть короля, в шахматах — если не отыгран шах. Сумерки ждут следующий ход."
-msgstr "Der Phasenwechsel beginnt nicht, solange im aktuellen Modus eine klare Situation offen ist: in Damen — wenn ein König geschlagen werden kann, in Schach — wenn ein Schach nicht beantwortet ist. Die Dämmerung wartet auf den nächsten Zug."
+msgstr "Der Phasenwechsel beginnt nicht, solange im aktuellen Modus eine klare Situation offen ist: in Damen — wenn ein König geschlagen werden kann, in Schach — wenn ein Schach nicht beantwortet ist. Die ModeShift wartet auf den nächsten Zug."
 
 msgid "НИЧЬИ"
 msgstr "REMIS"
@@ -1176,7 +1176,7 @@ msgid "Одинокий король против короля и одной с�
 msgstr "Ein einsamer König gegen König und eine starke Figur: nach 20 Halbzügen ohne Schlag — Remis, die Stellung ist nicht zu gewinnen."
 
 msgid "Держать сумерки дольше двух ходов подряд нельзя: если смена фаз всё-таки наступила, а короли стоят вплотную, тот, чей ход, забирает чужого короля."
-msgstr "Die Dämmerung lässt sich nicht länger als zwei Züge hintereinander aufhalten: Kommt der Phasenwechsel trotzdem zustande, während die Könige nebeneinander stehen, nimmt der Zugberechtigte den gegnerischen König."
+msgstr "Die ModeShift lässt sich nicht länger als zwei Züge hintereinander aufhalten: Kommt der Phasenwechsel trotzdem zustande, während die Könige nebeneinander stehen, nimmt der Zugberechtigte den gegnerischen König."
 
 msgid "Запуск игры"
 msgstr "Spiel starten"
@@ -1554,13 +1554,13 @@ msgid "Упрощённые шахматы XV века: без смены при
 msgstr "Vereinfachtes Schach des 15. Jahrhunderts: kein Naturwechsel, keine Rochade und kein en passant."
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
-msgstr "Dämmerung: Die Natur der Figuren ändert sich im Spiel; der Modus hat eigene Regeln."
+msgstr "ModeShift: Die Natur der Figuren ändert sich im Spiel; der Modus hat eigene Regeln."
 
 msgid "Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."
-msgstr "Dämmerung (Hybrid): Die Natur der Figuren ändert sich im Spiel; der Modus hat eigene Regeln."
+msgstr "ModeShift (Hybrid): Die Natur der Figuren ändert sich im Spiel; der Modus hat eigene Regeln."
 
 msgid "сумерки (гибрид)"
-msgstr "Dämmerung (Hybrid)"
+msgstr "ModeShift (Hybrid)"
 
 msgid "Иконки в шашках: да"
 msgstr "Dame-Symbole: an"
@@ -1620,10 +1620,10 @@ msgid " · тронул — ходи"
 msgstr " · Berühren heißt Ziehen"
 
 msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
-msgstr "Kein Zug — Niederlage. Im Schach und in der Dämmerung gilt das nicht."
+msgstr "Kein Zug — Niederlage. Im Schach und in der ModeShift gilt das nicht."
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Dame-Regeln gelten nur im Modus Dame, nicht im Schach."
 
 msgid "Сумерки"
-msgstr "Dämmerung"
+msgstr "ModeShift"

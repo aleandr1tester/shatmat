@@ -123,7 +123,7 @@ folder with these DLLs can be deleted at any time.
 
 The mode is chosen in Settings, right column — "Game mode", three buttons:
 
-- **Twilight (hybrid)** — the main mode, on by default: the nature of the pieces
+- **ModeShift (hybrid)** — the main mode, on by default: the nature of the pieces
   changes during the game, the king can be captured, all ShatMat rules apply.
 - **Simplified 15th-century chess** — 8×8 chess without nature changes; win by
   mate or stalemate, pawn promotion with a piece choice (default). No castling
@@ -147,7 +147,7 @@ Modes share a few options:
 - **King escapes capture**, **Kings: all pieces** — twilight rules, inactive in
   the classic modes.
 
-The guide (`H`) has the sections **Rules · Twilight · Chess · Draughts**: the
+The guide (`H`) has the sections **Rules · ModeShift · Chess · Draughts**: the
 twilight section demonstrates nature changes and the king, the draughts section
 shows capture chains and crowning.
 

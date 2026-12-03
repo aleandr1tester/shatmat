@@ -46,13 +46,13 @@ msgid "фигуры меняют природу"
 msgstr "pieces change their nature"
 
 msgid "СУМЕРКИ"
-msgstr "TWILIGHT"
+msgstr "MODESHIFT"
 
 msgid "мат"
 msgstr "checkmate"
 
 msgid "мат после сумерек"
-msgstr "checkmate after twilight"
+msgstr "checkmate after ModeShift"
 
 msgid "ПАУЗА"
 msgstr "PAUSED"
@@ -67,10 +67,10 @@ msgid "Справа — «Играть», настройки и правила"
 msgstr "On the right — \"Play\", settings and rules"
 
 msgid "ПРОТОТИП · СУМЕРКИ · v{VERSION}"
-msgstr "PROTOTYPE · TWILIGHT · v{VERSION}"
+msgstr "PROTOTYPE · MODESHIFT · v{VERSION}"
 
 msgid "сумерки: фигуры меняются"
-msgstr "twilight: the pieces change"
+msgstr "ModeShift: the pieces change"
 
 msgid "пауза"
 msgstr "pause"
@@ -85,7 +85,7 @@ msgid "переход ждёт конца взятия"
 msgstr "the transition waits for the capture to finish"
 
 msgid "нет ходов — сумерки выводят из тупика"
-msgstr "no moves — twilight breaks the deadlock"
+msgstr "no moves — ModeShift breaks the deadlock"
 
 msgid "компьютер думает…"
 msgstr "the computer is thinking…"
@@ -152,7 +152,7 @@ msgid "СМЕНА ФАЗ"
 msgstr "PHASE SHIFTS"
 
 msgid "АВТОСМЕНА СУМЕРЕК"
-msgstr "TWILIGHT AUTO-SHIFT"
+msgstr "MODESHIFT AUTO-SHIFT"
 
 msgid "РИТМ ТЕКУЩЕЙ ФАЗЫ"
 msgstr "CURRENT PHASE RHYTHM"
@@ -395,7 +395,7 @@ msgid "Шах и мат работают: короля нельзя остави
 msgstr "Check and checkmate work: the king cannot be left under attack."
 
 msgid "Пат не ничья: сумерки сразу продолжают бой."
-msgstr "Stalemate is not a draw: twilight continues the fight at once."
+msgstr "Stalemate is not a draw: ModeShift continues the fight at once."
 
 msgid "В этом гибриде простые шашки ходят по диагонали вперёд и назад."
 msgstr "In this hybrid, plain checkers move diagonally forward and backward."
@@ -431,10 +431,10 @@ msgid "Короля можно съесть и победить."
 msgstr "The king can be captured, and that wins."
 
 msgid "Если застряли оба — сумерки сразу выводят в шахматы."
-msgstr "If both sides are stuck, twilight switches to chess at once."
+msgstr "If both sides are stuck, ModeShift switches to chess at once."
 
 msgid "Сумерки длятся 1,7 секунды: ходы замирают, фигуры перетекают."
-msgstr "Twilight lasts 1.7 seconds: moves freeze, pieces flow into one another."
+msgstr "ModeShift lasts 1.7 seconds: moves freeze, pieces flow into one another."
 
 msgid "Переход ждёт, пока игрок завершит серию взятий."
 msgstr "The transition waits until the player finishes the capture series."
@@ -475,7 +475,7 @@ msgid "КОГДА ФИГУРЫ — ШАШКИ\n"
 msgstr "WHEN THE PIECES ARE CHECKERS\n"
 
 msgid "СУМЕРКИ\n"
-msgstr "TWILIGHT\n"
+msgstr "MODESHIFT\n"
 
 msgid "Понятно"
 msgstr "Got it"
@@ -676,7 +676,7 @@ msgid "демо: шахматы 25 с, шашки 10 с"
 msgstr "demo: chess 25 s, checkers 10 s"
 
 msgid "демо: автосмена сумерек"
-msgstr "demo: twilight auto-shift"
+msgstr "demo: ModeShift auto-shift"
 
 msgid "демо: смена фаз по ходам"
 msgstr "demo: phase shifts by moves"
@@ -760,10 +760,10 @@ msgid "— {side} нечем ходить: пропуск"
 msgstr "— {side} has no moves: pass"
 
 msgid "— в шашках застряли оба: сумерки выводят в шахматы"
-msgstr "— both sides are stuck in checkers: twilight leads into chess"
+msgstr "— both sides are stuck in checkers: ModeShift leads into chess"
 
 msgid "— пат: сумерки продолжают бой"
-msgstr "— stalemate: twilight continues the fight"
+msgstr "— stalemate: ModeShift continues the fight"
 
 msgid "{side} — пешка {sq} стала ферзём"
 msgstr "{side} — pawn {sq} became a queen"
@@ -805,7 +805,7 @@ msgid "Смена фаз: по ходам (случайно после кажд�
 msgstr "Phase shift: by moves (random after each move), move time {secs} s\n"
 
 msgid "Автосмена сумерек: случайно 10–{secs} с\n"
-msgstr "Twilight auto-shift: random 10–{secs} s\n"
+msgstr "ModeShift auto-shift: random 10–{secs} s\n"
 
 msgid "Время фаз: шахматы {chess} с, шашки {checkers} с\n"
 msgstr "Phase time: chess {chess} s, checkers {checkers} s\n"
@@ -1161,10 +1161,10 @@ msgid "Король под боем может уйти вместо обяза�
 msgstr "A threatened king may flee instead of the forced capture — the “King may flee” setting."
 
 msgid "Сумерки — это смена игрового режима: игра идёт по правилам шашек, природа фигур и правила меняются вместе с ними."
-msgstr "Twilight is a change of game mode: play follows checkers rules, and the nature of the pieces and the rules change with them."
+msgstr "ModeShift is a change of game mode: play follows checkers rules, and the nature of the pieces and the rules change with them."
 
 msgid "Смена фаз не начинается, пока в текущем режиме не решена ясная ситуация: в шашках — если можно съесть короля, в шахматах — если не отыгран шах. Сумерки ждут следующий ход."
-msgstr "The phase does not change while the current mode has an unresolved clear situation: in checkers — when a king can be captured, in chess — when a check is unanswered. Twilight waits for the next move."
+msgstr "The phase does not change while the current mode has an unresolved clear situation: in checkers — when a king can be captured, in chess — when a check is unanswered. ModeShift waits for the next move."
 
 msgid "НИЧЬИ"
 msgstr "DRAWS"
@@ -1176,7 +1176,7 @@ msgid "Одинокий король против короля и одной с�
 msgstr "A lone king versus a king and one strong piece: after 20 plies without captures — a draw, the position cannot be finished."
 
 msgid "Держать сумерки дольше двух ходов подряд нельзя: если смена фаз всё-таки наступила, а короли стоят вплотную, тот, чей ход, забирает чужого короля."
-msgstr "Twilight cannot be held longer than two moves in a row: if the phase change still happens while the kings stand next to each other, the side to move takes the enemy king."
+msgstr "ModeShift cannot be held longer than two moves in a row: if the phase change still happens while the kings stand next to each other, the side to move takes the enemy king."
 
 msgid "Запуск игры"
 msgstr "Start game"
@@ -1554,13 +1554,13 @@ msgid "Упрощённые шахматы XV века: без смены при
 msgstr "Simplified 15th-century chess: no nature change, no castling and no en passant."
 
 msgid "Сумерки: природа фигур меняется по ходу партии, у режима свои правила."
-msgstr "Twilight: the nature of the pieces changes during the game; the mode has its own rules."
+msgstr "ModeShift: the nature of the pieces changes during the game; the mode has its own rules."
 
 msgid "Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."
-msgstr "Twilight (hybrid): the nature of the pieces changes during the game; the mode has its own rules."
+msgstr "ModeShift (hybrid): the nature of the pieces changes during the game; the mode has its own rules."
 
 msgid "сумерки (гибрид)"
-msgstr "twilight (hybrid)"
+msgstr "ModeShift (hybrid)"
 
 msgid "Иконки в шашках: да"
 msgstr "Draughts icons: on"
@@ -1620,10 +1620,10 @@ msgid " · тронул — ходи"
 msgstr " · touch-move"
 
 msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
-msgstr "No move means a loss. This does not apply in chess and twilight."
+msgstr "No move means a loss. This does not apply in chess and ModeShift."
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Draughts rules belong to the Draughts mode and do not apply in chess."
 
 msgid "Сумерки"
-msgstr "Twilight"
+msgstr "ModeShift"

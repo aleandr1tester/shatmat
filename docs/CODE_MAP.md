@@ -190,3 +190,10 @@ cargo doc --no-deps --document-private-items --open
 в `README.md`, раздел «Сборка и запуск»; отдельно стоит помнить, что
 `build.rs` ищет `windres.exe` в PATH и типовых путях MinGW — без него
 сборка проходит, но exe остаётся без иконки.
+
+## Nature (природа партии)
+
+`src/game.rs`: enum `Nature` — `Hybrid` (Сумерки / ModeShift), `Chess` (упрощённые шахматы XV века),
+`Checkers` (русские шашки 8×8). Поле `Game.nature` задаёт правила хода, `Nature::label_ru()` — подпись
+в панели, `Nature::one_ru()` — в журнале и коде правил. Смена природы — `flip_phase()`, гейтится
+`twilight_on()`.

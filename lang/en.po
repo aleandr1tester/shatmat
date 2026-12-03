@@ -1,8 +1,3 @@
-msgid ""
-msgstr ""
-"Content-Type: text/plain; charset=UTF-8\n"
-"Language: en\n"
-
 msgid "ShatMat — режимный сдвиг: биполярность"
 msgstr "ShatMat — mode shift: bipolarity"
 
@@ -63,20 +58,11 @@ msgstr "Press Space to resume"
 msgid "ПАРТИЯ ЕЩЁ НЕ НАЧАТА"
 msgstr "GAME NOT STARTED YET"
 
-msgid "Справа — «Играть», настройки и правила"
-msgstr "On the right — \"Play\", settings and rules"
-
-msgid "ПРОТОТИП · СУМЕРКИ · v{VERSION}"
-msgstr "PROTOTYPE · MODESHIFT · v{VERSION}"
-
 msgid "сумерки: фигуры меняются"
 msgstr "ModeShift: the pieces change"
 
 msgid "пауза"
 msgstr "pause"
-
-msgid "ход перейдёт противнику через {time}"
-msgstr "the turn will pass to the opponent in {time}"
 
 msgid "таймер ждёт вашего хода"
 msgstr "the timer waits for your move"
@@ -331,20 +317,11 @@ msgstr "{:.2} s"
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "CHECKMATE · TRAJECTORIES"
 
-msgid "Показывать: да"
-msgstr "Show: yes"
-
-msgid "Показывать: нет"
-msgstr "Show: no"
-
 msgid "Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)"
 msgstr "Now: auto-shift, 10–{max} s (current phase {phase} s)"
 
 msgid "Сейчас: шахматы {chess} с · шашки {checkers} с"
 msgstr "Now: chess {chess} s · checkers {checkers} s"
-
-msgid "Свои звуки — в папке sounds, музыка — music/theme.wav,"
-msgstr "Your own sounds go in the sounds folder, music in music/theme.wav,"
 
 msgid "картинки фигур — в папке pieces (PNG с прозрачным фоном)."
 msgstr "piece images in the pieces folder (PNG with a transparent background)."
@@ -447,11 +424,6 @@ msgstr "Chess and checkers time is set separately in settings."
 
 msgid "Смена фаз: по времени или по полным ходам — по ходу на каждого."
 msgstr "Phase change: by time or by full moves — one move each."
-
-msgid "Длина фазы — 4, 6 или 8 полных ходов; счётчик виден в панели, обе стороны знают срок."
-msgstr "Phase length is 4, 6 or 8 full moves; the counter is in the panel and both sides know it."
-msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
-msgstr "In checkers the king-checker moves like a checker king but can be captured — protect it until chess returns."
 
 msgid "Последние 5 секунд таймер ждёт, пока вы держите фигуру: ход успевает завершиться до смены игры."
 msgstr "In the last 5 seconds the timer waits while you hold a piece, so the move finishes before the game changes."
@@ -693,9 +665,6 @@ msgstr "demo: pause"
 msgid "демо: просмотр партии"
 msgstr "demo: game review"
 
-msgid "демо: мат"
-msgstr "demo: checkmate"
-
 msgid "демо: две пешки на последнем ряду"
 msgstr "demo: two pawns on the last rank"
 
@@ -740,9 +709,6 @@ msgstr "K"
 
 msgid "=Ф"
 msgstr "=Q"
-
-msgid " (дамка)"
-msgstr " (checker king)"
 
 msgid "{side} — пешка {sq} стала {piece}"
 msgstr "{side} — pawn {sq} became {piece}"
@@ -854,12 +820,6 @@ msgstr "Your sounds — in the sounds folder (WAV or MP3), music — music/theme
 
 msgid "демо: мат с окружением"
 msgstr "demo: mate with surrounding"
-
-msgid "клик — ход · Space — пауза"
-msgstr "click — move · Space — pause"
-
-msgid "R — новая партия · H — правила"
-msgstr "R — new game · H — rules"
 
 msgid "КОД ПРАВИЛ"
 msgstr "RULES CODE"
@@ -1055,14 +1015,8 @@ msgstr "Any capture is enough; series length does not matter."
 msgid "смена через {n} х."
 msgstr "switch in {n} moves"
 
-msgid "длина фазы: {n} полных хода"
-msgstr "phase length: {n} full moves"
-
 msgid "«Цепочка: максимум» — брать разрешено только самую длинную серию взятий."
 msgstr "“Chain: longest” — only the longest capture series is allowed."
-
-msgid "Нажмите на поле или «Играть» справа"
-msgstr "Click the board or press “Play” on the right"
 
 msgid "Обязательный бой действует для всех шашек, кроме короля: он бьёт только по желанию."
 msgstr "Mandatory capture applies to all checkers except the king: it captures only by choice."
@@ -1094,9 +1048,6 @@ msgstr "Game rules"
 msgid "Вид"
 msgstr "View"
 
-msgid "Сеть"
-msgstr "Network"
-
 msgid "Звуки: {name}"
 msgstr "Sounds: {name}"
 
@@ -1127,9 +1078,6 @@ msgstr "A threatened king may flee instead of the forced capture."
 msgid "Под боем король бьёт наравне со всеми — без исключений."
 msgstr "A threatened king captures like any other piece — no exceptions."
 
-msgid "Король уходит от боя: {value}"
-msgstr "King may flee from capture: {value}"
-
 msgid "Король уходит от боя: {value}\n"
 msgstr "King may flee from capture: {value}\n"
 
@@ -1147,9 +1095,6 @@ msgstr "no captures"
 
 msgid "Ничья без взятий: {n} полуходов"
 msgstr "Draw after {n} plies without captures"
-
-msgid "Ничья без взятий: {n} полуходов (одинокий король)"
-msgstr "Draw after {n} plies without captures (lone king)"
 
 msgid "Ничья без взятий: {n} полуходов (одинокий король)\n"
 msgstr "Draw after {n} plies without captures (lone king)\n"
@@ -1214,9 +1159,6 @@ msgstr "by moves, full moves per phase — chess {c}, checkers {s}"
 msgid "Сейчас: полных ходов в фазе — шахматы {c}, шашки {s}; время хода {secs} с"
 msgstr "Now: full moves per phase — chess {c}, checkers {s}; move time {secs} s"
 
-msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с"
-msgstr "Phase change: by moves, chess {c}, checkers {s}, move time {secs} s"
-
 msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с\n"
 msgstr "Phase change: by moves, chess {c}, checkers {s}, move time {secs} s\n"
 
@@ -1225,9 +1167,6 @@ msgstr "KING IN DANGER"
 
 msgid "КОРОЛЬ ПОД УДАРОМ"
 msgstr "KING AT RISK"
-
-msgid "Длина фазы задаётся отдельно для шахмат и шашек — от 2 до 8 полных ходов; счётчик виден в панели, обе стороны знают срок."
-msgstr "Phase length is set separately for chess and checkers — 2 to 8 full moves; the counter is in the panel and both sides know it."
 
 msgid "Код правил партии"
 msgstr "Game rules code"
@@ -1454,9 +1393,6 @@ msgstr "CAPTURED PIECES"
 msgid "Не видит автоматически — введите на другом компьютере адрес {ip}."
 msgstr "Not found automatically — enter {ip} on the other computer."
 
-msgid "Нужны обе игры в одной сети, разрешение в брандмауэре (UDP 47772, TCP 47771) и профиль сети «частная»."
-msgstr "Both games must be on the same network, allowed through the firewall (UDP 47772, TCP 47771), with the network profile set to private."
-
 msgid "Ждём соперника…"
 msgstr "Waiting for the opponent…"
 
@@ -1501,9 +1437,6 @@ msgstr "Firewall permission: UDP 47772, TCP 47771."
 
 msgid "Наследуется от хоста: у соперника будет так же."
 msgstr "Inherited from the host: the opponent will have the same."
-
-msgid "«Ждать соперника» — это хост: он задаёт правила, часы и настройки партии."
-msgstr "“Wait for opponent” makes you the host: you set the rules, the clock and the game settings."
 
 msgid "Подключившийся игрок их наследует."
 msgstr "The joining player inherits them."
@@ -1616,14 +1549,8 @@ msgstr "capture forward only"
 msgid "бить в любую сторону"
 msgstr "capture any direction"
 
-msgid " · тронул — ходи"
-msgstr " · touch-move"
-
 msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
 msgstr "No move means a loss. This does not apply in chess and ModeShift."
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Draughts rules belong to the Draughts mode and do not apply in chess."
-
-msgid "Сумерки"
-msgstr "ModeShift"

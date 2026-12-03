@@ -83,6 +83,12 @@ def run_one(task):
     except subprocess.TimeoutExpired:
         problems.append("прогон не завершился за 45 с")
     report = os.path.join(out_dir, "audit-%s.txt" % stem)
+    if lang != "ru" and os.path.exists(shot):
+        try:
+            if ocr_check.russian_confident_words(shot) > 0:
+                problems.append("OCR: на экране русский текст")
+        except SystemExit:
+            pass
     if os.path.exists(shot):
         os.remove(shot)
     if not problems:

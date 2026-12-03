@@ -1918,3 +1918,6 @@ msgstr "démo : icônes de dames"
 
 msgid "демо: ничья «король против короля»"
 msgstr "démo : nulle « roi contre roi »"
+
+msgid "ShatMat не смог открыть окно.\n\n{err}\n\nПохоже, на этой видеокарте нет OpenGL 3.3.\nПоложите рядом с игрой opengl32.dll и libgallium_wgl.dll (Mesa) — см. README, «Системные требования».\n\nПодробности: logs/startup.log рядом с игрой."
+msgstr "ShatMat n'a pas pu ouvrir une fenêtre.\n\n{err}\n\nCette carte graphique ne semble pas avoir OpenGL 3.3.\nPlacez opengl32.dll et libgallium_wgl.dll (Mesa) près du jeu — voir le README.\n\nDétails : logs/startup.log près du jeu."

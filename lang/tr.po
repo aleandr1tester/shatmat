@@ -1865,9 +1865,6 @@ msgstr "işleyici: OpenGL"
 msgid "окно не создано: {err}"
 msgstr "pencere oluşturulmadı: {err}"
 
-msgid "ShatMat не смог открыть окно.\n\n{err}\n\nПохоже, на этой видеокарте нет OpenGL 3.3.\nПоложите рядом с игрой opengl32.dll и libgallium_wgl.dll (Mesa) — см. README, «Системные требования».\n\nПодробности: logs/startup.log рядом с игрой."
-msgstr "ShatMat bir pencere açamadı.\n\n{err}\n\nBu ekran kartında OpenGL 3.3 yok gibi.\nopengl32.dll ve libgallium_wgl.dll (Mesa) dosyalarını oyunun yanına koyun — см. README.\n\nAyrıntılar: oyunun yanındaki logs/startup.log."
-
 msgid "лёгкий режим: включён (без тяжёлых эффектов)"
 msgstr "hafif mod: açık (ağır efekt yok)"
 
@@ -1918,3 +1915,4 @@ msgstr "demo: dama simgeleri"
 
 msgid "демо: ничья «король против короля»"
 msgstr "demo: «şah şaha karşı» beraberlik"
+

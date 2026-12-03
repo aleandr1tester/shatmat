@@ -7106,9 +7106,13 @@ net_host_black={}
         let pal = Palette::for_phase(self.game.phase);
     // Сумерки — смешение стилей: акцент берём у шашек (голубой),
     // а не золотой шахматный. В одной игре цвета остаются родные.
-    // Вариант C: акцент плавно переходит от золота шахмат к бирюзе шашек
-    // сверху вниз — так настройки показывают смешение двух стилей.
+    // Вариант D: текст золотой (шахматы), контуры и обводки — голубые (шашки).
+    // Так настройки показывают смешение двух стилей.
     let mut pal = pal;
+    if self.game.nature == Nature::Hybrid {
+        pal.accent = Palette::chess().accent;
+        pal.accent2 = Palette::checkers().accent;
+    }
         rr(
             painter,
             card,
@@ -7159,17 +7163,6 @@ net_host_black={}
         // Больше воздуха под строкой языков, чтобы она не липла к параметрам.
         y += 62.0;
         let top = y;
-    let hybrid_mode = self.game.nature == Nature::Hybrid;
-    let accent_at = |yy: f32| {
-        let bottom = card.bottom() - 140.0;
-        let t = ((yy - top) / (bottom - top).max(1.0)).clamp(0.0, 1.0);
-        art::mix(Palette::chess().accent, Palette::checkers().accent, t)
-    };
-    let mut paint_accent = |pal: &mut Palette, yy: f32| {
-        if hybrid_mode {
-            pal.accent = accent_at(yy);
-        }
-    };
 
         // левая колонка: звук и музыка
         // Колонки прокручиваются, если содержимое не влезает: сдвиг,
@@ -7203,7 +7196,6 @@ net_host_black={}
             ui.set_clip_rect(clip_area);
             let painter = &ui.painter().clone();
             let mut ly = top - off;
-        paint_accent(&mut pal, ly);
 group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         ly += 17.0;
         let sound_on = sound::enabled();
@@ -7403,7 +7395,6 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         ly += 6.0;
         divider(painter, x, ly, left_w, pal.text_dim);
         ly += 16.0;
-        paint_accent(&mut pal, ly);
 group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
         // Пульсация — такой же компактной галкой, как «Взятие: да»
         // и прочие переключатели в правой колонке.
@@ -7519,7 +7510,6 @@ group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
         ly += 6.0;
         divider(painter, x, ly, left_w, pal.text_dim);
         ly += 16.0;
-        paint_accent(&mut pal, ly);
 group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
         ly += 16.0;
         text(
@@ -7662,7 +7652,6 @@ group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
         let mut ry = top - off;
         // Режим игры: гибрид (сумерки) или одна классическая игра.
         // Три кнопки в один ряд — переключение одним нажатием.
-        paint_accent(&mut pal, ry);
 group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
         ry += 17.0;
         let nature_w = (right_w - 2.0 * 6.0) / 3.0;
@@ -7717,7 +7706,6 @@ group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
             self.game.touch_move = !self.game.touch_move;
         }
         ry += 36.0;
-        paint_accent(&mut pal, ry);
 group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.accent);
         ry += 17.0;
         // Что применимо в выбранном режиме: превращение — шахматам, правила
@@ -8245,7 +8233,6 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         ry += 6.0;
         divider(painter, right_x, ry, right_w, pal.text_dim);
         ry += 16.0;
-        paint_accent(&mut pal, ry);
 group_title(painter, right_x, ry, "Код правил партии", pal.accent);
         ry += 18.0;
         // Код правил один и полный: 7 символов `XXXX-XXX`. Тот же код едет
@@ -8378,7 +8365,6 @@ group_title(painter, right_x, ry, "Код правил партии", pal.accent
         // для обмена с соперником.
         divider(painter, right_x, ry, right_w, pal.text_dim);
         ry += 16.0;
-        paint_accent(&mut pal, ry);
 group_title(painter, right_x, ry, "Сеть", pal.accent);
         ry += 18.0;
         let net_btn = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 36.0));
@@ -12489,7 +12475,7 @@ fn chip(ui: &mut egui::Ui, rect: Rect, label: &str, selected: bool, pal: &Palett
     let resp = ui.interact(rect, id, Sense::click());
     let hovered = resp.hovered();
     let (bg, fg, stroke) = if selected {
-        (alpha(pal.accent, 0.16), pal.accent, Stroke::new(1.0_f32, alpha(pal.accent, 0.6)))
+        (alpha(pal.accent2, 0.16), pal.accent, Stroke::new(1.0_f32, alpha(pal.accent2, 0.6)))
     } else if hovered {
         (alpha(Color32::WHITE, 0.08), pal.text, Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)))
     } else {

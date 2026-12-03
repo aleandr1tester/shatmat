@@ -38,7 +38,8 @@ def check_dicts():
     ids = [l.strip() for l in read("lang/msgids.txt").split("\n") if l.strip()]
     if not ids:
         errors.append("msgids.txt пуст")
-    for lang in LANGS:
+    # ru — исходный язык (msgid = перевод), считаем только переводные каталоги.
+    for lang in [l for l in LANGS if l != "ru"]:
         po = read("lang/%s.po" % lang)
         pairs = re.findall(r'msgid "(.*)"\nmsgstr "(.*)"', po)
         table = dict(pairs)

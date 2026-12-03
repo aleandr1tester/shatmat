@@ -1842,11 +1842,7 @@ msgid "паника при запуске: {info}"
 msgstr "erreur au démarrage : {info}"
 
 msgid "ShatMat не смог запуститься.\n\n{info}\n\nПодробности: logs/startup.log рядом с игрой."
-msgstr "ShatMat n'a pas pu démarrer.
-
-{info}
-
-Détails : logs/startup.log près du jeu."
+msgstr "ShatMat n'a pas pu démarrer.\n\n{info}\n\nDétails : logs/startup.log près du jeu."
 
 msgid "старт, версия {}"
 msgstr "démarrage, version {}"
@@ -1870,14 +1866,7 @@ msgid "окно не создано: {err}"
 msgstr "fenêtre non créée : {err}"
 
 msgid "ShatMat не смог открыть окно.\n\n{err}\n\nПохоже, на этой видеокарте нет OpenGL 3.3.\nПоложите рядом с игрой opengl32.dll и libgallium_wgl.dll (Mesa) — см. README, «Системные требования».\n\nПодробности: logs/startup.log рядом с игрой."
-msgstr "ShatMat n'a pas pu ouvrir une fenêtre.
-
-{err}
-
-Cette carte graphique ne semble pas avoir OpenGL 3.3.
-Placez opengl32.dll et libgallium_wgl.dll (Mesa) près du jeu — см. README.
-
-Détails : logs/startup.log près du jeu."
+msgstr "ShatMat n'a pas pu ouvrir une fenêtre.\n\n{err}\n\nCette carte graphique ne semble pas avoir OpenGL 3.3.\nPlacez opengl32.dll et libgallium_wgl.dll (Mesa) près du jeu — см. README.\n\nDétails : logs/startup.log près du jeu."
 
 msgid "лёгкий режим: включён (без тяжёлых эффектов)"
 msgstr "mode léger : activé (sans effets lourds)"

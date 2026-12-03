@@ -16,6 +16,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -141,6 +142,7 @@ def check_site():
 
 
 def main():
+    check_layout()
     check_dicts()
     check_docs()
     check_modals()
@@ -155,3 +157,16 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def check_layout():
+    """Раскладка интерактивных элементов и вместимость текста."""
+    script = os.path.join(ROOT, "tools", "check_layout.py")
+    exe = os.path.join(os.environ.get("CARGO_TARGET_DIR", ""), "release", "shatmat.exe")
+    if not exe or not os.path.exists(exe):
+        warnings.append("аудит раскладки пропущен: нет release exe")
+        return
+    proc = subprocess.run([sys.executable, script], capture_output=True, text=True)
+    if proc.returncode != 0:
+        for line in (proc.stdout or "").strip().split("\n")[-6:]:
+            errors.append("раскладка: " + line)

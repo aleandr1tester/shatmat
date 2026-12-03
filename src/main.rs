@@ -194,6 +194,7 @@ fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let mut shot_path: Option<PathBuf> = None;
     let mut frames_dir_arg: Option<PathBuf> = None;
+    let mut mode_arg: Option<String> = None;
     let mut frames_want_arg: usize = 40;
     let mut demo: Option<String> = None;
     let mut write_sounds: Option<PathBuf> = None;
@@ -216,6 +217,12 @@ fn main() -> eframe::Result<()> {
         if args[i] == "--screenshot" {
             if let Some(p) = args.get(i + 1) {
                 shot_path = Some(PathBuf::from(p));
+                i += 1;
+            }
+        }
+        if args[i] == "--mode" {
+            if let Some(p) = args.get(i + 1) {
+                mode_arg = Some(p.clone());
                 i += 1;
             }
         }
@@ -404,6 +411,7 @@ fn main() -> eframe::Result<()> {
 
     let shot_for_app = shot_path.clone();
     let frames_dir_for_app = frames_dir_arg.clone();
+    let mode_for_app = mode_arg.clone();
     let frames_want_for_app = frames_want_arg;
     let demo_for_app = demo.clone();
     let result = eframe::run_native(
@@ -417,6 +425,16 @@ fn main() -> eframe::Result<()> {
                 App::new(cc, shot_for_app.clone(), demo_for_app.clone(), frames_for_app);
             // Настройки с прошлой игры: применяем поверх заводских.
             app.apply_saved_settings();
+            // --mode — для аудита раскладки: фиксируем режим поверх настроек.
+            if let Some(m) = mode_for_app.as_deref() {
+                let nature = match m {
+                    "chess" => Nature::Chess,
+                    "checkers" => Nature::Checkers,
+                    _ => Nature::Hybrid,
+                };
+                app.game.set_nature(nature);
+                app.new_game();
+            }
             // Природа из настроек могла прийти шашечной: собираем партию
             // под неё, иначе на доске осталась бы шахматная расстановка.
             if app.game.nature == Nature::Checkers {
@@ -11146,6 +11164,16 @@ impl eframe::App for App {
     /// В просмотре и подсказках `request_repaint` вызывается всегда: там
     /// идут анимации, и ждать ввода бессмысленно.
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        audit_begin_frame();
+        audit_set_paused(
+            self.settings
+                || self.guide
+                || self.review
+                || self.logs_window
+                || self.journal
+                || self.report_open
+                || self.net_window,
+        );
         // Настройки пишутся в `settings.cfg`, только когда что-то поменялось:
         // в скриншот-режиме и демо — не пишутся вовсе.
         if self.logging_allowed {
@@ -11528,12 +11556,32 @@ fn audit_text(s: &str, need_w: f32, max_w: f32) {
     }
 }
 
-fn audit_reset() {
-    AUDIT.with(|a| a.borrow_mut().0.clear());
+thread_local! {
+    static AUDIT_LAST: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+    static AUDIT_PAUSED: std::cell::Cell<bool> = std::cell::Cell::new(false);
+}
+
+/// Пока открыто модальное окно, под ним рисуется фон: его кнопки наложений
+/// не считают, иначе аудит ругается на «наложение» панели под окном.
+fn audit_set_paused(p: bool) {
+    AUDIT_PAUSED.with(|c| c.set(p));
+}
+
+fn audit_on() -> bool {
+    std::env::var_os("SHATMAT_AUDIT_DIR").is_some() && !AUDIT_PAUSED.with(|c| c.get())
+}
+
+/// Начало кадра: проблемы прошлой рамки откладываются, кнопки чистятся.
+fn audit_begin_frame() {
+    AUDIT.with(|a| {
+        let mut a = a.borrow_mut();
+        AUDIT_LAST.with(|l| *l.borrow_mut() = std::mem::take(&mut a.1));
+        a.0.clear();
+    });
 }
 
 fn audit_dump() -> Vec<String> {
-    AUDIT.with(|a| a.borrow_mut().1.clone())
+    AUDIT_LAST.with(|l| l.borrow().clone())
 }
 
 fn wrapped_text(
@@ -11559,18 +11607,19 @@ fn wrapped_text(
 /// уменьшаются, но не выходят за границу.
 /// Текст, уменьшающий шрифт, если не влезает в `max_w` (но не мельче 8 px).
 fn text_fit(painter: &egui::Painter, pos: Pos2, s: &str, max_w: f32, size: f32, color: Color32) {
-    if std::env::var_os("SHATMAT_AUDIT_DIR").is_some() {
-        let need = painter
-            .layout_no_wrap(s.to_string(), FontId::proportional(size), color)
-            .size()
-            .x;
-        audit_text(s, need, max_w);
-    }
     let s = i18n::tr_owned(s.to_string());
     let mut galley = painter.layout_no_wrap(s.clone(), FontId::proportional(size), color);
     if galley.size().x > max_w && max_w > 1.0 {
         let scaled = (size * max_w / galley.size().x).max(8.0);
-        galley = painter.layout_no_wrap(s, FontId::proportional(scaled), color);
+        galley = painter.layout_no_wrap(s.clone(), FontId::proportional(scaled), color);
+        // Брак вёрстки — только когда строка не влезла даже минимальным кеглем:
+        // обычное ужатие шрифта это легальный механизм.
+        if audit_on()
+            && scaled <= 8.01
+            && galley.size().x > max_w + 0.5
+        {
+            audit_text(&s, galley.size().x, max_w);
+        }
     }
     painter.galley(pos, galley, color);
 }
@@ -12364,7 +12413,7 @@ fn draw_copy_icon(ui: &mut egui::Ui, rect: Rect, pal: &Palette, hovered: bool) {
 
 /// Переключатель-«чип»: выбран/не выбран, возвращает true при клике.
 fn chip(ui: &mut egui::Ui, rect: Rect, label: &str, selected: bool, pal: &Palette) -> bool {
-    if std::env::var_os("SHATMAT_AUDIT_DIR").is_some() {
+    if audit_on() {
         audit_rect(label, rect);
     }
     // В ID входит и X, и Y: иначе одинаковые подписи в разных строках

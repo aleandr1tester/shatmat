@@ -1721,7 +1721,7 @@ msgid "Конец партии"
 msgstr "Game end"
 
 msgid "сумерки"
-msgstr "modeshift"
+msgstr "ModeShift"
 
 msgid "только шашки · русские 8×8"
 msgstr "draughts only · Russian 8×8"

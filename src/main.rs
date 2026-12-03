@@ -2179,6 +2179,10 @@ impl App {
         // воспроизводится один в один.
         app.demo_seed0 = app.demo_seed;
         app.demo_start = Some(logging::now_string());
+        if demo.as_deref() == Some("report") {
+            // Скриншоты: окно отправки логов (форма отчёта о проблеме).
+            app.report_open = true;
+        }
         if demo.as_deref() == Some("journal") {
             app.journal_text = app.build_journal_text();
             app.journal = true;

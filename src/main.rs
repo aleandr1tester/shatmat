@@ -1546,7 +1546,7 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
     }
     push_line(
         &mut job,
-        &i18n::tr_owned("КОГДА ФИГУРЫ — ШАХМАТЫ".to_string()),
+        &format!("{}\n", i18n::tr_owned("КОГДА ФИГУРЫ — ШАХМАТЫ".to_string())),
         14.5,
         chess_col,
     );
@@ -1561,7 +1561,7 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
     push_line(&mut job, "\n\n", 13.5, body);
     push_line(
         &mut job,
-        &i18n::tr_owned("КОГДА ФИГУРЫ — ШАШКИ".to_string()),
+        &format!("{}\n", i18n::tr_owned("КОГДА ФИГУРЫ — ШАШКИ".to_string())),
         14.5,
         check_col,
     );
@@ -1576,7 +1576,7 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
     push_line(&mut job, "\n\n", 13.5, body);
     push_line(
         &mut job,
-        &i18n::tr_owned("СУМЕРКИ".to_string()),
+        &format!("{}\n", i18n::tr_owned("СУМЕРКИ".to_string())),
         14.5,
         shared_col,
     );
@@ -1591,7 +1591,7 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
     push_line(&mut job, "\n\n", 13.5, body);
     push_line(
         &mut job,
-        &i18n::tr_owned("НИЧЬИ".to_string()),
+        &format!("{}\n", i18n::tr_owned("НИЧЬИ".to_string())),
         14.5,
         draw_col,
     );
@@ -9628,7 +9628,7 @@ net_host_black={}
         }
         // Высота по содержимому: шапка, поле проблемы, список логов, почта,
         // согласие, строка статуса и подсказка, кнопки — без пустоты снизу.
-        let card = Rect::from_center_size(layout.full.center(), Vec2::new(760.0, 482.0));
+        let card = Rect::from_center_size(layout.full.center(), Vec2::new(560.0, 430.0));
         self.report_rect = card;
         let pal = Palette::for_phase(self.game.phase);
         rr(
@@ -9875,7 +9875,7 @@ net_host_black={}
         // Модальный щит: без него клики проходили сквозь окно в настройки под ним.
         ui.interact(layout.full, ui.id().with("logs_shield"), Sense::click());
         // Высота подобрана под 10 строк списка: остальное прокручивается.
-        let card = Rect::from_center_size(layout.full.center(), Vec2::new(760.0, 476.0));
+        let card = Rect::from_center_size(layout.full.center(), Vec2::new(560.0, 430.0));
         self.logs_rect = card;
         let pal = Palette::for_phase(self.game.phase);
         rr(

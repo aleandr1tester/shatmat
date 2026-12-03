@@ -1661,25 +1661,17 @@ msgstr "Dame (nach dem Wechsel)"
 msgid "Простая"
 msgstr "Einfacher Stein"
 
-msgid "КОГДА ФИГУРЫ — ШАХМАТЫ
-"
-msgstr "WENN FIGUREN SCHACH SIND
-"
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ\n"
+msgstr "WENN FIGUREN SCHACH SIND\n"
 
-msgid "КОГДА ФИГУРЫ — ШАШКИ
-"
-msgstr "WENN FIGUREN DAME SIND
-"
+msgid "КОГДА ФИГУРЫ — ШАШКИ\n"
+msgstr "WENN FIGUREN DAME SIND\n"
 
-msgid "СУМЕРКИ
-"
-msgstr "MODESHIFT
-"
+msgid "СУМЕРКИ\n"
+msgstr "MODESHIFT\n"
 
-msgid "НИЧЬИ
-"
-msgstr "REMIS
-"
+msgid "НИЧЬИ\n"
+msgstr "REMIS\n"
 
 msgid "Возьмите фигуру в руку — соперник видит, какую"
 msgstr "Nehmen Sie eine Figur — der Gegner sieht welche"
@@ -1737,3 +1729,60 @@ msgstr "der Gegner antwortete nicht"
 
 msgid "прервана (соперник не отвечал)"
 msgstr "abgebrochen (der Gegner antwortete nicht)"
+
+msgid "пат"
+msgstr "Patt"
+
+msgid "у соперника нет ходов"
+msgstr "der Gegner hat keine Züge"
+
+msgid "дамки против дамки"
+msgstr "Damen gegen eine Dame"
+
+msgid "15 ходов без взятий"
+msgstr "15 Züge ohne Schlag"
+
+msgid "троекратное повторение"
+msgstr "dreifache Wiederholung"
+
+msgid "демонстрация ИИ"
+msgstr "KI-Demo"
+
+msgid "сумерки ждут: короля можно съесть"
+msgstr "ModeShift wartet: der König kann geschlagen werden"
+
+msgid "короли рядом — сумерки ждут"
+msgstr "Könige stehen nah — ModeShift wartet"
+
+msgid "шахматная фаза меняется без отложки"
+msgstr "die Schachphase wechselt ohne Verzögerung"
+
+msgid "фаза не сменилась"
+msgstr "die Phase wechselte nicht"
+
+msgid "пропуск"
+msgstr "Passen"
+
+msgid "Код правил: {code}\n"
+msgstr "Regelcode: {code}\n"
+
+msgid "Бить только вперёд: {v}\n"
+msgstr "Nur vorwärts schlagen: {v}\n"
+
+msgid "Режим: {mode}\n{}\n"
+msgstr "Modus: {mode}\n{}\n"
+
+msgid "Всего ходов: {n} (белые: {w}, чёрные: {b})"
+msgstr "Züge gesamt: {n} (Weiß: {w}, Schwarz: {b})"
+
+msgid "Код партии: {code}"
+msgstr "Partiecode: {code}"
+
+msgid "Код партии: AB12-CD34"
+msgstr "Partiecode: AB12-CD34"
+
+msgid "Начало партии"
+msgstr "Partiebeginn"
+
+msgid "Конец партии"
+msgstr "Partieende"

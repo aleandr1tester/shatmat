@@ -1661,25 +1661,17 @@ msgstr "Queen (after the flip)"
 msgid "Простая"
 msgstr "Man"
 
-msgid "КОГДА ФИГУРЫ — ШАХМАТЫ
-"
-msgstr "WHEN PIECES ARE CHESS
-"
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ\n"
+msgstr "WHEN PIECES ARE CHESS\n"
 
-msgid "КОГДА ФИГУРЫ — ШАШКИ
-"
-msgstr "WHEN PIECES ARE DRAUGHTS
-"
+msgid "КОГДА ФИГУРЫ — ШАШКИ\n"
+msgstr "WHEN PIECES ARE DRAUGHTS\n"
 
-msgid "СУМЕРКИ
-"
-msgstr "MODESHIFT
-"
+msgid "СУМЕРКИ\n"
+msgstr "MODESHIFT\n"
 
-msgid "НИЧЬИ
-"
-msgstr "DRAWS
-"
+msgid "НИЧЬИ\n"
+msgstr "DRAWS\n"
 
 msgid "Возьмите фигуру в руку — соперник видит, какую"
 msgstr "Pick up a piece — the opponent sees which one"
@@ -1737,3 +1729,60 @@ msgstr "the opponent did not respond"
 
 msgid "прервана (соперник не отвечал)"
 msgstr "aborted (the opponent did not respond)"
+
+msgid "пат"
+msgstr "stalemate"
+
+msgid "у соперника нет ходов"
+msgstr "the opponent has no moves"
+
+msgid "дамки против дамки"
+msgstr "kings against a king"
+
+msgid "15 ходов без взятий"
+msgstr "15 moves without captures"
+
+msgid "троекратное повторение"
+msgstr "threefold repetition"
+
+msgid "демонстрация ИИ"
+msgstr "AI demo"
+
+msgid "сумерки ждут: короля можно съесть"
+msgstr "ModeShift waits: the king can be captured"
+
+msgid "короли рядом — сумерки ждут"
+msgstr "kings are close — ModeShift waits"
+
+msgid "шахматная фаза меняется без отложки"
+msgstr "the chess phase changes without delay"
+
+msgid "фаза не сменилась"
+msgstr "the phase did not change"
+
+msgid "пропуск"
+msgstr "pass"
+
+msgid "Код правил: {code}\n"
+msgstr "Rules code: {code}\n"
+
+msgid "Бить только вперёд: {v}\n"
+msgstr "Capture forward only: {v}\n"
+
+msgid "Режим: {mode}\n{}\n"
+msgstr "Mode: {mode}\n{}\n"
+
+msgid "Всего ходов: {n} (белые: {w}, чёрные: {b})"
+msgstr "Total moves: {n} (white: {w}, black: {b})"
+
+msgid "Код партии: {code}"
+msgstr "Game code: {code}"
+
+msgid "Код партии: AB12-CD34"
+msgstr "Game code: AB12-CD34"
+
+msgid "Начало партии"
+msgstr "Game start"
+
+msgid "Конец партии"
+msgstr "Game end"

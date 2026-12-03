@@ -1661,25 +1661,17 @@ msgstr "Dame (après le changement)"
 msgid "Простая"
 msgstr "Pion"
 
-msgid "КОГДА ФИГУРЫ — ШАХМАТЫ
-"
-msgstr "QUAND LES PIÈCES SONT DES ÉCHECS
-"
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ\n"
+msgstr "QUAND LES PIÈCES SONT DES ÉCHECS\n"
 
-msgid "КОГДА ФИГУРЫ — ШАШКИ
-"
-msgstr "QUAND LES PIÈCES SONT DES DAMES
-"
+msgid "КОГДА ФИГУРЫ — ШАШКИ\n"
+msgstr "QUAND LES PIÈCES SONT DES DAMES\n"
 
-msgid "СУМЕРКИ
-"
-msgstr "MODESHIFT
-"
+msgid "СУМЕРКИ\n"
+msgstr "MODESHIFT\n"
 
-msgid "НИЧЬИ
-"
-msgstr "NULLES
-"
+msgid "НИЧЬИ\n"
+msgstr "NULLES\n"
 
 msgid "Возьмите фигуру в руку — соперник видит, какую"
 msgstr "Prenez une pièce — l'adversaire voit laquelle"
@@ -1737,3 +1729,60 @@ msgstr "l'adversaire n'a pas répondu"
 
 msgid "прервана (соперник не отвечал)"
 msgstr "interrompue (l'adversaire n'a pas répondu)"
+
+msgid "пат"
+msgstr "pat"
+
+msgid "у соперника нет ходов"
+msgstr "l'adversaire n'a pas de coups"
+
+msgid "дамки против дамки"
+msgstr "dames contre une dame"
+
+msgid "15 ходов без взятий"
+msgstr "15 coups sans prise"
+
+msgid "троекратное повторение"
+msgstr "triple répétition"
+
+msgid "демонстрация ИИ"
+msgstr "démo de l'IA"
+
+msgid "сумерки ждут: короля можно съесть"
+msgstr "ModeShift attend : le roi peut être pris"
+
+msgid "короли рядом — сумерки ждут"
+msgstr "les rois sont proches — ModeShift attend"
+
+msgid "шахматная фаза меняется без отложки"
+msgstr "la phase d'échecs change sans délai"
+
+msgid "фаза не сменилась"
+msgstr "la phase n'a pas changé"
+
+msgid "пропуск"
+msgstr "passe"
+
+msgid "Код правил: {code}\n"
+msgstr "Code des règles : {code}\n"
+
+msgid "Бить только вперёд: {v}\n"
+msgstr "Prise en avant seulement : {v}\n"
+
+msgid "Режим: {mode}\n{}\n"
+msgstr "Mode : {mode}\n{}\n"
+
+msgid "Всего ходов: {n} (белые: {w}, чёрные: {b})"
+msgstr "Coups au total : {n} (blancs : {w}, noirs : {b})"
+
+msgid "Код партии: {code}"
+msgstr "Code de partie : {code}"
+
+msgid "Код партии: AB12-CD34"
+msgstr "Code de partie : AB12-CD34"
+
+msgid "Начало партии"
+msgstr "Début de partie"
+
+msgid "Конец партии"
+msgstr "Fin de partie"

@@ -1661,25 +1661,17 @@ msgstr "Vezir (değişimden sonra)"
 msgid "Простая"
 msgstr "Basit taş"
 
-msgid "КОГДА ФИГУРЫ — ШАХМАТЫ
-"
-msgstr "TAŞLAR SATRANÇKEN
-"
+msgid "КОГДА ФИГУРЫ — ШАХМАТЫ\n"
+msgstr "TAŞLAR SATRANÇKEN\n"
 
-msgid "КОГДА ФИГУРЫ — ШАШКИ
-"
-msgstr "TAŞLAR DAMAYKEN
-"
+msgid "КОГДА ФИГУРЫ — ШАШКИ\n"
+msgstr "TAŞLAR DAMAYKEN\n"
 
-msgid "СУМЕРКИ
-"
-msgstr "MODESHIFT
-"
+msgid "СУМЕРКИ\n"
+msgstr "MODESHIFT\n"
 
-msgid "НИЧЬИ
-"
-msgstr "BERABERLİKLER
-"
+msgid "НИЧЬИ\n"
+msgstr "BERABERLİKLER\n"
 
 msgid "Возьмите фигуру в руку — соперник видит, какую"
 msgstr "Bir taşı elinize alın — rakip hangisini görür"
@@ -1737,3 +1729,60 @@ msgstr "rakip yanıt vermedi"
 
 msgid "прервана (соперник не отвечал)"
 msgstr "iptal (rakip yanıt vermedi)"
+
+msgid "пат"
+msgstr "pat"
+
+msgid "у соперника нет ходов"
+msgstr "rakibin hamlesi yok"
+
+msgid "дамки против дамки"
+msgstr "damalar bir damaya karşı"
+
+msgid "15 ходов без взятий"
+msgstr "15 hamle alma olmadan"
+
+msgid "троекратное повторение"
+msgstr "üç kez tekrar"
+
+msgid "демонстрация ИИ"
+msgstr "yapay zekâ demosu"
+
+msgid "сумерки ждут: короля можно съесть"
+msgstr "ModeShift bekliyor: şah alınabilir"
+
+msgid "короли рядом — сумерки ждут"
+msgstr "şahlar yakın — ModeShift bekliyor"
+
+msgid "шахматная фаза меняется без отложки"
+msgstr "satranç fazı gecikmesiz değişir"
+
+msgid "фаза не сменилась"
+msgstr "faz değişmedi"
+
+msgid "пропуск"
+msgstr "pas"
+
+msgid "Код правил: {code}\n"
+msgstr "Kural kodu: {code}\n"
+
+msgid "Бить только вперёд: {v}\n"
+msgstr "Yalnız ileri alma: {v}\n"
+
+msgid "Режим: {mode}\n{}\n"
+msgstr "Mod: {mode}\n{}\n"
+
+msgid "Всего ходов: {n} (белые: {w}, чёрные: {b})"
+msgstr "Toplam hamle: {n} (beyaz: {w}, siyah: {b})"
+
+msgid "Код партии: {code}"
+msgstr "Oyun kodu: {code}"
+
+msgid "Код партии: AB12-CD34"
+msgstr "Oyun kodu: AB12-CD34"
+
+msgid "Начало партии"
+msgstr "Oyun başlangıcı"
+
+msgid "Конец партии"
+msgstr "Oyun sonu"

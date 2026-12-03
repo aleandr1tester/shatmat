@@ -143,6 +143,8 @@ def check_site():
 
 
 def main():
+    if "--no-layout" in sys.argv:
+        os.environ["SHATMAT_NO_LAYOUT"] = "1"
     check_layout()
     check_dicts()
     check_docs()
@@ -157,6 +159,9 @@ def main():
 
 
 def check_layout():
+    if os.environ.get("SHATMAT_NO_LAYOUT"):
+        warnings.append("аудит раскладки отключён (SHATMAT_NO_LAYOUT)")
+        return
     """Раскладка интерактивных элементов и вместимость текста."""
     script = os.path.join(ROOT, "tools", "check_layout.py")
     exe = os.path.join(os.environ.get("CARGO_TARGET_DIR", ""), "release", "shatmat.exe")

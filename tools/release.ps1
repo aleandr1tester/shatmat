@@ -1,0 +1,52 @@
+# Выпуск релиза одной командой — но только если проверки прошли.
+# Использование:
+#   tools/release.ps1 -NotesFile docs/release-notes.md
+# Версия берётся из Cargo.toml, тег — v<версия>. Архив кладётся в Downloads,
+# sha256 печатается и подставляется в примечания (плейсхолдер ЗАМЕНИТЬ).
+$ErrorActionPreference = "Stop"
+Set-Location (Split-Path $PSScriptRoot -Parent)
+
+$py = if ($env:SHATMAT_PYTHON) { $env:SHATMAT_PYTHON } else { "python" }
+$target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
+
+Write-Host "== проверки (включая аудит раскладки) =="
+& $py tools/check_all.py
+if ($LASTEXITCODE -ne 0) { throw "проверки не пройдены — релиз отменён" }
+
+$ver = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+if (-not $ver) { throw "не удалось прочитать версию из Cargo.toml" }
+$tag = "v$ver"
+Write-Host "== сборка $tag =="
+cargo build --release --offline
+if ($LASTEXITCODE -ne 0) { throw "сборка не удалась" }
+
+if (-not $NotesFile) {
+    $NotesFile = Join-Path ([IO.Path]::GetTempPath()) "release-$ver.md"
+    "## $tag`n`n- см. docs/CHANGELOG.md`n`n**sha256** ``ЗАМЕНИТЬ``" | Set-Content $NotesFile -Encoding utf8
+}
+
+$exe = Join-Path $target "release\shatmat.exe"
+$stage = Join-Path ([IO.Path]::GetTempPath()) "shatmat-stage-$ver"
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+New-Item -ItemType Directory $stage | Out-Null
+Get-ChildItem "." -Force | Where-Object {
+    $_.Name -notin @("logs", "dist", "target", "Cargo.lock", ".git", "settings.cfg", "keys.bin", "machine.txt")
+} | ForEach-Object { Copy-Item $_.FullName $stage -Recurse -Force }
+Copy-Item $exe (Join-Path $stage "shatmat.exe") -Force
+
+$zipDir = Join-Path $env:USERPROFILE "Downloads"
+$zip = Join-Path $zipDir "shatmat-$ver-win64.zip"
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -CompressionLevel Optimal
+Remove-Item $stage -Recurse -Force
+
+$sha = (Get-FileHash $zip -Algorithm SHA256).Hash
+Write-Host "zip: $zip"
+Write-Host "sha256: $sha"
+$body = Get-Content $NotesFile -Raw -Encoding utf8
+$body = $body.Replace("ЗАМЕНИТЬ", $sha)
+Set-Content $NotesFile -Value $body -Encoding utf8 -NoNewline
+
+gh release create $tag $zip --title $tag --notes-file $NotesFile --latest
+if ($LASTEXITCODE -ne 0) { throw "gh release create не удался" }
+Write-Host "готово: $tag"

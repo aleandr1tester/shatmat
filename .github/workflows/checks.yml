@@ -1,0 +1,20 @@
+name: checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: build (build.rs проверяет словари, доски, модалки, картинки)
+        run: cargo build --release
+      - name: тесты
+        run: cargo test --release
+      - name: проверки без GUI (словари, README, глоссарий, сайт)
+        env:
+          SHATMAT_NO_LAYOUT: "1"
+        run: python tools/check_all.py --no-layout

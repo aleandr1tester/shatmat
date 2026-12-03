@@ -1837,3 +1837,95 @@ msgstr "réseau : l'adversaire a {what} la pause ({side})"
 
 msgid "файлов: {n}"
 msgstr "fichiers : {n}"
+
+msgid "паника при запуске: {info}"
+msgstr "erreur au démarrage : {info}"
+
+msgid "ShatMat не смог запуститься.\n\n{info}\n\nПодробности: logs/startup.log рядом с игрой."
+msgstr "ShatMat n'a pas pu démarrer.
+
+{info}
+
+Détails : logs/startup.log près du jeu."
+
+msgid "старт, версия {}"
+msgstr "démarrage, version {}"
+
+msgid "машина: {}"
+msgstr "machine : {}"
+
+msgid "последний релиз: {v}; текущая версия: {}"
+msgstr "dernière version : {v} ; actuelle : {}"
+
+msgid "ошибка проверки: {e}"
+msgstr "erreur de vérification : {e}"
+
+msgid "ShatMat — фигуры меняют природу"
+msgstr "ShatMat — les pièces changent de nature"
+
+msgid "рендерер: OpenGL"
+msgstr "moteur de rendu : OpenGL"
+
+msgid "окно не создано: {err}"
+msgstr "fenêtre non créée : {err}"
+
+msgid "ShatMat не смог открыть окно.\n\n{err}\n\nПохоже, на этой видеокарте нет OpenGL 3.3.\nПоложите рядом с игрой opengl32.dll и libgallium_wgl.dll (Mesa) — см. README, «Системные требования».\n\nПодробности: logs/startup.log рядом с игрой."
+msgstr "ShatMat n'a pas pu ouvrir une fenêtre.
+
+{err}
+
+Cette carte graphique ne semble pas avoir OpenGL 3.3.
+Placez opengl32.dll et libgallium_wgl.dll (Mesa) près du jeu — см. README.
+
+Détails : logs/startup.log près du jeu."
+
+msgid "лёгкий режим: включён (без тяжёлых эффектов)"
+msgstr "mode léger : activé (sans effets lourds)"
+
+msgid "лёгкий режим: выключен"
+msgstr "mode léger : coupé"
+
+msgid "отойду на минуту, поставь паузу"
+msgstr "je m'absente une minute, mets pause"
+
+msgid "ок, поставил"
+msgstr "ok, mis en pause"
+
+msgid "как думаешь, что лучше — развивать коня или сразу давить пешкой на ферзевом фланге?"
+msgstr "tu penses quoi — développer le cavalier ou pousser le pion à l'aile dame ?"
+
+msgid "Простые шашки бьют только вперёд — вариант классических шашек."
+msgstr "Les pions prennent seulement en avant : variante des dames."
+
+msgid "Простые шашки бьют и вперёд, и назад — как в русских шашках."
+msgstr "Les pions prennent en avant et en arrière — comme aux dames russes."
+
+msgid "сетевой режим выключен"
+msgstr "mode réseau désactivé"
+
+msgid "сеть: соперник не вернулся — сеанс закрыт"
+msgstr "réseau : l'adversaire n'est pas revenu — session fermée"
+
+msgid "связь не восстановилась"
+msgstr "connexion non rétablie"
+
+msgid "прервана (соперник не вернулся)"
+msgstr "interrompue (l'adversaire n'est pas revenu)"
+
+msgid "наложение: «{name}» и «{n}»"
+msgstr "chevauchement : « {name} » et « {n} »"
+
+msgid "текст не влез: «{s}»"
+msgstr "le texte ne tient pas : « {s} »"
+
+msgid "Король в шашечной фазе — шашка с короной, которая ходит как дамка: по всей диагонали на любое расстояние. Это его главная опасность и главное преимущество."
+msgstr "En phase de dames, le roi est une pièce couronnée qui se déplace comme une dame : sur toute la diagonale. C'est son plus grand danger et son plus grand atout."
+
+msgid "Бьёт как дамка — через фигуру на любое свободное поле за ней. Его самого можно взять: прыжком или касанием, если он на краю — это сразу поражение."
+msgstr "Il prend comme une dame — par-dessus une pièce vers toute case libre derrière. Il peut lui-même être pris : par saut, ou par contact au bord — défaite immédiate."
+
+msgid "демо: иконки шашек"
+msgstr "démo : icônes de dames"
+
+msgid "демо: ничья «король против короля»"
+msgstr "démo : nulle « roi contre roi »"

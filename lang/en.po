@@ -1837,3 +1837,95 @@ msgstr "network: the opponent {what} the pause ({side})"
 
 msgid "файлов: {n}"
 msgstr "files: {n}"
+
+msgid "паника при запуске: {info}"
+msgstr "startup panic: {info}"
+
+msgid "ShatMat не смог запуститься.\n\n{info}\n\nПодробности: logs/startup.log рядом с игрой."
+msgstr "ShatMat could not start.
+
+{info}
+
+Details: logs/startup.log next to the game."
+
+msgid "старт, версия {}"
+msgstr "start, version {}"
+
+msgid "машина: {}"
+msgstr "machine: {}"
+
+msgid "последний релиз: {v}; текущая версия: {}"
+msgstr "latest release: {v}; current version: {}"
+
+msgid "ошибка проверки: {e}"
+msgstr "check error: {e}"
+
+msgid "ShatMat — фигуры меняют природу"
+msgstr "ShatMat — pieces change their nature"
+
+msgid "рендерер: OpenGL"
+msgstr "renderer: OpenGL"
+
+msgid "окно не создано: {err}"
+msgstr "window not created: {err}"
+
+msgid "ShatMat не смог открыть окно.\n\n{err}\n\nПохоже, на этой видеокарте нет OpenGL 3.3.\nПоложите рядом с игрой opengl32.dll и libgallium_wgl.dll (Mesa) — см. README, «Системные требования».\n\nПодробности: logs/startup.log рядом с игрой."
+msgstr "ShatMat could not open a window.
+
+{err}
+
+This graphics card seems to lack OpenGL 3.3.
+Put opengl32.dll and libgallium_wgl.dll (Mesa) next to the game — see README, “Requirements”.
+
+Details: logs/startup.log next to the game."
+
+msgid "лёгкий режим: включён (без тяжёлых эффектов)"
+msgstr "light mode: on (no heavy effects)"
+
+msgid "лёгкий режим: выключен"
+msgstr "light mode: off"
+
+msgid "отойду на минуту, поставь паузу"
+msgstr "stepping away a minute, pause please"
+
+msgid "ок, поставил"
+msgstr "ok, paused"
+
+msgid "как думаешь, что лучше — развивать коня или сразу давить пешкой на ферзевом фланге?"
+msgstr "what do you think — develop the knight or push the pawn on the queenside?"
+
+msgid "Простые шашки бьют только вперёд — вариант классических шашек."
+msgstr "Men capture forward only — a classic draughts variant."
+
+msgid "Простые шашки бьют и вперёд, и назад — как в русских шашках."
+msgstr "Men capture forward and backward — as in Russian draughts."
+
+msgid "сетевой режим выключен"
+msgstr "network mode is off"
+
+msgid "сеть: соперник не вернулся — сеанс закрыт"
+msgstr "network: the opponent did not return — session closed"
+
+msgid "связь не восстановилась"
+msgstr "connection not restored"
+
+msgid "прервана (соперник не вернулся)"
+msgstr "aborted (the opponent did not return)"
+
+msgid "наложение: «{name}» и «{n}»"
+msgstr "overlap: “{name}” and “{n}”"
+
+msgid "текст не влез: «{s}»"
+msgstr "text does not fit: “{s}”"
+
+msgid "Король в шашечной фазе — шашка с короной, которая ходит как дамка: по всей диагонали на любое расстояние. Это его главная опасность и главное преимущество."
+msgstr "In the draughts phase the king is a crowned piece that moves like a flying king: along the whole diagonal. That is both its greatest danger and its greatest strength."
+
+msgid "Бьёт как дамка — через фигуру на любое свободное поле за ней. Его самого можно взять: прыжком или касанием, если он на краю — это сразу поражение."
+msgstr "It captures like a flying king — over a piece to any free square behind it. It can be captured itself: by a jump, or by contact if it stands on the edge — an instant loss."
+
+msgid "демо: иконки шашек"
+msgstr "demo: draughts icons"
+
+msgid "демо: ничья «король против короля»"
+msgstr "demo: “king vs king” draw"

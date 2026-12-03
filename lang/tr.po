@@ -1837,3 +1837,95 @@ msgstr "ağ: rakip duraklamayı {what} ({side})"
 
 msgid "файлов: {n}"
 msgstr "dosya: {n}"
+
+msgid "паника при запуске: {info}"
+msgstr "başlangıç hatası: {info}"
+
+msgid "ShatMat не смог запуститься.\n\n{info}\n\nПодробности: logs/startup.log рядом с игрой."
+msgstr "ShatMat başlatılamadı.
+
+{info}
+
+Ayrıntılar: oyunun yanındaki logs/startup.log."
+
+msgid "старт, версия {}"
+msgstr "başlangıç, sürüm {}"
+
+msgid "машина: {}"
+msgstr "makine: {}"
+
+msgid "последний релиз: {v}; текущая версия: {}"
+msgstr "son sürüm: {v}; geçerli sürüm: {}"
+
+msgid "ошибка проверки: {e}"
+msgstr "kontrol hatası: {e}"
+
+msgid "ShatMat — фигуры меняют природу"
+msgstr "ShatMat — taşlar doğasını değiştirir"
+
+msgid "рендерер: OpenGL"
+msgstr "işleyici: OpenGL"
+
+msgid "окно не создано: {err}"
+msgstr "pencere oluşturulmadı: {err}"
+
+msgid "ShatMat не смог открыть окно.\n\n{err}\n\nПохоже, на этой видеокарте нет OpenGL 3.3.\nПоложите рядом с игрой opengl32.dll и libgallium_wgl.dll (Mesa) — см. README, «Системные требования».\n\nПодробности: logs/startup.log рядом с игрой."
+msgstr "ShatMat bir pencere açamadı.
+
+{err}
+
+Bu ekran kartında OpenGL 3.3 yok gibi.
+opengl32.dll ve libgallium_wgl.dll (Mesa) dosyalarını oyunun yanına koyun — см. README.
+
+Ayrıntılar: oyunun yanındaki logs/startup.log."
+
+msgid "лёгкий режим: включён (без тяжёлых эффектов)"
+msgstr "hafif mod: açık (ağır efekt yok)"
+
+msgid "лёгкий режим: выключен"
+msgstr "hafif mod: kapalı"
+
+msgid "отойду на минуту, поставь паузу"
+msgstr "bir dakika gideceğim, duraklat"
+
+msgid "ок, поставил"
+msgstr "tamam, duraklattı"
+
+msgid "как думаешь, что лучше — развивать коня или сразу давить пешкой на ферзевом фланге?"
+msgstr "ne dersin — atı mı geliştirsek, yoksa vezir kanadında piyonu mu ilerletsak?"
+
+msgid "Простые шашки бьют только вперёд — вариант классических шашек."
+msgstr "Basit taşlar yalnız ileri alır — dama varyantı."
+
+msgid "Простые шашки бьют и вперёд, и назад — как в русских шашках."
+msgstr "Basit taşlar ileri ve geri alır — Rus damasındaki gibi."
+
+msgid "сетевой режим выключен"
+msgstr "ağ modu kapalı"
+
+msgid "сеть: соперник не вернулся — сеанс закрыт"
+msgstr "ağ: rakip dönmedi — oturum kapatıldı"
+
+msgid "связь не восстановилась"
+msgstr "bağlantı geri gelmedi"
+
+msgid "прервана (соперник не вернулся)"
+msgstr "iptal (rakip dönmedi)"
+
+msgid "наложение: «{name}» и «{n}»"
+msgstr "örtüşme: «{name}» ve «{n}»"
+
+msgid "текст не влез: «{s}»"
+msgstr "metin sığmıyor: «{s}»"
+
+msgid "Король в шашечной фазе — шашка с короной, которая ходит как дамка: по всей диагонали на любое расстояние. Это его главная опасность и главное преимущество."
+msgstr "Dama fazında şah, dama gibi giden taçlı bir taştır: tüm çapraz boyunca. Bu onun en büyük tehlikesi ve en büyük avantajıdır."
+
+msgid "Бьёт как дамка — через фигуру на любое свободное поле за ней. Его самого можно взять: прыжком или касанием, если он на краю — это сразу поражение."
+msgstr "Dama gibi alır — bir taşın üzerinden arkasındaki boş kutuya. Kendisi de alınabilir: atlayarak ya da kenardaysa temasla — hemen yenilgi."
+
+msgid "демо: иконки шашек"
+msgstr "demo: dama simgeleri"
+
+msgid "демо: ничья «король против короля»"
+msgstr "demo: «şah şaha karşı» beraberlik"

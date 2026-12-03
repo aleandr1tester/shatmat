@@ -1786,3 +1786,12 @@ msgstr "Oyun başlangıcı"
 
 msgid "Конец партии"
 msgstr "Oyun sonu"
+
+msgid "сумерки"
+msgstr "modeshift"
+
+msgid "только шашки · русские 8×8"
+msgstr "yalnız dama · Rus 8×8"
+
+msgid "только шахматы · упрощённые XV века"
+msgstr "yalnız satranç · 15. yy"

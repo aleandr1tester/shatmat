@@ -1786,3 +1786,12 @@ msgstr "Partiebeginn"
 
 msgid "Конец партии"
 msgstr "Partieende"
+
+msgid "сумерки"
+msgstr "ModeShift"
+
+msgid "только шашки · русские 8×8"
+msgstr "nur Dame · russisch 8×8"
+
+msgid "только шахматы · упрощённые XV века"
+msgstr "nur Schach · vereinfacht 15. Jh."

@@ -1786,3 +1786,12 @@ msgstr "Inicio de partida"
 
 msgid "Конец партии"
 msgstr "Fin de partida"
+
+msgid "сумерки"
+msgstr "modeshift"
+
+msgid "только шашки · русские 8×8"
+msgstr "solo damas · rusas 8×8"
+
+msgid "только шахматы · упрощённые XV века"
+msgstr "solo ajedrez · siglo XV"

@@ -8,39 +8,39 @@
     "settings-en.webp": {
       "lang": "en",
       "demo": "settings",
-      "bytes": 61784
+      "bytes": 61780
     },
     "board.webp": {
       "lang": "ru",
       "demo": "board",
-      "bytes": 69974
+      "bytes": 69928
     },
     "board-en.webp": {
       "lang": "en",
       "demo": "board",
-      "bytes": 68824
+      "bytes": 68896
     },
     "net.webp": {
       "lang": "ru",
       "demo": "net",
-      "bytes": 44174
+      "bytes": 44488
     },
     "net-en.webp": {
       "lang": "en",
       "demo": "net",
-      "bytes": 43700
+      "bytes": 43614
     }
   },
   "animations": {
     "transition.webp": {
       "lang": "ru",
       "frames": 48,
-      "bytes": 667490
+      "bytes": 641732
     },
     "transition-en.webp": {
       "lang": "en",
       "frames": 48,
-      "bytes": 660402
+      "bytes": 678092
     }
   }
 }

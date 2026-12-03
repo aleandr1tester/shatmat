@@ -16,11 +16,18 @@ mode, послепартийная панель, гид по всем разде
 """
 
 import concurrent.futures
+import importlib.util
 import io
 import os
 import subprocess
 import sys
 import tempfile
+
+_spec = importlib.util.spec_from_file_location(
+    "ocr_check", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ocr_check.py")
+)
+ocr_check = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ocr_check)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXE = os.path.join(

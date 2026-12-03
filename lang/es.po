@@ -1795,3 +1795,45 @@ msgstr "solo damas · rusas 8×8"
 
 msgid "только шахматы · упрощённые XV века"
 msgstr "solo ajedrez · siglo XV"
+
+msgid "позиции разошлись"
+msgstr "posiciones divergen"
+
+msgid "прервана (позиции разошлись)"
+msgstr "interrumpida (posiciones divergen)"
+
+msgid "включён"
+msgstr "on"
+
+msgid "выключен"
+msgstr "off"
+
+msgid "поставил"
+msgstr "pausó"
+
+msgid "снял"
+msgstr "reanudó"
+
+msgid "прервана (соперник вышел из игры)"
+msgstr "interrumpida (el rival salió)"
+
+msgid "прервана (связь потеряна)"
+msgstr "interrumpida (conexión perdida)"
+
+msgid "закрыт вами"
+msgstr "cerrado por ti"
+
+msgid "Файл не сохранён"
+msgstr "Archivo no guardado"
+
+msgid "сеть: соперник вышел из игры ({reason})"
+msgstr "red: el rival salió de la partida ({reason})"
+
+msgid "сеть: настройки хоста — чат в окне паузы {state}"
+msgstr "red: ajustes del anfitrión — chat en la pausa {state}"
+
+msgid "сеть: соперник {what} паузу ({side})"
+msgstr "red: el rival {what} la pausa ({side})"
+
+msgid "файлов: {n}"
+msgstr "archivos: {n}"

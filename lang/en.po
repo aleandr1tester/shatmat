@@ -1795,3 +1795,45 @@ msgstr "draughts only · Russian 8×8"
 
 msgid "только шахматы · упрощённые XV века"
 msgstr "chess only · simplified 15th century"
+
+msgid "позиции разошлись"
+msgstr "positions diverged"
+
+msgid "прервана (позиции разошлись)"
+msgstr "aborted (positions diverged)"
+
+msgid "включён"
+msgstr "on"
+
+msgid "выключен"
+msgstr "off"
+
+msgid "поставил"
+msgstr "paused"
+
+msgid "снял"
+msgstr "resumed"
+
+msgid "прервана (соперник вышел из игры)"
+msgstr "aborted (opponent left the game)"
+
+msgid "прервана (связь потеряна)"
+msgstr "aborted (connection lost)"
+
+msgid "закрыт вами"
+msgstr "closed by you"
+
+msgid "Файл не сохранён"
+msgstr "File not saved"
+
+msgid "сеть: соперник вышел из игры ({reason})"
+msgstr "network: the opponent left the game ({reason})"
+
+msgid "сеть: настройки хоста — чат в окне паузы {state}"
+msgstr "network: host settings — chat in pause window {state}"
+
+msgid "сеть: соперник {what} паузу ({side})"
+msgstr "network: the opponent {what} the pause ({side})"
+
+msgid "файлов: {n}"
+msgstr "files: {n}"

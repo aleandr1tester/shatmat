@@ -1795,3 +1795,45 @@ msgstr "yalnız dama · Rus 8×8"
 
 msgid "только шахматы · упрощённые XV века"
 msgstr "yalnız satranç · 15. yy"
+
+msgid "позиции разошлись"
+msgstr "pozisyonlar ayrıldı"
+
+msgid "прервана (позиции разошлись)"
+msgstr "iptal (pozisyonlar ayrıldı)"
+
+msgid "включён"
+msgstr "açık"
+
+msgid "выключен"
+msgstr "kapalı"
+
+msgid "поставил"
+msgstr "duraklattı"
+
+msgid "снял"
+msgstr "sürdürdü"
+
+msgid "прервана (соперник вышел из игры)"
+msgstr "iptal (rakip çıktı)"
+
+msgid "прервана (связь потеряна)"
+msgstr "iptal (bağlantı kesildi)"
+
+msgid "закрыт вами"
+msgstr "sizin tarafınızdan kapatıldı"
+
+msgid "Файл не сохранён"
+msgstr "Dosya kaydedilmedi"
+
+msgid "сеть: соперник вышел из игры ({reason})"
+msgstr "ağ: rakip oyundan çıktı ({reason})"
+
+msgid "сеть: настройки хоста — чат в окне паузы {state}"
+msgstr "ağ: sunucu ayarları — duraklama sohbeti {state}"
+
+msgid "сеть: соперник {what} паузу ({side})"
+msgstr "ağ: rakip duraklamayı {what} ({side})"
+
+msgid "файлов: {n}"
+msgstr "dosya: {n}"

@@ -3103,9 +3103,12 @@ impl App {
                         if self.net_chat_in_pause != inherited {
                             self.net_chat_in_pause = inherited;
                         }
-                        crate::logging::startup(&format!(
-                            "сеть: настройки хоста — чат в окне паузы {}",
-                            if inherited { "включён" } else { "выключен" }
+                        crate::logging::startup(&crate::i18n::logf(
+                            "сеть: настройки хоста — чат в окне паузы {state}",
+                            &[(
+                                "state",
+                                crate::i18n::tr(if inherited { "включён" } else { "выключен" }),
+                            )],
                         ));
                     }
                     self.net_clock_t = 0.0;
@@ -3208,9 +3211,12 @@ impl App {
                         } else {
                             i18n::trf("Соперник снял паузу · {side}", &[("side", &side)])
                         };
-                        crate::logging::startup(&format!(
-                            "сеть: соперник {} паузу ({side})",
-                            if on { "поставил" } else { "снял" }
+                        crate::logging::startup(&crate::i18n::logf(
+                            "сеть: соперник {what} паузу ({side})",
+                            &[
+                                ("what", crate::i18n::tr(if on { "поставил" } else { "снял" })),
+                                ("side", &side),
+                            ],
                         ));
                     }
                 }
@@ -9898,9 +9904,12 @@ net_host_black={}
         );
         // Диагностика списка: где игра ищет логи и сколько нашла.
         let logs_hint = format!(
-            "{} · файлов: {}",
+            "{} · {}",
             crate::logging::logs_dir().display(),
-            self.logs_list.len()
+            i18n::trf(
+                "файлов: {n}",
+                &[("n", &self.logs_list.len().to_string())],
+            )
         );
         text_fit(
             painter,
@@ -9934,6 +9943,9 @@ net_host_black={}
                 let wheel = ui.input(|i| i.raw_scroll_delta.y);
                 self.logs_scroll = (self.logs_scroll - wheel * 0.5).clamp(0.0, max_off);
             }
+        }
+        if let Some(f) = self.audit_scroll {
+            self.logs_scroll = max_off * f;
         }
         self.logs_scroll = self.logs_scroll.clamp(0.0, max_off);
         let clip = painter.with_clip_rect(track);

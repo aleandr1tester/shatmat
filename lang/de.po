@@ -1795,3 +1795,45 @@ msgstr "nur Dame · russisch 8×8"
 
 msgid "только шахматы · упрощённые XV века"
 msgstr "nur Schach · vereinfacht 15. Jh."
+
+msgid "позиции разошлись"
+msgstr "Stellungen weichen ab"
+
+msgid "прервана (позиции разошлись)"
+msgstr "abgebrochen (Stellungen weichen ab)"
+
+msgid "включён"
+msgstr "an"
+
+msgid "выключен"
+msgstr "aus"
+
+msgid "поставил"
+msgstr "pausiert"
+
+msgid "снял"
+msgstr "fortgesetzt"
+
+msgid "прервана (соперник вышел из игры)"
+msgstr "abgebrochen (Gegner hat verlassen)"
+
+msgid "прервана (связь потеряна)"
+msgstr "abgebrochen (Verbindung verloren)"
+
+msgid "закрыт вами"
+msgstr "von Ihnen geschlossen"
+
+msgid "Файл не сохранён"
+msgstr "Datei nicht gespeichert"
+
+msgid "сеть: соперник вышел из игры ({reason})"
+msgstr "Netzwerk: der Gegner hat das Spiel verlassen ({reason})"
+
+msgid "сеть: настройки хоста — чат в окне паузы {state}"
+msgstr "Netzwerk: Host-Einstellungen — Chat im Pausenfenster {state}"
+
+msgid "сеть: соперник {what} паузу ({side})"
+msgstr "Netzwerk: der Gegner hat die Pause {what} ({side})"
+
+msgid "файлов: {n}"
+msgstr "Dateien: {n}"

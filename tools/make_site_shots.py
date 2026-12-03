@@ -37,6 +37,16 @@ WIDTH = 1200
 ANIM_WIDTH = 760
 
 
+
+# UTF-8 вывод: Windows-консоль по умолчанию cp1252 и падает на русском.
+def _utf8_stdout():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+_utf8_stdout()
+
 def shot(name, demo, lang):
     tmp = os.path.join(tempfile.gettempdir(), "shatmat_shot_" + name + ".png")
     if os.path.exists(tmp):

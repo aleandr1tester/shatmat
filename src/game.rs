@@ -4390,47 +4390,45 @@ mod tests {
     }
 
     #[test]
-    fn grace_hold_stops_phase_timer_in_last_seconds() {
+    fn grace_hold_does_not_stop_phase_timer_in_last_seconds() {
         let mut g = test_game();
         g.twilight_by_moves = false;
         g.phase_left = 4.0;
         g.move_anim = 1.0;
-        // Игрок взял фигуру в последние 5 секунд до смены.
+        // Игрок взял фигуру в последние 5 секунд до смены: это не повод
+        // останавливать часы, иначе время можно тянуть выбором фигуры.
         g.selected = Some((4, 1));
+        assert!(!g.grace_hold(), "выбор фигуры не держит таймер");
         g.tick(0.1);
-        assert_eq!(g.phase_left, 4.0, "таймер замер, пока фигура в руке");
-        assert_eq!(g.trans, 0.0, "сумерки не начались");
-        // Ход сделан — таймер снова идёт.
-        g.selected = None;
-        g.tick(0.1);
-        assert!(g.phase_left < 4.0, "после хода таймер продолжил отсчёт");
+        assert!(g.phase_left < 4.0, "таймер идёт, пока фигура в руке");
     }
 
     #[test]
-    fn grace_hold_stops_move_clock_in_last_seconds() {
+    fn grace_hold_does_not_stop_move_clock_in_last_seconds() {
         let mut g = test_game();
         g.twilight_by_moves = true;
         g.move_time_limit = 60.0;
         g.move_left = 4.0;
         g.move_anim = 1.0;
         g.selected = Some((4, 1));
+        assert!(!g.grace_hold(), "выбор фигуры не держит часы хода");
         g.tick(0.1);
-        assert_eq!(g.move_left, 4.0, "часы хода замерли, пока фигура в руке");
+        assert!(g.move_left < 4.0, "часы идут, пока фигура в руке");
         assert_eq!(g.turn, Side::White, "ход не перешёл противнику");
-        g.selected = None;
-        g.tick(0.1);
-        assert!(g.move_left < 4.0, "после хода часы снова идут");
     }
 
     #[test]
-    fn grace_hold_only_in_last_five_seconds() {
+    fn grace_hold_is_never_active() {
+        // Пауза за сам факт выбранной фигуры убрана: иначе таймер можно было
+        // бесконечно откладывать, держа фигуру заранее.
         let mut g = test_game();
         g.twilight_by_moves = false;
-        g.phase_left = 30.0;
+        g.phase_left = 4.0;
         g.move_anim = 1.0;
         g.selected = Some((4, 1));
+        assert!(!g.grace_hold(), "последние секунды не включают паузу");
         g.tick(0.1);
-        assert!(g.phase_left < 30.0, "вне последних 5 секунд таймер идёт");
+        assert!(g.phase_left < 4.0, "в последние секунды таймер идёт");
     }
 
         /// Часы хода не идут в чужой ход: пока компьютер «думает», время игрока
@@ -4523,6 +4521,9 @@ mod tests {
     fn move_twilight_holds_time_and_arms_after_move() {
         let mut g = test_game();
         g.twilight_by_moves = true;
+        // Автопревращение: иначе пешка на последнем ряду остановит партию
+        // ожиданием выбора фигуры, и цикл ниже станет бесконечным.
+        g.promotion_choice = false;
         g.phase_left = 10.0;
         g.phase_total = 10.0;
         g.tick(0.5);
@@ -4535,9 +4536,13 @@ mod tests {
             !g.move_twilight_pending,
             "после одного полухода смена не взводится"
         );
+        // Страховка от зависания: партия обязана взвести сумерки за пару фаз.
+        let mut guard = 0;
         while !g.move_twilight_pending {
             let mv = g.all_moves()[0];
             g.apply(mv);
+            guard += 1;
+            assert!(guard < 500, "сумерки не взвелись за 500 полуходов");
         }
         assert_eq!(g.plies_in_phase, 0, "после полных ходов счётчик сброшен");
         g.phase_left = 10.0;

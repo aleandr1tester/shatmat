@@ -1,3 +1,8 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr\n"
+
 msgid "ShatMat — режимный сдвиг: биполярность"
 msgstr "ShatMat — décalage de mode : bipolarité"
 
@@ -58,11 +63,20 @@ msgstr "Appuyez sur Espace pour reprendre"
 msgid "ПАРТИЯ ЕЩЁ НЕ НАЧАТА"
 msgstr "PARTIE PAS ENCORE COMMENCÉE"
 
+msgid "Справа — «Играть», настройки и правила"
+msgstr "À droite — « Jouer », les réglages et les règles"
+
+msgid "ПРОТОТИП · СУМЕРКИ · v{VERSION}"
+msgstr "PROTOTYPE · MODESHIFT · v{VERSION}"
+
 msgid "сумерки: фигуры меняются"
 msgstr "ModeShift : les pièces se transforment"
 
 msgid "пауза"
 msgstr "pause"
+
+msgid "ход перейдёт противнику через {time}"
+msgstr "le trait passera à l'adversaire dans {time}"
 
 msgid "таймер ждёт вашего хода"
 msgstr "le minuteur attend votre coup"
@@ -317,11 +331,20 @@ msgstr "{:.2} s"
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "MAT · TRAJECTOIRES"
 
+msgid "Показывать: да"
+msgstr "Afficher : oui"
+
+msgid "Показывать: нет"
+msgstr "Afficher : non"
+
 msgid "Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)"
 msgstr "Actuel : auto-changement, 10–{max} s (phase actuelle {phase} s)"
 
 msgid "Сейчас: шахматы {chess} с · шашки {checkers} с"
 msgstr "Actuel : échecs {chess} s · dames {checkers} s"
+
+msgid "Свои звуки — в папке sounds, музыка — music/theme.wav,"
+msgstr "Vos sons dans le dossier sounds, la musique dans music/theme.wav,"
 
 msgid "картинки фигур — в папке pieces (PNG с прозрачным фоном)."
 msgstr "les images des pièces dans le dossier pieces (PNG avec fond transparent)."
@@ -424,6 +447,11 @@ msgstr "La durée des échecs et des dames se règle séparément dans les régl
 
 msgid "Смена фаз: по времени или по полным ходам — по ходу на каждого."
 msgstr "Changement de phase : par temps ou coups complets — un coup chacun."
+
+msgid "Длина фазы — 4, 6 или 8 полных ходов; счётчик виден в панели, обе стороны знают срок."
+msgstr "La phase dure 4, 6 ou 8 coups complets ; le compteur est visible et les deux le savent."
+msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
+msgstr "Aux dames, le roi se déplace comme une dame mais peut être pris — protégez-le."
 
 msgid "Последние 5 секунд таймер ждёт, пока вы держите фигуру: ход успевает завершиться до смены игры."
 msgstr "Pendant les 5 dernières secondes, le minuteur attend tant que vous tenez une pièce, pour que le coup se termine avant le changement de jeu."
@@ -665,6 +693,9 @@ msgstr "démo : pause"
 msgid "демо: просмотр партии"
 msgstr "démo : revue de la partie"
 
+msgid "демо: мат"
+msgstr "démo : mat"
+
 msgid "демо: две пешки на последнем ряду"
 msgstr "démo : deux pions sur la dernière rangée"
 
@@ -709,6 +740,9 @@ msgstr "R"
 
 msgid "=Ф"
 msgstr "=D"
+
+msgid " (дамка)"
+msgstr " (dame)"
 
 msgid "{side} — пешка {sq} стала {piece}"
 msgstr "{side} — le pion {sq} est devenu {piece}"
@@ -820,6 +854,12 @@ msgstr "Vos sons — dans le dossier sounds (WAV ou MP3), musique — music/them
 
 msgid "демо: мат с окружением"
 msgstr "démo : mat avec encerclement"
+
+msgid "клик — ход · Space — пауза"
+msgstr "clic — coup · Space — pause"
+
+msgid "R — новая партия · H — правила"
+msgstr "R — nouvelle partie · H — règles"
 
 msgid "КОД ПРАВИЛ"
 msgstr "CODE DES RÈGLES"
@@ -1015,8 +1055,14 @@ msgstr "Toute prise suffit ; la longueur n'importe pas."
 msgid "смена через {n} х."
 msgstr "changement dans {n} coups"
 
+msgid "длина фазы: {n} полных хода"
+msgstr "durée de la phase : {n} coups complets"
+
 msgid "«Цепочка: максимум» — брать разрешено только самую длинную серию взятий."
 msgstr "« Chaîne : maximale » — seule la plus longue série de prises est permise."
+
+msgid "Нажмите на поле или «Играть» справа"
+msgstr "Cliquez sur le plateau ou sur « Jouer » à droite"
 
 msgid "Обязательный бой действует для всех шашек, кроме короля: он бьёт только по желанию."
 msgstr "La prise obligatoire vaut pour toutes les pièces sauf le roi : il ne prend que par choix."
@@ -1048,6 +1094,9 @@ msgstr "Règles de la partie"
 msgid "Вид"
 msgstr "Vue"
 
+msgid "Сеть"
+msgstr "Réseau"
+
 msgid "Звуки: {name}"
 msgstr "Sons : {name}"
 
@@ -1078,6 +1127,9 @@ msgstr "Un roi menacé peut fuir au lieu de la prise obligatoire."
 msgid "Под боем король бьёт наравне со всеми — без исключений."
 msgstr "Un roi menacé prend comme toute autre pièce, sans exception."
 
+msgid "Король уходит от боя: {value}"
+msgstr "Le roi peut fuir la prise : {value}"
+
 msgid "Король уходит от боя: {value}\n"
 msgstr "Le roi peut fuir la prise : {value}\n"
 
@@ -1095,6 +1147,9 @@ msgstr "sans prises"
 
 msgid "Ничья без взятий: {n} полуходов"
 msgstr "Nulle après {n} demi-coups sans prise"
+
+msgid "Ничья без взятий: {n} полуходов (одинокий король)"
+msgstr "Nulle après {n} demi-coups sans prise (roi seul)"
 
 msgid "Ничья без взятий: {n} полуходов (одинокий король)\n"
 msgstr "Nulle après {n} demi-coups sans prise (roi seul)\n"
@@ -1159,6 +1214,9 @@ msgstr "par coups, coups complets par phase — échecs {c}, dames {s}"
 msgid "Сейчас: полных ходов в фазе — шахматы {c}, шашки {s}; время хода {secs} с"
 msgstr "Actuel : coups complets par phase — échecs {c}, dames {s} ; temps par coup {secs} s"
 
+msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с"
+msgstr "Changement de phase : par coups, échecs {c}, dames {s}, temps par coup {secs} s"
+
 msgid "Смена фаз: по ходам, шахматы {c}, шашки {s}, время хода {secs} с\n"
 msgstr "Changement de phase : par coups, échecs {c}, dames {s}, temps par coup {secs} s\n"
 
@@ -1167,6 +1225,9 @@ msgstr "ROI EN DANGER"
 
 msgid "КОРОЛЬ ПОД УДАРОМ"
 msgstr "ROI MENACÉ"
+
+msgid "Длина фазы задаётся отдельно для шахмат и шашек — от 2 до 8 полных ходов; счётчик виден в панели, обе стороны знают срок."
+msgstr "La durée de la phase se règle séparément pour les échecs et les dames — de 2 à 8 coups complets ; le compteur est visible et les deux le savent."
 
 msgid "Код правил партии"
 msgstr "Code des règles de la partie"
@@ -1393,6 +1454,9 @@ msgstr "PIÈCES CAPTURÉES"
 msgid "Не видит автоматически — введите на другом компьютере адрес {ip}."
 msgstr "Introuvable automatiquement — saisissez {ip} sur l'autre ordinateur."
 
+msgid "Нужны обе игры в одной сети, разрешение в брандмауэре (UDP 47772, TCP 47771) и профиль сети «частная»."
+msgstr "Les deux jeux sur le même réseau, autorisés dans le pare-feu (UDP 47772, TCP 47771) et profil réseau « privé »."
+
 msgid "Ждём соперника…"
 msgstr "En attente de l'adversaire…"
 
@@ -1437,6 +1501,9 @@ msgstr "Autorisation du pare-feu : UDP 47772, TCP 47771."
 
 msgid "Наследуется от хоста: у соперника будет так же."
 msgstr "Hérité de l'hôte : l'adversaire aura la même chose."
+
+msgid "«Ждать соперника» — это хост: он задаёт правила, часы и настройки партии."
+msgstr "« Attendre l'adversaire » fait de vous l'hôte : vous fixez les règles, l'horloge et les réglages."
 
 msgid "Подключившийся игрок их наследует."
 msgstr "Le joueur qui rejoint les hérite."
@@ -1549,8 +1616,14 @@ msgstr "prise en avant seulement"
 msgid "бить в любую сторону"
 msgstr "prise dans toutes les directions"
 
+msgid " · тронул — ходи"
+msgstr " · toucher c'est jouer"
+
 msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
 msgstr "Pas de coup — défaite. Cela ne s'applique pas aux échecs et au ModeShift."
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Les règles de dames concernent le mode Dames, pas les échecs."
+
+msgid "Сумерки"
+msgstr "ModeShift"

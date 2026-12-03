@@ -1624,3 +1624,6 @@ msgstr "Hamle yok — yenilgi. Satranç ve alacakaranlıkta geçerli değildir."
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Dama kuralları Dama moduna aittir, satrançta geçerli değildir."
+
+msgid "Сумерки"
+msgstr "Alacakaranlık"

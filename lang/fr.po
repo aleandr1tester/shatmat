@@ -1624,3 +1624,6 @@ msgstr "Pas de coup — défaite. Cela ne s'applique pas aux échecs et au crép
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Les règles de dames concernent le mode Dames, pas les échecs."
+
+msgid "Сумерки"
+msgstr "Crépuscule"

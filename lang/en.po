@@ -1624,3 +1624,6 @@ msgstr "No move means a loss. This does not apply in chess and twilight."
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Draughts rules belong to the Draughts mode and do not apply in chess."
+
+msgid "Сумерки"
+msgstr "Twilight"

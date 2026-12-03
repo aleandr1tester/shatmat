@@ -1624,3 +1624,6 @@ msgstr "Sin jugada — derrota. En ajedrez y crepúsculo no se aplica."
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Las reglas de damas son del modo Damas, no del ajedrez."
+
+msgid "Сумерки"
+msgstr "Crepúsculo"

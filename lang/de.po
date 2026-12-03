@@ -1624,3 +1624,6 @@ msgstr "Kein Zug — Niederlage. Im Schach und in der Dämmerung gilt das nicht.
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Dame-Regeln gelten nur im Modus Dame, nicht im Schach."
+
+msgid "Сумерки"
+msgstr "Dämmerung"

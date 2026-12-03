@@ -9655,7 +9655,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         }
         // Высота по содержимому: шапка, поле проблемы, список логов, почта,
         // согласие, строка статуса и подсказка, кнопки — без пустоты снизу.
-        let card = Rect::from_center_size(layout.full.center(), Vec2::new(560.0, 560.0));
+        let card = Rect::from_center_size(layout.full.center(), Vec2::new(560.0, 474.0));
         self.report_rect = card;
         let pal = Palette::for_phase(self.game.phase);
         rr(
@@ -9861,7 +9861,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             );
         }
 
-        let btn_y = card.bottom() - 52.0;
+        let btn_y = card.bottom() - 48.0;
         let gap = 8.0;
         let bw = (w - gap) / 2.0;
         let send = Rect::from_min_size(Pos2::new(x, btn_y), Vec2::new(bw, 36.0));

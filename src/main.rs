@@ -1827,6 +1827,9 @@ pub struct App {
     net_scroll: f32,
     /// Прокрутка и высота содержимого окна настроек (для скроллбара).
     settings_scroll: f32,
+    /// Аудит раскладки: доля прокрутки 0..1 (SHATMAT_AUDIT_SCROLL).
+    /// Так проверяются нижние части прокручиваемых окон.
+    audit_scroll: Option<f32>,
     settings_content_h: f32,
     /// Отображаемый код приглашения (выделяемое поле).
     net_code_view: String,
@@ -2144,6 +2147,10 @@ impl App {
             net_chat_input: String::new(),
     net_scroll: 0.0,
     settings_scroll: 0.0,
+    audit_scroll: std::env::var("SHATMAT_AUDIT_SCROLL")
+        .ok()
+        .and_then(|v| v.parse::<f32>().ok())
+        .map(|v| v.clamp(0.0, 1.0)),
     settings_content_h: 0.0,
     net_code_view: String::new(),
     net_last_addr: None,
@@ -8434,6 +8441,9 @@ net_host_black={}
         let content_h = (columns_end - top + off).max(0.0);
         self.settings_content_h = content_h;
         let actual_max = (content_h - view_h).max(0.0);
+        if let Some(f) = self.audit_scroll {
+            self.settings_scroll = actual_max * f;
+        }
         self.settings_scroll = self.settings_scroll.clamp(0.0, actual_max);
         let summary_y = if actual_max > 0.5 {
             card.bottom() - 132.0

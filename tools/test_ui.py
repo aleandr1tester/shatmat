@@ -42,10 +42,13 @@ DEMOS = [
     "lobby",
     "board",
     "panelend",
-    "settings",
+    "settings@s0",
+    "settings@s0.5",
+    "settings@s1",
     "settings_net_bottom",
     "net",
-    "journal",
+    "journal@s0",
+    "journal@s1",
     "report",
     "review",
     "rules",
@@ -77,6 +80,11 @@ def run_one(task):
     shot = os.path.join(out_dir, stem + ".png")
     env = dict(os.environ)
     env["SHATMAT_AUDIT_DIR"] = out_dir
+    # «settings@s0.5» — тот же экран, прокрученный наполовину: без этого
+    # нижние части прокручиваемых окон не попадают в анализ.
+    demo, _, scroll_txt = demo.partition("@")
+    if scroll_txt:
+        env["SHATMAT_AUDIT_SCROLL"] = scroll_txt.lstrip("s")
     problems = []
     try:
         subprocess.run(

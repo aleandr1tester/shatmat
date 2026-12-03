@@ -1,4 +1,4 @@
-msgid "ShatMat — режимный сдвиг: биполярность"
+﻿msgid "ShatMat — режимный сдвиг: биполярность"
 msgstr "ShatMat — Moduswechsel: Bipolarität"
 
 msgid "победа {side} — {reason}"

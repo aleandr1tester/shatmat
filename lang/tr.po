@@ -1561,3 +1561,66 @@ msgstr "Alacakaranlık (hibrit): taşların doğası oyun boyunca değişir; mod
 
 msgid "сумерки (гибрид)"
 msgstr "alacakaranlık (hibrit)"
+
+msgid "Иконки в шашках: да"
+msgstr "Dama simgeleri: var"
+
+msgid "Иконки в шашках: нет"
+msgstr "Dama simgeleri: yok"
+
+msgid "Режим игры"
+msgstr "Oyun modu"
+
+msgid "Шахматы"
+msgstr "Satranç"
+
+msgid "Шашки"
+msgstr "Dama"
+
+msgid "Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают."
+msgstr "Rus daması (8×8): basit taşlar ileri gider, her yöne alır, damalar uçar."
+
+msgid "Тронул — ходи: да"
+msgstr "Dokun-oyna: açık"
+
+msgid "Тронул — ходи: нет"
+msgstr "Dokun-oyna: kapalı"
+
+msgid "Бить только вперёд: да"
+msgstr "Yalnız ileri: evet"
+
+msgid "Бить только вперёд: нет"
+msgstr "Yalnız ileri: hayır"
+
+msgid "КОД ПРАВИЛ ПАРТИИ"
+msgstr "KURAL KODU"
+
+msgid "СЕТЬ"
+msgstr "AĞ"
+
+msgid "Длина фазы — полных ходов"
+msgstr "Faz uzunluğu — tam hamleler"
+
+msgid "Сейчас: упрощённые шахматы XV века · превращение с выбором фигуры"
+msgstr "Şimdi: 15. yüzyıl sadeleştirilmiş satrancı · terfi seçimiyle"
+
+msgid "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя"
+msgstr "Şimdi: 15. yüzyıl sadeleştirilmiş satrancı · her zaman vezir"
+
+msgid "Сейчас: русские шашки 8×8 · {forward}{touch}"
+msgstr "Şimdi: Rus daması 8×8 · {forward}{touch}"
+
+msgid "бить только вперёд"
+msgstr "yalnız ileri alma"
+
+msgid "бить в любую сторону"
+msgstr "her yöne alma"
+
+msgid " · тронул — ходи"
+msgstr " · dokunulan oynar"
+
+msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
+msgstr "Hamle yok — yenilgi. Satranç ve alacakaranlıkta geçerli değildir."
+
+msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
+msgstr "Dama kuralları Dama moduna aittir, satrançta geçerli değildir."

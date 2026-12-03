@@ -1561,3 +1561,66 @@ msgstr "Dämmerung (Hybrid): Die Natur der Figuren ändert sich im Spiel; der Mo
 
 msgid "сумерки (гибрид)"
 msgstr "Dämmerung (Hybrid)"
+
+msgid "Иконки в шашках: да"
+msgstr "Dame-Symbole: an"
+
+msgid "Иконки в шашках: нет"
+msgstr "Dame-Symbole: aus"
+
+msgid "Режим игры"
+msgstr "Spielmodus"
+
+msgid "Шахматы"
+msgstr "Schach"
+
+msgid "Шашки"
+msgstr "Dame"
+
+msgid "Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают."
+msgstr "Russische Dame (8×8): einfache Steine ziehen vorwärts, schlagen in jede Richtung, Damen fliegen."
+
+msgid "Тронул — ходи: да"
+msgstr "Berühren: an"
+
+msgid "Тронул — ходи: нет"
+msgstr "Berühren: aus"
+
+msgid "Бить только вперёд: да"
+msgstr "Nur vorwärts: ja"
+
+msgid "Бить только вперёд: нет"
+msgstr "Nur vorwärts: nein"
+
+msgid "КОД ПРАВИЛ ПАРТИИ"
+msgstr "REGELCODE"
+
+msgid "СЕТЬ"
+msgstr "NETZWERK"
+
+msgid "Длина фазы — полных ходов"
+msgstr "Phasenlänge — volle Züge"
+
+msgid "Сейчас: упрощённые шахматы XV века · превращение с выбором фигуры"
+msgstr "Jetzt: vereinfachtes Schach des 15. Jahrhunderts · Umwandlung mit Wahl"
+
+msgid "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя"
+msgstr "Jetzt: vereinfachtes Schach des 15. Jahrhunderts · Umwandlung immer in Dame"
+
+msgid "Сейчас: русские шашки 8×8 · {forward}{touch}"
+msgstr "Jetzt: russische Dame 8×8 · {forward}{touch}"
+
+msgid "бить только вперёд"
+msgstr "nur vorwärts schlagen"
+
+msgid "бить в любую сторону"
+msgstr "in jede Richtung schlagen"
+
+msgid " · тронул — ходи"
+msgstr " · Berühren heißt Ziehen"
+
+msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
+msgstr "Kein Zug — Niederlage. Im Schach und in der Dämmerung gilt das nicht."
+
+msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
+msgstr "Dame-Regeln gelten nur im Modus Dame, nicht im Schach."

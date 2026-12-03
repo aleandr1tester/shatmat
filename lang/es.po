@@ -1561,3 +1561,66 @@ msgstr "Crepúsculo (híbrido): la naturaleza de las piezas cambia durante la pa
 
 msgid "сумерки (гибрид)"
 msgstr "crepúsculo (híbrido)"
+
+msgid "Иконки в шашках: да"
+msgstr "Иконки en damas: sí"
+
+msgid "Иконки в шашках: нет"
+msgstr "Иконки en damas: no"
+
+msgid "Режим игры"
+msgstr "Modo de partida"
+
+msgid "Шахматы"
+msgstr "Ajedrez"
+
+msgid "Шашки"
+msgstr "Damas"
+
+msgid "Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают."
+msgstr "Damas rusas (8×8): las simples avanzan, capturan en cualquier dirección, las damas vuelan."
+
+msgid "Тронул — ходи: да"
+msgstr "Tocar-mover: sí"
+
+msgid "Тронул — ходи: нет"
+msgstr "Tocar-mover: no"
+
+msgid "Бить только вперёд: да"
+msgstr "Solo adelante: sí"
+
+msgid "Бить только вперёд: нет"
+msgstr "Solo adelante: no"
+
+msgid "КОД ПРАВИЛ ПАРТИИ"
+msgstr "CÓDIGO DE REGLAS"
+
+msgid "СЕТЬ"
+msgstr "RED"
+
+msgid "Длина фазы — полных ходов"
+msgstr "Longitud — jugadas completas"
+
+msgid "Сейчас: упрощённые шахматы XV века · превращение с выбором фигуры"
+msgstr "Ahora: ajedrez simplificado del siglo XV · coronación con elección"
+
+msgid "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя"
+msgstr "Ahora: ajedrez simplificado del siglo XV · siempre dama"
+
+msgid "Сейчас: русские шашки 8×8 · {forward}{touch}"
+msgstr "Ahora: damas rusas 8×8 · {forward}{touch}"
+
+msgid "бить только вперёд"
+msgstr "solo hacia adelante"
+
+msgid "бить в любую сторону"
+msgstr "capturar en cualquier dirección"
+
+msgid " · тронул — ходи"
+msgstr " · tocar es mover"
+
+msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
+msgstr "Sin jugada — derrota. En ajedrez y crepúsculo no se aplica."
+
+msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
+msgstr "Las reglas de damas son del modo Damas, no del ajedrez."

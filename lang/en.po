@@ -1561,3 +1561,66 @@ msgstr "Twilight (hybrid): the nature of the pieces changes during the game; the
 
 msgid "сумерки (гибрид)"
 msgstr "twilight (hybrid)"
+
+msgid "Иконки в шашках: да"
+msgstr "Draughts icons: on"
+
+msgid "Иконки в шашках: нет"
+msgstr "Draughts icons: off"
+
+msgid "Режим игры"
+msgstr "Game mode"
+
+msgid "Шахматы"
+msgstr "Chess"
+
+msgid "Шашки"
+msgstr "Draughts"
+
+msgid "Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают."
+msgstr "Russian draughts (8×8): men move forward, capture any way, kings fly."
+
+msgid "Тронул — ходи: да"
+msgstr "Touch-move: on"
+
+msgid "Тронул — ходи: нет"
+msgstr "Touch-move: off"
+
+msgid "Бить только вперёд: да"
+msgstr "Capture forward only: yes"
+
+msgid "Бить только вперёд: нет"
+msgstr "Capture forward only: no"
+
+msgid "КОД ПРАВИЛ ПАРТИИ"
+msgstr "RULES CODE"
+
+msgid "СЕТЬ"
+msgstr "NETWORK"
+
+msgid "Длина фазы — полных ходов"
+msgstr "Phase length — full moves"
+
+msgid "Сейчас: упрощённые шахматы XV века · превращение с выбором фигуры"
+msgstr "Now: simplified 15th-century chess · promotion with a piece choice"
+
+msgid "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя"
+msgstr "Now: simplified 15th-century chess · promotion always to a queen"
+
+msgid "Сейчас: русские шашки 8×8 · {forward}{touch}"
+msgstr "Now: Russian draughts 8×8 · {forward}{touch}"
+
+msgid "бить только вперёд"
+msgstr "capture forward only"
+
+msgid "бить в любую сторону"
+msgstr "capture any direction"
+
+msgid " · тронул — ходи"
+msgstr " · touch-move"
+
+msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
+msgstr "No move means a loss. This does not apply in chess and twilight."
+
+msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
+msgstr "Draughts rules belong to the Draughts mode and do not apply in chess."

@@ -7066,7 +7066,7 @@ net_host_black={}
         let right_w = w - left_w - 24.0;
         let mut y = card.top() + 26.0;
 
-        spaced_text(painter, Pos2::new(x, y), "НАСТРОЙКИ", 22.0, pal.text, 2.4);
+        spaced_text(painter, Pos2::new(x, y), i18n::tr("НАСТРОЙКИ"), 22.0, pal.text, 2.4);
         text(
             painter,
             Pos2::new(card.right() - pad, card.top() + 30.0),
@@ -7094,7 +7094,7 @@ net_host_black={}
             painter,
             Pos2::new(lx - 8.0, card.top() + 51.0),
             Align2::RIGHT_TOP,
-            "ЯЗЫК",
+            i18n::tr("ЯЗЫК"),
             8.0,
             alpha(pal.text_dim, 0.75),
         );
@@ -7134,7 +7134,7 @@ net_host_black={}
             ui.set_clip_rect(clip_area);
             let painter = &ui.painter().clone();
             let mut ly = top - off;
-        group_title(painter, x, ly, "Звук и журнал", pal.accent);
+        group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         ly += 17.0;
         let sound_on = sound::enabled();
         let sound_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 36.0));
@@ -7142,9 +7142,9 @@ net_host_black={}
             ui,
             sound_btn,
             if sound_on {
-                "Звуки: включены"
+                i18n::tr("Звуки: включены")
             } else {
-                "Звуки: выключены"
+                i18n::tr("Звуки: выключены")
             },
             sound_on,
             &pal,
@@ -7158,7 +7158,7 @@ net_host_black={}
             painter,
             Pos2::new(x, ly),
             Align2::LEFT_TOP,
-            "ИСТОЧНИК",
+            i18n::tr("ИСТОЧНИК"),
             9.0,
             alpha(pal.text_dim, 0.75),
         );
@@ -7166,10 +7166,10 @@ net_host_black={}
         let chip_w = (left_w - 8.0) * 0.5;
         let builtin = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(chip_w, 28.0));
         let custom = Rect::from_min_size(Pos2::new(x + chip_w + 8.0, ly), Vec2::new(chip_w, 28.0));
-        if chip(ui, builtin, "Встроенные", !sound::use_files(), &pal) {
+        if chip(ui, builtin, i18n::tr("Встроенные"), !sound::use_files(), &pal) {
             sound::set_use_files(false);
         }
-        if chip(ui, custom, "Из папки sounds", sound::use_files(), &pal) {
+        if chip(ui, custom, i18n::tr("Из папки sounds"), sound::use_files(), &pal) {
             sound::set_use_files(true);
         }
         ly += 36.0;
@@ -7178,7 +7178,7 @@ net_host_black={}
             painter,
             Pos2::new(x, ly),
             Align2::LEFT_TOP,
-            "МУЗЫКА",
+            i18n::tr("МУЗЫКА"),
             9.0,
             alpha(pal.text_dim, 0.75),
         );
@@ -7187,11 +7187,11 @@ net_host_black={}
         let music_on = music::enabled();
         let music_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 36.0));
         let label = if !music_avail {
-            "Музыка: нет music/theme.wav"
+            i18n::tr("Музыка: нет music/theme.wav")
         } else if music_on {
-            "Музыка: включена"
+            i18n::tr("Музыка: включена")
         } else {
-            "Музыка: выключена"
+            i18n::tr("Музыка: выключена")
         };
         if button(ui, music_btn, label, music_on && music_avail, &pal, 12.5) && music_avail {
             music::set_enabled(!music_on);
@@ -7202,7 +7202,7 @@ net_host_black={}
         // наборы звука и музыки: одна компактная строка с двумя кнопками-циклами
         let sound_items: Vec<(Option<String>, String)> = std::iter::once((
             None,
-            i18n::tr("Встроенные").to_string(),
+            i18n::tr(i18n::tr("Встроенные")).to_string(),
         ))
         .chain(
             self.packs
@@ -7213,7 +7213,7 @@ net_host_black={}
         .collect();
         let music_items: Vec<(Option<String>, String)> = std::iter::once((
             None,
-            i18n::tr("Встроенная").to_string(),
+            i18n::tr(i18n::tr("Встроенная")).to_string(),
         ))
         .chain(
             self.packs
@@ -7229,12 +7229,12 @@ net_host_black={}
                 .iter()
                 .find(|(n, _)| n.as_deref() == self.sound_pack.as_deref())
                 .map(|(_, l)| l.clone())
-                .unwrap_or_else(|| i18n::tr("Встроенные").to_string());
+                .unwrap_or_else(|| i18n::tr(i18n::tr("Встроенные")).to_string());
             let cur_music = music_items
                 .iter()
                 .find(|(n, _)| n.as_deref() == self.music_pack.as_deref())
                 .map(|(_, l)| l.clone())
-                .unwrap_or_else(|| i18n::tr("Встроенная").to_string());
+                .unwrap_or_else(|| i18n::tr(i18n::tr("Встроенная")).to_string());
             let sound_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(cw, 28.0));
             let music_btn = Rect::from_min_size(
                 Pos2::new(x + cw + 8.0, ly),
@@ -7283,7 +7283,7 @@ net_host_black={}
             painter,
             Pos2::new(x, ly),
             Align2::LEFT_TOP,
-            "ЛОГИ ПАРТИЙ",
+            i18n::tr("ЛОГИ ПАРТИЙ"),
             9.0,
             alpha(pal.text_dim, 0.75),
         );
@@ -7296,9 +7296,9 @@ net_host_black={}
             ui,
             log_btn,
             if log_on {
-                "Логи: включены"
+                i18n::tr("Логи: включены")
             } else {
-                "Логи: выключены"
+                i18n::tr("Логи: выключены")
             },
             log_on,
             &pal,
@@ -7311,19 +7311,19 @@ net_host_black={}
         }
         let open_logs_btn =
             Rect::from_min_size(Pos2::new(x + log_w + 8.0, ly), Vec2::new(log_w, 30.0));
-        if chip(ui, open_logs_btn, "Открыть логи", false, &pal) {
+        if chip(ui, open_logs_btn, i18n::tr("Открыть логи"), false, &pal) {
             self.open_logs();
         }
         ly += 38.0;
         let report_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 30.0));
-        if chip(ui, report_btn, "Сообщить о проблеме", false, &pal) {
+        if chip(ui, report_btn, i18n::tr("Сообщить о проблеме"), false, &pal) {
             self.open_report();
         }
         ly += 36.0;
         text_fit(
             painter,
             Pos2::new(x, ly),
-            "Файлы — в папке logs рядом с игрой.",
+            i18n::tr("Файлы — в папке logs рядом с игрой."),
             left_w,
             11.0,
             alpha(pal.text_dim, 0.95),
@@ -7333,7 +7333,7 @@ net_host_black={}
         ly += 6.0;
         divider(painter, x, ly, left_w, pal.text_dim);
         ly += 16.0;
-        group_title(painter, x, ly, "Оформление", pal.accent);
+        group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
         // Пульсация — такой же компактной галкой, как «Взятие: да»
         // и прочие переключатели в правой колонке.
         ly += 20.0;
@@ -7342,9 +7342,9 @@ net_host_black={}
             ui,
             pulse_btn,
             if self.pulse_on {
-                "Пульсация: да"
+                i18n::tr("Пульсация: да")
             } else {
-                "Пульсация: нет"
+                i18n::tr("Пульсация: нет")
             },
             self.pulse_on,
             &pal,
@@ -7356,7 +7356,7 @@ net_host_black={}
             painter,
             Pos2::new(x, ly),
             Align2::LEFT_TOP,
-            "ШРИФТ",
+            i18n::tr("ШРИФТ"),
             9.0,
             alpha(pal.text_dim, 0.75),
         );
@@ -7388,7 +7388,7 @@ net_host_black={}
         text_fit(
             painter,
             Pos2::new(x, ly),
-            "Свои .ttf/.otf — в папке fonts рядом с игрой.",
+            i18n::tr("Свои .ttf/.otf — в папке fonts рядом с игрой."),
             left_w,
             11.0,
             alpha(pal.text_dim, 0.92),
@@ -7401,7 +7401,7 @@ net_host_black={}
             painter,
             Pos2::new(x, ly),
             Align2::LEFT_TOP,
-            "НАБОР ФИГУР",
+            i18n::tr("НАБОР ФИГУР"),
             9.0,
             alpha(pal.text_dim, 0.75),
         );
@@ -7410,7 +7410,7 @@ net_host_black={}
             // (папка, подпись): у встроенного папки нет.
             let names: Vec<(Option<String>, String)> = std::iter::once((
                 None,
-                i18n::tr("Встроенный").to_string(),
+                i18n::tr(i18n::tr("Встроенный")).to_string(),
             ))
             .chain(
                 self.piece_presets
@@ -7448,13 +7448,13 @@ net_host_black={}
         ly += 6.0;
         divider(painter, x, ly, left_w, pal.text_dim);
         ly += 16.0;
-        group_title(painter, x, ly, "Вид", pal.accent);
+        group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
         ly += 16.0;
         text(
             painter,
             Pos2::new(x, ly),
             Align2::LEFT_TOP,
-            "ПЛАВНОСТЬ ХОДА",
+            i18n::tr("ПЛАВНОСТЬ ХОДА"),
             9.0,
             alpha(pal.text_dim, 0.75),
         );
@@ -7497,7 +7497,7 @@ net_host_black={}
             painter,
             Pos2::new(x, ly),
             Align2::LEFT_TOP,
-            "МАТ · ТРАЕКТОРИИ",
+            i18n::tr("МАТ · ТРАЕКТОРИИ"),
             9.0,
             alpha(pal.text_dim, 0.75),
         );
@@ -7508,9 +7508,9 @@ net_host_black={}
             ui,
             mate_chip,
             if self.mate_lines {
-                "Атака: да"
+                i18n::tr("Атака: да")
             } else {
-                "Атака: нет"
+                i18n::tr("Атака: нет")
             },
             self.mate_lines,
             &pal,
@@ -7525,9 +7525,9 @@ net_host_black={}
             ui,
             escape_chip,
             if self.mate_escape {
-                "Окружение: да"
+                i18n::tr("Окружение: да")
             } else {
-                "Окружение: нет"
+                i18n::tr("Окружение: нет")
             },
             self.mate_escape,
             &pal,
@@ -7541,9 +7541,9 @@ net_host_black={}
             ui,
             icons_chip,
             if self.show_checker_icons {
-                "Иконки в шашках: да"
+                i18n::tr("Иконки в шашках: да")
             } else {
-                "Иконки в шашках: нет"
+                i18n::tr("Иконки в шашках: нет")
             },
             self.show_checker_icons,
             &pal,
@@ -7558,15 +7558,15 @@ net_host_black={}
             painter,
             Pos2::new(x, ly),
             Align2::LEFT_TOP,
-            "СРУБЛЕННЫЕ ФИГУРЫ",
+            i18n::tr("СРУБЛЕННЫЕ ФИГУРЫ"),
             9.0,
             alpha(pal.text_dim, 0.75),
         );
         ly += 16.0;
         let capt_label = match self.captured_view {
-            CapturedView::WhiteLeft => "Срублено: белые слева",
-            CapturedView::BlackLeft => "Срублено: чёрные слева",
-            CapturedView::Hidden => "Срублено: нет",
+            CapturedView::WhiteLeft => i18n::tr("Срублено: белые слева"),
+            CapturedView::BlackLeft => i18n::tr("Срублено: чёрные слева"),
+            CapturedView::Hidden => i18n::tr("Срублено: нет"),
         };
         let capt_chip = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 30.0));
         if chip(
@@ -7590,7 +7590,7 @@ net_host_black={}
         let mut ry = top - off;
         // Режим игры: гибрид (сумерки) или одна классическая игра.
         // Три кнопки в один ряд — переключение одним нажатием.
-        group_title(painter, right_x, ry, "Режим игры", pal.accent);
+        group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
         ry += 17.0;
         let nature_w = (right_w - 2.0 * 6.0) / 3.0;
         for (i, nature) in [Nature::Hybrid, Nature::Chess, Nature::Checkers]
@@ -7602,9 +7602,9 @@ net_host_black={}
                 Vec2::new(nature_w, 30.0),
             );
             let label = match nature {
-                Nature::Hybrid => "Сумерки",
-                Nature::Chess => "Шахматы",
-                Nature::Checkers => "Шашки",
+                Nature::Hybrid => i18n::tr("Сумерки"),
+                Nature::Chess => i18n::tr("Шахматы"),
+                Nature::Checkers => i18n::tr("Шашки"),
             };
             if chip(ui, rect, label, self.game.nature == *nature, &pal)
                 && self.game.nature != *nature
@@ -7618,10 +7618,10 @@ net_host_black={}
         }
         ry += 36.0;
         let nature_hint = match self.game.nature {
-            Nature::Hybrid => "Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила.",
-            Nature::Chess => "Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе.",
+            Nature::Hybrid => i18n::tr("Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."),
+            Nature::Chess => i18n::tr("Упрощённые шахматы XV века: без смены природы, без рокировки и взятия на проходе."),
             Nature::Checkers => {
-                "Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают."
+                i18n::tr("Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают.")
             }
         };
         text_fit(
@@ -7636,15 +7636,15 @@ net_host_black={}
         // «Тронул — ходи» — правило ввода, а не режима: действует везде.
         let touch_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
         let touch_label = if self.game.touch_move {
-            "Тронул — ходи: да"
+            i18n::tr("Тронул — ходи: да")
         } else {
-            "Тронул — ходи: нет"
+            i18n::tr("Тронул — ходи: нет")
         };
         if chip(ui, touch_chip, touch_label, self.game.touch_move, &pal) {
             self.game.touch_move = !self.game.touch_move;
         }
         ry += 36.0;
-        group_title(painter, right_x, ry, "Правила партии", pal.accent);
+        group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.accent);
         ry += 17.0;
         // Что применимо в выбранном режиме: превращение — шахматам, правила
         // шашек — шашкам, смена фаз — только гибриду.
@@ -7656,7 +7656,7 @@ net_host_black={}
             painter,
             Pos2::new(right_x, ry),
             Align2::LEFT_TOP,
-            "ПРЕВРАЩЕНИЕ",
+            i18n::tr("ПРЕВРАЩЕНИЕ"),
             9.0,
             alpha(pal.text_dim, 0.75),
         );
@@ -7668,15 +7668,15 @@ net_host_black={}
             Vec2::new(promo_w, 28.0),
         );
         if chess_ok {
-            if chip(ui, always, "Всегда ферзь", !self.game.promotion_choice, &pal) {
+            if chip(ui, always, i18n::tr("Всегда ферзь"), !self.game.promotion_choice, &pal) {
                 self.game.promotion_choice = false;
             }
-            if chip(ui, choose, "Выбор фигуры", self.game.promotion_choice, &pal) {
+            if chip(ui, choose, i18n::tr("Выбор фигуры"), self.game.promotion_choice, &pal) {
                 self.game.promotion_choice = true;
             }
         } else {
-            chip_off(painter, always, "Всегда ферзь", &pal);
-            chip_off(painter, choose, "Выбор фигуры", &pal);
+            chip_off(painter, always, i18n::tr("Всегда ферзь"), &pal);
+            chip_off(painter, choose, i18n::tr("Выбор фигуры"), &pal);
         }
         ry += 36.0;
 
@@ -7684,7 +7684,7 @@ net_host_black={}
             painter,
             Pos2::new(right_x, ry),
             Align2::LEFT_TOP,
-            "СМЕНА ФАЗ",
+            i18n::tr("СМЕНА ФАЗ"),
             9.0,
             alpha(pal.text_dim, 0.75),
         );
@@ -7696,15 +7696,15 @@ net_host_black={}
             Vec2::new(mode_w, 28.0),
         );
         if phase_ok {
-            if chip(ui, by_time_chip, "По времени", !self.game.twilight_by_moves, &pal) {
+            if chip(ui, by_time_chip, i18n::tr("По времени"), !self.game.twilight_by_moves, &pal) {
                 self.game.set_twilight_by_moves(false);
             }
-            if chip(ui, by_moves_chip, "По ходам", self.game.twilight_by_moves, &pal) {
+            if chip(ui, by_moves_chip, i18n::tr("По ходам"), self.game.twilight_by_moves, &pal) {
                 self.game.set_twilight_by_moves(true);
             }
         } else {
-            chip_off(painter, by_time_chip, "По времени", &pal);
-            chip_off(painter, by_moves_chip, "По ходам", &pal);
+            chip_off(painter, by_time_chip, i18n::tr("По времени"), &pal);
+            chip_off(painter, by_moves_chip, i18n::tr("По ходам"), &pal);
         }
         ry += 36.0;
 
@@ -7712,7 +7712,7 @@ net_host_black={}
             text_fit(
                 painter,
                 Pos2::new(right_x, ry),
-                "Фаза меняется после полных ходов — по ходу на каждого.",
+                i18n::tr("Фаза меняется после полных ходов — по ходу на каждого."),
                 right_w,
                 11.0,
                 alpha(pal.text, 0.95),
@@ -7721,7 +7721,7 @@ net_host_black={}
             text_fit(
                 painter,
                 Pos2::new(right_x, ry),
-                "Оба знают, сколько ходов осталось до смены природы.",
+                i18n::tr("Оба знают, сколько ходов осталось до смены природы."),
                 right_w,
                 11.0,
                 alpha(pal.text_dim, 0.95),
@@ -7731,7 +7731,7 @@ net_host_black={}
                 painter,
                 Pos2::new(right_x, ry),
                 Align2::LEFT_TOP,
-                "ДЛИНА ФАЗЫ · ПОЛНЫХ ХОДОВ",
+                i18n::tr("ДЛИНА ФАЗЫ · ПОЛНЫХ ХОДОВ"),
                 9.0,
                 alpha(pal.text_dim, 0.75),
             );
@@ -7769,7 +7769,7 @@ net_host_black={}
                 painter,
                 Pos2::new(right_x, ry),
                 Align2::LEFT_TOP,
-                "ВРЕМЯ ХОДА",
+                i18n::tr("ВРЕМЯ ХОДА"),
                 9.0,
                 alpha(pal.text_dim, 0.75),
             );
@@ -7803,7 +7803,7 @@ net_host_black={}
             text_fit(
                 painter,
                 Pos2::new(right_x, ry),
-                "По истечении ход переходит противнику.",
+                i18n::tr("По истечении ход переходит противнику."),
                 right_w,
                 11.0,
                 alpha(pal.text_dim, 0.95),
@@ -7958,9 +7958,9 @@ net_host_black={}
                 ui,
                 capture_chip,
                 if mandatory {
-                    "Взятие: да"
+                    i18n::tr("Взятие: да")
                 } else {
-                    "Взятие: нет"
+                    i18n::tr("Взятие: нет")
                 },
                 mandatory,
                 &pal,
@@ -7971,7 +7971,7 @@ net_host_black={}
             chip_off(
                 painter,
                 capture_chip,
-                if mandatory { "Взятие: да" } else { "Взятие: нет" },
+                if mandatory { i18n::tr("Взятие: да") } else { i18n::tr("Взятие: нет") },
                 &pal,
             );
         }
@@ -7981,9 +7981,9 @@ net_host_black={}
                 ui,
                 crown_chip,
                 if crown {
-                    "Дамки: все"
+                    i18n::tr("Дамки: все")
                 } else {
-                    "Дамки: пешки"
+                    i18n::tr("Дамки: пешки")
                 },
                 crown,
                 &pal,
@@ -7994,7 +7994,7 @@ net_host_black={}
             chip_off(
                 painter,
                 crown_chip,
-                if crown { "Дамки: все" } else { "Дамки: пешки" },
+                if crown { i18n::tr("Дамки: все") } else { i18n::tr("Дамки: пешки") },
                 &pal,
             );
         }
@@ -8003,9 +8003,9 @@ net_host_black={}
                 ui,
                 chain_chip,
                 if self.game.max_chain {
-                    "Цепочка: максимум"
+                    i18n::tr("Цепочка: максимум")
                 } else {
-                    "Цепочка: любая"
+                    i18n::tr("Цепочка: любая")
                 },
                 self.game.max_chain,
                 &pal,
@@ -8017,9 +8017,9 @@ net_host_black={}
                 painter,
                 chain_chip,
                 if self.game.max_chain {
-                    "Цепочка: максимум"
+                    i18n::tr("Цепочка: максимум")
                 } else {
-                    "Цепочка: любая"
+                    i18n::tr("Цепочка: любая")
                 },
                 &pal,
             );
@@ -8029,9 +8029,9 @@ net_host_black={}
                 ui,
                 escape_chip,
                 if self.game.king_escape {
-                    "Король уходит: да"
+                    i18n::tr("Король уходит: да")
                 } else {
-                    "Король уходит: нет"
+                    i18n::tr("Король уходит: нет")
                 },
                 self.game.king_escape,
                 &pal,
@@ -8043,9 +8043,9 @@ net_host_black={}
                 painter,
                 escape_chip,
                 if self.game.king_escape {
-                    "Король уходит: да"
+                    i18n::tr("Король уходит: да")
                 } else {
-                    "Король уходит: нет"
+                    i18n::tr("Король уходит: нет")
                 },
                 &pal,
             );
@@ -8056,9 +8056,9 @@ net_host_black={}
             Vec2::new(right_w, 28.0),
         );
         let forward_label = if self.game.capture_forward_only {
-            "Бить только вперёд: да"
+            i18n::tr("Бить только вперёд: да")
         } else {
-            "Бить только вперёд: нет"
+            i18n::tr("Бить только вперёд: нет")
         };
         if checkers_ok {
             if chip(
@@ -8081,9 +8081,9 @@ net_host_black={}
                 painter,
                 Pos2::new(right_x, ry),
                 if mandatory {
-                    "Бить обязательно; серию нужно продолжать."
+                    i18n::tr("Бить обязательно; серию нужно продолжать.")
                 } else {
-                    "Можно без взятия; серию можно закончить."
+                    i18n::tr("Можно без взятия; серию можно закончить.")
                 },
                 right_w,
                 11.0,
@@ -8094,9 +8094,9 @@ net_host_black={}
                 painter,
                 Pos2::new(right_x, ry),
                 if self.game.max_chain {
-                    "Брать можно только самую длинную серию взятий."
+                    i18n::tr("Брать можно только самую длинную серию взятий.")
                 } else {
-                    "Достаточно любого взятия, длина серии не важна."
+                    i18n::tr("Достаточно любого взятия, длина серии не важна.")
                 },
                 right_w,
                 11.0,
@@ -8149,7 +8149,7 @@ net_host_black={}
             text_fit(
                 painter,
                 Pos2::new(right_x, ry),
-                "Нечем ходить — поражение. В шахматах и сумерках это не действует.",
+                i18n::tr("Нечем ходить — поражение. В шахматах и сумерках это не действует."),
                 right_w,
                 11.0,
                 alpha(pal.text_dim, 0.95),
@@ -8159,7 +8159,7 @@ net_host_black={}
             text_fit(
                 painter,
                 Pos2::new(right_x, ry),
-                "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах.",
+                i18n::tr("Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."),
                 right_w,
                 11.0,
                 alpha(pal.text_dim, 0.95),
@@ -8182,7 +8182,7 @@ net_host_black={}
         // кнопка уезжает под поля.
         let row_gap = 8.0;
         let box_h = 30.0;
-        let apply_label = i18n::tr("Применить");
+        let apply_label = i18n::tr(i18n::tr("Применить"));
         let apply_w = (painter
             .layout_no_wrap(apply_label.to_string(), FontId::proportional(11.5), pal.text)
             .size()
@@ -8266,7 +8266,7 @@ net_host_black={}
                 Vec2::new(apply_w, box_h),
             )
         };
-        if button(ui, apply_rect, "Применить", false, &pal, 11.5) {
+        if button(ui, apply_rect, i18n::tr("Применить"), false, &pal, 11.5) {
             match rulecode::decode(&self.rules_code_input) {
                 Some(rules) => {
                     // Переход в «только шашки» меняет расстановку, поэтому
@@ -8423,28 +8423,28 @@ net_host_black={}
             match self.game.nature {
                 Nature::Chess => {
                     if self.game.promotion_choice {
-                        "Сейчас: упрощённые шахматы XV века · превращение с выбором фигуры".to_string()
+                        i18n::tr("Сейчас: упрощённые шахматы XV века · превращение с выбором фигуры").to_string()
                     } else {
-                        "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя".to_string()
+                        i18n::tr("Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя").to_string()
                     }
                 }
                 _ => {
                     let forward = if self.game.capture_forward_only {
-                        "бить только вперёд"
+                        i18n::tr("бить только вперёд")
                     } else {
-                        "бить в любую сторону"
+                        i18n::tr("бить в любую сторону")
                     };
                     let touch = if self.game.touch_move {
-                        " · тронул — ходи"
+                        i18n::tr(" · тронул — ходи")
                     } else {
                         ""
                     };
-                    format!("Сейчас: русские шашки 8×8 · {forward}{touch}")
+                    i18n::trf(i18n::tr("Сейчас: русские шашки 8×8 · {forward}{touch}"), &[("forward", forward), ("touch", touch)])
                 }
             }
         } else if self.game.twilight_by_moves {
             i18n::trf(
-                "Сейчас: полных ходов в фазе — шахматы {c}, шашки {s}; время хода {secs} с",
+                i18n::tr("Сейчас: полных ходов в фазе — шахматы {c}, шашки {s}; время хода {secs} с"),
                 &[
                     ("c", &self.game.chess_moves.to_string()),
                     ("s", &self.game.checkers_moves.to_string()),
@@ -8453,7 +8453,7 @@ net_host_black={}
             )
         } else if self.game.auto_phase {
             i18n::trf(
-                "Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)",
+                i18n::tr("Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)"),
                 &[
                     ("max", &format!("{:.0}", self.game.auto_max)),
                     ("phase", &format!("{:.0}", self.game.phase_left)),
@@ -8461,7 +8461,7 @@ net_host_black={}
             )
         } else {
             i18n::trf(
-                "Сейчас: шахматы {chess} с · шашки {checkers} с",
+                i18n::tr("Сейчас: шахматы {chess} с · шашки {checkers} с"),
                 &[
                     ("chess", &format!("{:.0}", self.game.chess_len)),
                     ("checkers", &format!("{:.0}", self.game.checkers_len)),

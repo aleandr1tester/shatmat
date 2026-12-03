@@ -525,7 +525,9 @@ impl Game {
             promotion_choice: true,
             mandatory_capture: true,
             crown_non_pawns: true,
-            max_chain: true,
+            // В русских шашках взятие обязательно, но серию можно выбирать
+            // любую; «только самая длинная» — правило международных шашек.
+            max_chain: false,
             king_escape: true,
             capture_forward_only: false,
             no_move_loss: true,
@@ -1134,7 +1136,19 @@ impl Game {
     /// и отложки, пересчитываем таймер (он всё равно не тикает) и статус —
     /// иначе партия осталась бы в состоянии «шах» от прежней природы.
     pub fn set_nature(&mut self, nature: Nature) {
+        let changed = self.nature != nature;
         self.nature = nature;
+        if changed && nature == Nature::Checkers {
+            // Правила шашек «по умолчанию», как в русских шашках 8×8:
+            // бить обязательно, серия — любая, простые бьют в обе стороны,
+            // дамкой становится любая фигура на последнем ряду.
+            self.mandatory_capture = true;
+            self.max_chain = false;
+            self.capture_forward_only = false;
+            self.crown_non_pawns = true;
+            self.no_move_loss = true;
+            self.promotion_ends_chain = true;
+        }
         self.trans = 0.0;
         self.chain = None;
         self.move_twilight_pending = false;

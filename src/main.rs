@@ -5990,44 +5990,6 @@ impl App {
         );
         y += 18.0;
 
-        // Предпросмотр фаз — только для сумерек: в одной игре природа
-        // зафиксирована, переключать нечего.
-        let phase_iter: &[Phase] = if g.nature == Nature::Hybrid {
-            &[Phase::Chess, Phase::Checkers]
-        } else {
-            &[]
-        };
-        let pill_h = 36.0;
-        let ph_half = (w - 8.0) * 0.5;
-        for (i, ph) in phase_iter.iter().enumerate() {
-            let pill = Rect::from_min_size(
-                Pos2::new(x + i as f32 * (ph_half + 8.0), y),
-                Vec2::new(ph_half, pill_h),
-            );
-            let active = display_phase == *ph;
-            let col = Palette::for_phase(*ph).accent;
-            rr(
-                painter,
-                pill,
-                8.0,
-                alpha(col, if active { 0.16 } else { 0.04 }),
-                Stroke::new(1.0_f32, alpha(col, if active { 0.55 } else { 0.12 })),
-            );
-            text(
-                painter,
-                pill.center(),
-                Align2::CENTER_CENTER,
-                ph.one_ru(),11.0,
-                if active {
-                    col
-                } else {
-                    alpha(cur.text_dim, 0.85)
-                },
-            );
-        }
-        if !phase_iter.is_empty() {
-            y += pill_h + 12.0;
-        }
 
         // соперник
         let label_w = 66.0;

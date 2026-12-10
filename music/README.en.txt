@@ -17,3 +17,10 @@ theme.wav is absent, the playlist starts with the user tracks.
 The bundled theme was made for the project (synthesised, no third-party
 samples). Add your own tracks next to it, WAV (16-bit PCM, 22050/44100 Hz)
 or MP3. Music can be enabled or disabled in Settings.
+
+If an MP3 does not play, check the embedded cover art: the Windows MCI player
+cannot open MP3 files with a picture in the tags. Strip it, for example:
+
+  ffmpeg -i "track.mp3" -map 0:a -c copy "track-no-art.mp3"
+
+WAV files are not affected.

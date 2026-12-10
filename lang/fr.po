@@ -1870,3 +1870,16 @@ msgstr "Chrono du coup : oui"
 
 msgid "Таймер хода: нет"
 msgstr "Chrono du coup : non"
+
+
+msgid "ГРОМКОСТЬ МУЗЫКИ"
+msgstr "VOLUME DE LA MUSIQUE"
+
+msgid "ГРОМКОСТЬ ЗВУКОВ"
+msgstr "VOLUME DES EFFETS"
+
+msgid "В плейлисте: {n}"
+msgstr "Dans la playlist : {n}"
+
+msgid "{line} · {name}"
+msgstr "{line} · {name}"

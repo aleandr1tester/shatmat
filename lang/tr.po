@@ -1870,3 +1870,16 @@ msgstr "Hamle süresi: açık"
 
 msgid "Таймер хода: нет"
 msgstr "Hamle süresi: kapalı"
+
+
+msgid "ГРОМКОСТЬ МУЗЫКИ"
+msgstr "MÜZİK SESİ"
+
+msgid "ГРОМКОСТЬ ЗВУКОВ"
+msgstr "EFEKT SESİ"
+
+msgid "В плейлисте: {n}"
+msgstr "Çalma listesinde: {n}"
+
+msgid "{line} · {name}"
+msgstr "{line} · {name}"

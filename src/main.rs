@@ -6889,6 +6889,10 @@ promotion_ends={}
 \
 touch_move={}
 \
+sound_volume={}
+\
+music_volume={}
+\
 move_timer={}
 \
 anim={}
@@ -6933,6 +6937,8 @@ net_host_black={}
             on(g.capture_forward_only),
             on(g.promotion_ends_chain),
             on(g.touch_move),
+        sound::volume(),
+        music::volume(),
         on(g.move_timer),
             g.move_anim_secs,
             on(self.pulse_on),
@@ -7008,6 +7014,8 @@ net_host_black={}
         self.game.promotion_ends_chain = flag("promotion_ends", self.game.promotion_ends_chain);
         self.game.touch_move = flag("touch_move", self.game.touch_move);
         self.game.move_timer = flag("move_timer", self.game.move_timer);
+        sound::set_volume(num("sound_volume", sound::volume() as f32) as u32);
+        music::set_volume(num("music_volume", music::volume() as f32) as u32);
         rules.apply(&mut self.game);
         self.demo = lobby_demo_game(self.game.nature);
         rules.apply(&mut self.demo);
@@ -7263,7 +7271,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         ly += 15.0;
         let music_avail = music::available();
         let music_on = music::enabled();
-        let music_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 36.0));
+        let mut music_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 36.0));
         let label = if !music_avail {
             i18n::tr("Музыка: нет music/theme.wav")
         } else if music_on {
@@ -7271,10 +7279,87 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         } else {
             i18n::tr("Музыка: выключена")
         };
+        let next_btn_w = 44.0;
+        let show_next = music_avail && music_on && music::track_count() > 1;
+        if show_next {
+            music_btn.max.x = x + left_w - next_btn_w - 8.0;
+        }
         if button(ui, music_btn, label, music_on && music_avail, &pal,12.0) && music_avail {
             music::set_enabled(!music_on);
         }
+        if show_next {
+            let next_btn = Rect::from_min_size(
+                Pos2::new(x + left_w - next_btn_w, ly),
+                Vec2::new(next_btn_w, 36.0),
+            );
+            if button(ui, next_btn, "⏭", false, &pal, 14.0) {
+                music::next();
+            }
+        }
         ly += 40.0;
+        // Плейлист: сколько треков и что играет сейчас.
+        if music_avail {
+            let n = music::track_count();
+            let mut line = i18n::trf("В плейлисте: {n}", &[("n", &n.to_string())]);
+            if music_on {
+                if let Some(name) = music::current_label() {
+                    line = i18n::trf("{line} · {name}", &[("line", &line), ("name", &name)]);
+                }
+            }
+            text_fit(
+                painter,
+                Pos2::new(x, ly),
+                &line,
+                left_w,
+                10.5,
+                alpha(pal.text_dim, 0.9),
+            );
+            ly += 20.0;
+        }
+        text(
+            painter,
+            Pos2::new(x, ly),
+            Align2::LEFT_TOP,
+            i18n::tr("ГРОМКОСТЬ МУЗЫКИ"),
+            9.0,
+            alpha(pal.text_dim, 0.75),
+        );
+        ly += 15.0;
+        if let Some(v) = volume_slider(
+            ui,
+            painter,
+            x,
+            ly,
+            left_w,
+            music::volume() as f32,
+            &pal,
+            "music_volume",
+        ) {
+            music::set_volume(v as u32);
+        }
+        ly += 30.0;
+        text(
+            painter,
+            Pos2::new(x, ly),
+            Align2::LEFT_TOP,
+            i18n::tr("ГРОМКОСТЬ ЗВУКОВ"),
+            9.0,
+            alpha(pal.text_dim, 0.75),
+        );
+        ly += 15.0;
+        if let Some(v) = volume_slider(
+            ui,
+            painter,
+            x,
+            ly,
+            left_w,
+            sound::volume() as f32,
+            &pal,
+            "sound_volume",
+        ) {
+            sound::set_volume(v as u32);
+        }
+        ly += 30.0;
         ly += 4.0;
 
         // наборы звука и музыки: одна компактная строка с двумя кнопками-циклами
@@ -12500,6 +12585,54 @@ fn time_slider(
         Pos2::new(track.right() + 10.0, track.center().y - 8.0),
         Align2::LEFT_TOP,
         format!("{:.0} с", value),
+        11.5,
+        alpha(pal.text, 0.95),
+    );
+    picked
+}
+
+/// Ползунок громкости в процентах: тот же вид, что у времени, но с «%».
+fn volume_slider(
+    ui: &mut egui::Ui,
+    painter: &egui::Painter,
+    x: f32,
+    y: f32,
+    w: f32,
+    current: f32,
+    pal: &Palette,
+    id: &str,
+) -> Option<f32> {
+    let track = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w - 56.0, 6.0));
+    let resp = ui.interact(
+        track.expand2(Vec2::new(0.0, 12.0)),
+        ui.id().with(("volume_slider", id)),
+        Sense::click_and_drag(),
+    );
+    let mut picked = None;
+    if resp.dragged() || resp.clicked() {
+        if let Some(p) = resp.interact_pointer_pos() {
+            let t = ((p.x - track.left()) / track.width()).clamp(0.0, 1.0);
+            picked = Some((t * 100.0).round());
+        }
+    }
+    let value = picked.unwrap_or(current.clamp(0.0, 100.0));
+    let frac = (value / 100.0).clamp(0.0, 1.0);
+    painter.rect_filled(track, 3.0, alpha(Color32::WHITE, 0.10));
+    painter.rect_filled(
+        Rect::from_min_size(track.min, Vec2::new(track.width() * frac, 6.0)),
+        3.0,
+        pal.accent,
+    );
+    painter.circle_filled(
+        Pos2::new(track.left() + track.width() * frac, track.center().y),
+        8.0,
+        pal.accent,
+    );
+    text(
+        painter,
+        Pos2::new(track.right() + 10.0, track.center().y - 8.0),
+        Align2::LEFT_TOP,
+        format!("{:.0}%", value),
         11.5,
         alpha(pal.text, 0.95),
     );

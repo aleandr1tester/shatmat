@@ -1873,3 +1873,16 @@ msgstr "Zugtimer: an"
 
 msgid "Таймер хода: нет"
 msgstr "Zugtimer: aus"
+
+
+msgid "ГРОМКОСТЬ МУЗЫКИ"
+msgstr "MUSIKLAUTSTÄRKE"
+
+msgid "ГРОМКОСТЬ ЗВУКОВ"
+msgstr "EFFEKTLAUTSTÄRKE"
+
+msgid "В плейлисте: {n}"
+msgstr "In der Wiedergabeliste: {n}"
+
+msgid "{line} · {name}"
+msgstr "{line} · {name}"

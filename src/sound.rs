@@ -15,13 +15,25 @@
 //! Благодаря этому `PlaySound` играет всё одинаково и не зависит от кодеков
 //! системы.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 /// Выключены ли эффекты. Атомарный флаг, потому что читается из потока
 /// отрисовки, а переключается из настроек.
 static ENABLED: AtomicBool = AtomicBool::new(true);
 /// Разрешено ли подхватывать пользовательские файлы из `sounds`.
 static USE_FILES: AtomicBool = AtomicBool::new(true);
+/// Громкость эффектов, проценты 0..100 (100 — как раньше).
+static VOLUME: AtomicU32 = AtomicU32::new(100);
+
+/// Громкость эффектов в процентах (0..100).
+pub fn volume() -> u32 {
+    VOLUME.load(Ordering::Relaxed)
+}
+
+/// Задаёт громкость эффектов; действует сразу, без перезапуска файлов.
+pub fn set_volume(percent: u32) {
+    VOLUME.store(percent.min(100), Ordering::Relaxed);
+}
 
 /// Включает или выключает звуковые эффекты (музыка управляется отдельно).
 pub fn set_enabled(on: bool) {
@@ -206,6 +218,10 @@ mod imp {
         if mci(&cmd) != 0 {
             return false;
         }
+        let _ = mci(&format!(
+            "setaudio {TWILIGHT_ALIAS} volume to {}",
+            super::volume() * 10
+        ));
         if mci(&format!("play {TWILIGHT_ALIAS} from 0")) != 0 {
             let _ = mci(&format!("close {TWILIGHT_ALIAS}"));
             return false;
@@ -305,14 +321,63 @@ mod imp {
     }
 
     /// Играет PCM прямо из памяти — без файла и без его метаданных.
+    ///
+    /// Громкость применяется здесь: масштабируем сэмплы в копии WAV. Звуки
+    /// короткие (до 1,6 с), поэтому копия дешевле пересборки кэшей на каждый
+    /// сдвиг ползунка.
     fn play_memory(bytes: &[u8]) {
+        let vol = super::volume();
+        if vol >= 100 {
+            unsafe {
+                PlaySoundW(
+                    bytes.as_ptr() as *const u16,
+                    core::ptr::null_mut(),
+                    SND_MEMORY | SND_ASYNC | SND_NODEFAULT,
+                );
+            }
+            return;
+        }
+        let Some(scaled) = scaled_wav(bytes, vol) else {
+            return;
+        };
         unsafe {
             PlaySoundW(
-                bytes.as_ptr() as *const u16,
+                scaled.as_ptr() as *const u16,
                 core::ptr::null_mut(),
                 SND_MEMORY | SND_ASYNC | SND_NODEFAULT,
             );
         }
+    }
+
+    /// Копия WAV с уменьшенной громкостью: находим `data`, масштабируем i16.
+    fn scaled_wav(bytes: &[u8], percent: u32) -> Option<Vec<u8>> {
+        if bytes.len() < 44 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+            return None;
+        }
+        let mut pos = 12;
+        let mut data_at = None;
+        let mut data_len = 0usize;
+        while pos + 8 <= bytes.len() {
+            let id = &bytes[pos..pos + 4];
+            let size = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().ok()?) as usize;
+            if id == b"data" {
+                data_at = Some(pos + 8);
+                data_len = size.min(bytes.len() - (pos + 8));
+                break;
+            }
+            pos += 8 + size + (size & 1);
+        }
+        let start = data_at?;
+        let gain = (percent as f32 / 100.0).clamp(0.0, 1.0);
+        let mut out = bytes.to_vec();
+        let mut i = start;
+        while i + 2 <= start + data_len {
+            let s = i16::from_le_bytes([out[i], out[i + 1]]) as f32 * gain;
+            let v = s.clamp(i16::MIN as f32, i16::MAX as f32) as i16;
+            out[i..i + 2].copy_from_slice(&v.to_le_bytes());
+            i += 2;
+        }
+        Some(out)
     }
 
     /// Убирает из WAV chunk'и smpl/inst с точками цикла, чтобы файл

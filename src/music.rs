@@ -49,10 +49,17 @@ mod imp {
     static PENDING: AtomicBool = AtomicBool::new(false);
     /// Когда MCI не смог открыть ни одного трека: не спамим его каждые 400 мс.
     static FAILED_AT: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
+    /// Громкость музыки, проценты 0..100 (MCI ждёт 0..1000).
+    static VOLUME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(30);
+    /// Имя текущего трека для подписи в настройках.
+    static CURRENT: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+    /// Сколько треков в плейлисте (кэш, чтобы не сканировать папку каждый кадр).
+    static COUNT: AtomicUsize = AtomicUsize::new(0);
 
     enum Job {
         Play(usize),
         Stop,
+        Volume(u32),
     }
 
     /// Строка команды в UTF-16 с завершающим нулём — формат WinAPI.
@@ -335,7 +342,10 @@ mod imp {
         if open_rc != 0 {
             return false;
         }
-        send("setaudio shatmat_music volume to 260");
+        send(&format!(
+            "setaudio shatmat_music volume to {}",
+            VOLUME.load(Ordering::Relaxed) * 10
+        ));
         // Без repeat: waveaudio не поддерживает этот параметр.
         send("play shatmat_music from 0");
         let last = LAST_TICK.get_or_init(|| Mutex::new(Instant::now()));
@@ -370,6 +380,13 @@ mod imp {
                             send("stop shatmat_music");
                             send("close shatmat_music");
                             current = None;
+                        }
+                        Ok(Job::Volume(pct)) => {
+                            VOLUME.store(pct.min(100), Ordering::Relaxed);
+                            let _ = send_rc(&format!(
+                                "setaudio shatmat_music volume to {}",
+                                pct.min(100) * 10
+                            ));
                         }
                         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                             if !ENABLED.load(Ordering::Relaxed) {
@@ -418,6 +435,13 @@ mod imp {
         for _ in 0..len {
             if play_track(idx) {
                 TRACK.store(idx, Ordering::Relaxed);
+                if let Ok(mut slot) = CURRENT.get_or_init(|| Mutex::new(None)).lock() {
+                    *slot = playlist()
+                        .lock()
+                        .ok()
+                        .and_then(|l| l.get(idx).cloned())
+                        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
+                }
                 if let Ok(mut slot) = FAILED_AT.get_or_init(|| Mutex::new(None)).lock() {
                     *slot = None;
                 }
@@ -442,6 +466,50 @@ mod imp {
     /// Есть ли вообще музыка: если нет, кнопка в настройках не нужна.
     pub fn available() -> bool {
         music_dir().is_some()
+    }
+
+    /// Громкость музыки в процентах (0..100).
+    pub fn volume() -> u32 {
+        VOLUME.load(Ordering::Relaxed)
+    }
+
+    /// Задаёт громкость музыки: действует сразу и запоминается для новых треков.
+    pub fn set_volume(percent: u32) {
+        let pct = percent.min(100);
+        VOLUME.store(pct, Ordering::Relaxed);
+        queue(Job::Volume(pct));
+    }
+
+    /// Переключает на следующий трек плейлиста.
+    pub fn next() {
+        let n = track_count();
+        if n == 0 {
+            return;
+        }
+        let cur = TRACK.load(Ordering::Relaxed);
+        let next = (cur + 1) % n;
+        TRACK.store(next, Ordering::Relaxed);
+        queue(Job::Play(next));
+    }
+
+    /// Сколько треков в плейлисте (с кэшем: папку каждый кадр не сканируем).
+    pub fn track_count() -> usize {
+        let n = COUNT.load(Ordering::Relaxed);
+        if n > 0 {
+            return n;
+        }
+        let tracks = build_playlist().len();
+        COUNT.store(tracks, Ordering::Relaxed);
+        tracks
+    }
+
+    /// Имя трека, который играет сейчас (None — музыка выключена).
+    pub fn current_label() -> Option<String> {
+        CURRENT.get().and_then(|m| {
+            m.lock()
+                .ok()
+                .and_then(|g| g.as_ref().cloned())
+        })
     }
 
     /// Переключить музыку на пак. None — обычная папка music.
@@ -470,6 +538,7 @@ mod imp {
             return;
         }
         let tracks = build_playlist();
+        COUNT.store(tracks.len(), Ordering::Relaxed);
         if tracks.is_empty() {
             return;
         }
@@ -478,6 +547,9 @@ mod imp {
         }
         if let Ok(mut slot) = FAILED_AT.get_or_init(|| Mutex::new(None)).lock() {
             *slot = None;
+        }
+        if let Ok(mut cur) = CURRENT.get_or_init(|| Mutex::new(None)).lock() {
+            *cur = None;
         }
         TRACK.store(0, Ordering::Relaxed);
         queue(Job::Play(0));
@@ -491,7 +563,10 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub use imp::{available, enabled, set_enabled, set_music_root, tick};
+pub use imp::{
+    available, current_label, enabled, next, set_enabled, set_music_root, set_volume,
+    tick, track_count, volume,
+};
 
 /// Музыки нет: на не-Windows MCI недоступен.
 #[cfg(not(windows))]
@@ -508,6 +583,33 @@ pub fn enabled() -> bool {
 /// Включение музыки ничего не делает на не-Windows.
 #[cfg(not(windows))]
 pub fn set_enabled(_on: bool) {}
+
+
+/// Музыки нет: громкость некуда применять.
+#[cfg(not(windows))]
+pub fn volume() -> u32 {
+    0
+}
+
+/// Заглушка для не-Windows.
+#[cfg(not(windows))]
+pub fn set_volume(_percent: u32) {}
+
+/// Заглушка для не-Windows.
+#[cfg(not(windows))]
+pub fn next() {}
+
+/// Заглушка для не-Windows.
+#[cfg(not(windows))]
+pub fn track_count() -> usize {
+    0
+}
+
+/// Заглушка для не-Windows.
+#[cfg(not(windows))]
+pub fn current_label() -> Option<String> {
+    None
+}
 
 /// Перезапуск трека не нужен: музыки нет.
 #[cfg(not(windows))]

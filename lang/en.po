@@ -1870,3 +1870,16 @@ msgstr "Move timer: on"
 
 msgid "Таймер хода: нет"
 msgstr "Move timer: off"
+
+
+msgid "ГРОМКОСТЬ МУЗЫКИ"
+msgstr "MUSIC VOLUME"
+
+msgid "ГРОМКОСТЬ ЗВУКОВ"
+msgstr "SOUND VOLUME"
+
+msgid "В плейлисте: {n}"
+msgstr "In the playlist: {n}"
+
+msgid "{line} · {name}"
+msgstr "{line} · {name}"

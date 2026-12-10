@@ -1870,3 +1870,16 @@ msgstr "Temporizador: sí"
 
 msgid "Таймер хода: нет"
 msgstr "Temporizador: no"
+
+
+msgid "ГРОМКОСТЬ МУЗЫКИ"
+msgstr "VOLUMEN DE MÚSICA"
+
+msgid "ГРОМКОСТЬ ЗВУКОВ"
+msgstr "VOLUMEN DE SONIDOS"
+
+msgid "В плейлисте: {n}"
+msgstr "En la lista: {n}"
+
+msgid "{line} · {name}"
+msgstr "{line} · {name}"

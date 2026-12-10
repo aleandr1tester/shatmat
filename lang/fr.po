@@ -1687,9 +1687,6 @@ msgstr "la phase n'a pas changé"
 msgid "пропуск"
 msgstr "passe"
 
-msgid "Код правил: {code}\n"
-msgstr "Code des règles : {code}\n"
-
 msgid "Бить только вперёд: {v}\n"
 msgstr "Prise en avant seulement : {v}\n"
 
@@ -1698,12 +1695,6 @@ msgstr "Mode : {mode}\n{}\n"
 
 msgid "Всего ходов: {n} (белые: {w}, чёрные: {b})"
 msgstr "Coups au total : {n} (blancs : {w}, noirs : {b})"
-
-msgid "Код партии: {code}"
-msgstr "Code de partie : {code}"
-
-msgid "Код партии: AB12-CD34"
-msgstr "Code de partie : AB12-CD34"
 
 msgid "Начало партии"
 msgstr "Début de partie"
@@ -1883,3 +1874,10 @@ msgstr "Dans la playlist : {n}"
 
 msgid "{line} · {name}"
 msgstr "{line} · {name}"
+
+
+msgid "Код правил партии: {code}\n"
+msgstr "Code des règles de la partie : {code}\n"
+
+msgid "Код правил партии: {code} · зерно: {seed}"
+msgstr "Code des règles de la partie : {code} · graine : {seed}"

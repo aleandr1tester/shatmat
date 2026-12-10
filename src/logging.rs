@@ -214,10 +214,11 @@ pub fn format_game_log(
         &[("version", env!("CARGO_PKG_VERSION"))],
     ));
     // Код правил — сразу после версии: по нему лог воспроизводится бит в бит,
-    // и он же связывает лог с настройками и сетью.
+    // и он же связывает лог с настройками и сетью. Код демо-партии дописывает
+    // зерно в ту же строку — так в шапке нет двух одинаковых кодов.
     let rules_code = crate::rulecode::encode(&crate::rulecode::Rules::from_game(game));
     s.push_str(&crate::i18n::logf(
-        "Код правил: {code}\n",
+        "Код правил партии: {code}\n",
         &[("code", &rules_code)],
     ));
     s.push_str(&crate::i18n::logf("Начало: {start}\n", &[("start", start)]));
@@ -364,16 +365,16 @@ pub fn format_demo_log(game: &Game, start: &str, end: &str, code: &str, seed: u6
     let mode = crate::i18n::log("демонстрация ИИ (средне)");
     let result = result_line(game);
     let base = format_game_log(game, start, end, mode, &result);
-    let marker = format!("Режим: {mode}\n");
-    let extra = format!(
-        "Режим: {mode}\n{}\n",
-        crate::i18n::logf(
-            "Код партии: {code} · зерно: {seed}",
-            &[
-                ("code", code),
-                ("seed", &format!("{seed:016X}")),
-            ],
-        )
+    // Маркер — строка с настоящим кодом правил партии: заменяем именно её,
+    // а код из аргумента может отличаться (в тестах он свой).
+    let actual = crate::rulecode::encode(&crate::rulecode::Rules::from_game(game));
+    let marker = crate::i18n::logf("Код правил партии: {code}\n", &[("code", &actual)]);
+    let extra = crate::i18n::logf(
+        "Код правил партии: {code} · зерно: {seed}\n",
+        &[
+            ("code", code),
+            ("seed", &format!("{seed:016X}")),
+        ],
     );
     if base.contains(&marker) {
         base.replacen(&marker, &extra, 1)
@@ -514,7 +515,7 @@ mod tests {
             "AB12-CD34",
             0x0123_4567_89AB_CDEF,
         );
-        assert!(text.contains("Код партии: AB12-CD34"));
+        assert!(text.contains("Код правил партии: AB12-CD34"));
         assert!(text.contains("0123456789ABCDEF"));
         assert!(text.contains("демонстрация ИИ"));
         assert!(text.contains("e2-e4"));

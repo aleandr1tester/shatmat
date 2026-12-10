@@ -257,12 +257,12 @@ mod imp {
         if meta.len() <= skip {
             return path.to_path_buf();
         }
-        // Кэш рядом с игрой: туда же, где music, но отдельной папкой.
-        let cache_dir = std::env::current_exe()
-            .ok()
-            .and_then(|p| p.parent().map(|d| d.to_path_buf()))
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("music-cache");
+        // Кэш лежит рядом с треками: `music/cache`. Так всё, что относится
+        // к музыке, собрано в одной папке и не мусорит рядом с exe.
+        let cache_dir = path
+            .parent()
+            .map(|d| d.join("cache"))
+            .unwrap_or_else(|| PathBuf::from("cache"));
         let _ = std::fs::create_dir_all(&cache_dir);
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();

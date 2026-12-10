@@ -20,7 +20,7 @@ or MP3. Music can be enabled or disabled in Settings.
 
 The Windows MCI player cannot open MP3 files with embedded cover art (a picture
 in the tags). The game handles this itself: on first play it copies the audio
-without the ID3 tag into the music-cache folder next to the game and plays that
+without the ID3 tag into the music/cache folder next to the tracks and plays that
 copy. Nothing is re-encoded and the sound is unchanged; the cache folder can be
 deleted and will be rebuilt.
 

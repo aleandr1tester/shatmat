@@ -37,7 +37,7 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) "shatmat-stage-$ver"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory $stage | Out-Null
 Get-ChildItem "." -Force | Where-Object {
-    $_.Name -notin @("logs", "dist", "target", "Cargo.lock", ".git", "settings.cfg", "keys.bin", "machine.txt")
+    $_.Name -notin @("logs", "dist", "target", "shots", ".agents", "Cargo.lock", ".git", "settings.cfg", "keys.bin", "machine.txt")
 } | ForEach-Object { Copy-Item $_.FullName $stage -Recurse -Force }
 Copy-Item $exe (Join-Path $stage "shatmat.exe") -Force
 

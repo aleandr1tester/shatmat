@@ -151,9 +151,9 @@ mod imp {
         })
     }
 
-    /// Плейлист: сначала файлы вида `1.…`, `2.…` по возрастанию, затем
-    /// остальные по естественному порядку. Старый `theme.wav` тоже попадает
-    /// в список — отдельного «специального» трека больше нет.
+    /// Плейлист: `theme.wav` — системный трек, всегда первый; после него
+    /// пользовательские файлы по возрастанию номера в имени (`1.…`, `2.…`,
+    /// `10.…`), затем остальные по естественному порядку.
     fn build_playlist() -> Vec<PathBuf> {
         let Some(dir) = music_dir() else {
             return Vec::new();
@@ -177,6 +177,15 @@ mod imp {
                 .unwrap_or_default();
             natural_key(&an).cmp(&natural_key(&bn))
         });
+        // Системная тема всегда идёт первой, даже если у неё нет номера.
+        if let Some(i) = tracks.iter().position(|p| {
+            p.file_name()
+                .map(|s| s.eq_ignore_ascii_case("theme.wav"))
+                .unwrap_or(false)
+        }) {
+            let theme = tracks.remove(i);
+            tracks.insert(0, theme);
+        }
         tracks
     }
 

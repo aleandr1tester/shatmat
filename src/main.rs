@@ -7174,8 +7174,7 @@ net_host_black={}
             painter,
             Pos2::new(lx - 8.0, card.top() + 51.0),
             Align2::RIGHT_TOP,
-            i18n::tr("ЯЗЫК"),
-            8.0,
+            i18n::tr("ЯЗЫК"),9.0,
             alpha(pal.text_dim, 0.75),
         );
         // Больше воздуха под строкой языков, чтобы она не липла к параметрам.
@@ -7227,8 +7226,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
                 i18n::tr("Звуки: выключены")
             },
             sound_on,
-            &pal,
-            13.0,
+            &pal,12.0,
         ) {
             sound::set_enabled(!sound_on);
         }
@@ -7273,7 +7271,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         } else {
             i18n::tr("Музыка: выключена")
         };
-        if button(ui, music_btn, label, music_on && music_avail, &pal, 12.5) && music_avail {
+        if button(ui, music_btn, label, music_on && music_avail, &pal,12.0) && music_avail {
             music::set_enabled(!music_on);
         }
         ly += 40.0;
@@ -7371,7 +7369,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         // Две кнопки в один ряд: включение логов и список партий.
         let log_on = self.log_enabled;
         let log_w = (left_w - 8.0) * 0.5;
-        let log_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(log_w, 30.0));
+        let log_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(log_w, 28.0));
         if chip(
             ui,
             log_btn,
@@ -7390,12 +7388,12 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
             }
         }
         let open_logs_btn =
-            Rect::from_min_size(Pos2::new(x + log_w + 8.0, ly), Vec2::new(log_w, 30.0));
+            Rect::from_min_size(Pos2::new(x + log_w + 8.0, ly), Vec2::new(log_w, 28.0));
         if chip(ui, open_logs_btn, i18n::tr("Открыть логи"), false, &pal) {
             self.open_logs();
         }
         ly += 38.0;
-        let report_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 30.0));
+        let report_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         if chip(ui, report_btn, i18n::tr("Сообщить о проблеме"), false, &pal) {
             self.open_report();
         }
@@ -7417,7 +7415,7 @@ group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
         // Пульсация — такой же компактной галкой, как «Взятие: да»
         // и прочие переключатели в правой колонке.
         ly += 20.0;
-        let pulse_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 30.0));
+        let pulse_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         if chip(
             ui,
             pulse_btn,
@@ -7456,8 +7454,7 @@ group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
             font_btn,
             &font_label,
             false,
-            &pal,
-            11.5,
+            &pal,12.0,
         ) {
             if !self.font_faces.is_empty() {
                 self.font_index = (self.font_index + 1) % self.font_faces.len();
@@ -7567,8 +7564,7 @@ group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
             painter,
             Pos2::new(track.right() + 10.0, track.center().y - 8.0),
             Align2::LEFT_TOP,
-            format!("{:.2} с", self.game.move_anim_secs),
-            11.5,
+            format!("{:.2} с", self.game.move_anim_secs),12.0,
             alpha(pal.text, 0.95),
         );
         ly += 30.0;
@@ -7657,7 +7653,7 @@ group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
             CapturedView::BlackLeft => i18n::tr("Срублено: чёрные слева"),
             CapturedView::Hidden => i18n::tr("Срублено: нет"),
         };
-        let capt_chip = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 30.0));
+        let capt_chip = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         if chip(
             ui,
             capt_chip,
@@ -7688,7 +7684,7 @@ group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
         {
             let rect = Rect::from_min_size(
                 Pos2::new(right_x + i as f32 * (nature_w + 6.0), ry),
-                Vec2::new(nature_w, 30.0),
+                Vec2::new(nature_w, 28.0),
             );
             let label = match nature {
                 Nature::Hybrid => i18n::tr("Сумерки"),
@@ -7727,8 +7723,7 @@ group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
             painter,
             Pos2::new(right_x, ry),
             nature_hint,
-            right_w,
-            10.5,
+            right_w,11.0,
             alpha(pal.text_dim, 0.95),
         );
         ry += 26.0;
@@ -7854,8 +7849,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     painter,
                     Pos2::new(right_x, ry),
                     phase_label,
-                    right_w,
-                    10.0,
+                    right_w,11.0,
                     alpha(pal.text, 0.9),
                 );
                 let fw = (right_w - 6.0 * 6.0) / 7.0;
@@ -7863,7 +7857,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 for (k, n) in [2u8, 3, 4, 5, 6, 7, 8].iter().enumerate() {
                     let chip_rect = Rect::from_min_size(
                         Pos2::new(right_x + (fw + 6.0) * k as f32, ry + 15.0),
-                        Vec2::new(fw, 26.0),
+                        Vec2::new(fw, 28.0),
                     );
                     let label = format!("{n}");
                     if phase_ok {
@@ -7991,8 +7985,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     painter,
                     Pos2::new(right_x, ry),
                     "Каждая смена случайна; следующий интервал отличается.",
-                    right_w,
-                    10.0,
+                    right_w,11.0,
                     alpha(pal.text_dim, 0.88),
                 );
                 ry += 25.0;
@@ -8356,7 +8349,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         );
         let copy_btn = Rect::from_min_size(
             Pos2::new(code_box.right() - 28.0, code_box.top() + 2.0),
-            Vec2::new(26.0, 26.0),
+            Vec2::new(26.0, 28.0),
         );
         let copy_resp = ui.interact(
             copy_btn,
@@ -8402,7 +8395,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 Vec2::new(apply_w, box_h),
             )
         };
-        if button(ui, apply_rect, i18n::tr("Применить"), false, &pal, 11.5) {
+        if button(ui, apply_rect, i18n::tr("Применить"), false, &pal,12.0) {
             match rulecode::decode(&self.rules_code_input) {
                 Some(rules) => {
                     // Переход в «только шашки» меняет расстановку, поэтому
@@ -8447,7 +8440,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         } else {
             "Сетевая игра: выключена"
         };
-        if button(ui, net_btn, net_label, self.net_enabled, &pal, 12.5) {
+        if button(ui, net_btn, net_label, self.net_enabled, &pal,12.0) {
             self.net_enabled = !self.net_enabled;
             if self.net_enabled {
                 // Сеть поднимается по требованию — здесь же ОС спросит
@@ -8470,10 +8463,10 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         if self.net_enabled {
             // Две настройки в один ряд: по половине ширины колонки.
             let half_chip = (right_w - 8.0) * 0.5;
-            let chat_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(half_chip, 30.0));
+            let chat_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(half_chip, 28.0));
             let side_chip = Rect::from_min_size(
                 Pos2::new(right_x + half_chip + 8.0, ry),
-                Vec2::new(half_chip, 30.0),
+                Vec2::new(half_chip, 28.0),
             );
             let label = if self.net_chat_in_pause {
                 "Чат в окне паузы: да"
@@ -8614,8 +8607,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(x, summary_y),
             &summary,
-            w,
-            12.0,
+            w,11.0,
             alpha(pal.text, 0.92),
         );
         text_fit(
@@ -8653,8 +8645,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             upd_btn,
             &upd_label,
             matches!(upd_state, updater::UpdateState::Available(_)),
-            &pal,
-            12.5,
+            &pal,12.0,
         ) {
             match self.update_state {
                 updater::UpdateState::Available(_) => updater::open_downloads(),
@@ -8667,7 +8658,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             Pos2::new(card.right() - pad - 160.0, card.bottom() - pad - 36.0),
             Vec2::new(160.0, 36.0),
         );
-        if button(ui, close, "Готово", true, &pal, 13.5) {
+        if button(ui, close, "Готово", true, &pal,12.0) {
             self.settings = false;
         }
 

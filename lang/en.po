@@ -1490,10 +1490,10 @@ msgid "сумерки (гибрид)"
 msgstr "ModeShift (hybrid)"
 
 msgid "Иконки в шашках: да"
-msgstr "Draughts icons: on"
+msgstr "Checkers icons: on"
 
 msgid "Иконки в шашках: нет"
-msgstr "Draughts icons: off"
+msgstr "Checkers icons: off"
 
 msgid "Режим игры"
 msgstr "Game mode"
@@ -1502,7 +1502,7 @@ msgid "Шахматы"
 msgstr "Chess"
 
 msgid "Шашки"
-msgstr "Draughts"
+msgstr "Checkers"
 
 msgid "Тронул — ходи: да"
 msgstr "Touch-move: on"
@@ -1532,7 +1532,7 @@ msgid "Сейчас: упрощённые шахматы XV века · прев
 msgstr "Now: simplified 15th-century chess · promotion always to a queen"
 
 msgid "Сейчас: русские шашки 8×8 · {forward}{touch}"
-msgstr "Now: Russian draughts 8×8 · {forward}{touch}"
+msgstr "Now: Russian checkers 8×8 · {forward}{touch}"
 
 msgid "бить только вперёд"
 msgstr "capture forward only"
@@ -1547,7 +1547,7 @@ msgid "Нечем ходить — поражение. В шахматах и с
 msgstr "No move means a loss. This does not apply in chess and ModeShift."
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
-msgstr "Draughts rules belong to the Draughts mode and do not apply in chess."
+msgstr "Checkers rules belong to the Checkers mode and do not apply in chess."
 
 msgid "Сумерки"
 msgstr "ModeShift"
@@ -1568,7 +1568,7 @@ msgid "Превращение в бою завершает ход: дошла д
 msgstr "Promotion during a capture ends the move: reaching the last row makes a king."
 
 msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
-msgstr "Draughts rules: men move forward only, capture in any direction, kings fly."
+msgstr "Checkers rules: men move forward only, capture in any direction, kings fly."
 
 msgid "Правила игры в шахматы: мат, пат и превращение с выбором фигуры, без рокировки и взятия на проходе."
 msgstr "Chess rules: mate, stalemate and promotion with a piece choice; no castling or en passant."
@@ -1586,7 +1586,7 @@ msgid "КОГДА ФИГУРЫ — ШАХМАТЫ\n"
 msgstr "WHEN PIECES ARE CHESS\n"
 
 msgid "КОГДА ФИГУРЫ — ШАШКИ\n"
-msgstr "WHEN PIECES ARE DRAUGHTS\n"
+msgstr "WHEN PIECES ARE CHECKERS\n"
 
 msgid "СУМЕРКИ\n"
 msgstr "MODESHIFT\n"
@@ -1601,7 +1601,7 @@ msgid "КОГДА ФИГУРЫ — ШАХМАТЫ"
 msgstr "WHEN PIECES ARE CHESS"
 
 msgid "КОГДА ФИГУРЫ — ШАШКИ"
-msgstr "WHEN PIECES ARE DRAUGHTS"
+msgstr "WHEN PIECES ARE CHECKERS"
 
 msgid "(дамка)"
 msgstr "(king)"
@@ -1703,7 +1703,7 @@ msgid "сумерки"
 msgstr "ModeShift"
 
 msgid "Русские шашки 8×8"
-msgstr "Russian draughts 8×8"
+msgstr "Russian checkers 8×8"
 
 msgid "только шахматы · упрощённые XV века"
 msgstr "chess only · simplified 15th century"
@@ -1796,10 +1796,10 @@ msgid "как думаешь, что лучше — развивать коня 
 msgstr "what do you think — develop the knight or push the pawn on the queenside?"
 
 msgid "Простые шашки бьют только вперёд — вариант классических шашек."
-msgstr "Men capture forward only — a classic draughts variant."
+msgstr "Men capture forward only — a classic checkers variant."
 
 msgid "Простые шашки бьют и вперёд, и назад — как в русских шашках."
-msgstr "Men capture forward and backward — as in Russian draughts."
+msgstr "Men capture forward and backward — as in Russian checkers."
 
 msgid "сетевой режим выключен"
 msgstr "network mode is off"
@@ -1820,13 +1820,13 @@ msgid "текст не влез: «{s}»"
 msgstr "text does not fit: “{s}”"
 
 msgid "Король в шашечной фазе — шашка с короной, которая ходит как дамка: по всей диагонали на любое расстояние. Это его главная опасность и главное преимущество."
-msgstr "In the draughts phase the king is a crowned piece that moves like a flying king: along the whole diagonal. That is both its greatest danger and its greatest strength."
+msgstr "In the checkers phase the king is a crowned piece that moves like a flying king: along the whole diagonal. That is both its greatest danger and its greatest strength."
 
 msgid "Бьёт как дамка — через фигуру на любое свободное поле за ней. Его самого можно взять: прыжком или касанием, если он на краю — это сразу поражение."
 msgstr "It captures like a flying king — over a piece to any free square behind it. It can be captured itself: by a jump, or by contact if it stands on the edge — an instant loss."
 
 msgid "демо: иконки шашек"
-msgstr "demo: draughts icons"
+msgstr "demo: checkers icons"
 
 msgid "демо: ничья «король против короля»"
 msgstr "demo: “king vs king” draw"
@@ -1844,7 +1844,7 @@ msgid "скорость: {fps} кадров в секунду"
 msgstr "speed: {fps} frames per second"
 
 msgid "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы."
-msgstr "In draughts the king moves like a flying king but can be taken — protect it until chess returns."
+msgstr "In checkers the king moves like a flying king but can be taken — protect it until chess returns."
 
 msgid "без смены природы, без рокировки и взятия на проходе."
 msgstr "no nature change, no castling or en passant."

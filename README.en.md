@@ -129,7 +129,7 @@ The mode is chosen in Settings, right column — "Game mode", three buttons:
 - **Simplified 15th-century chess** — 8×8 chess without nature changes; win by
   mate or stalemate, pawn promotion with a piece choice (default). No castling
   and no en passant — see below.
-- **Classic Russian draughts 8×8** — its own 12×12 setup on dark squares. Men
+- **Classic Russian checkers 8×8** — its own 12×12 setup on dark squares. Men
   move forward only, capture in any direction, kings fly, capturing is
   compulsory, "Chain: any" by default. Promotion during a capture ends the move,
   and having no move means a loss. Draws: 15 moves without captures, threefold
@@ -143,13 +143,13 @@ Modes share a few options:
 
 - **Touch-move** — the tournament input rule: a selected piece cannot be
   deselected while it has legal moves. Works in all three modes, off by default.
-- **Capture forward only** (draughts) — a variant instead of Russian rules: men
+- **Capture forward only** (checkers) — a variant instead of Russian rules: men
   capture forward only. Off by default.
 - **King escapes capture**, **Kings: all pieces** — twilight rules, inactive in
   the classic modes.
 
-The guide (`H`) has the sections **Rules · ModeShift · Chess · Draughts**: the
-twilight section demonstrates nature changes and the king, the draughts section
+The guide (`H`) has the sections **Rules · ModeShift · Chess · Checkers**: the
+twilight section demonstrates nature changes and the king, the checkers section
 shows capture chains and crowning.
 
 ### Simplified 15th-century chess (no castling, no en passant)

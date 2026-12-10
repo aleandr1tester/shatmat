@@ -188,7 +188,7 @@ fn check_docs(root: &Path, errors: &mut Vec<String>) {
         (
             &readme_en,
             "README.en.md",
-            vec!["ModeShift", "Simplified 15th-century chess", "Russian draughts 8×8", "Rules code"],
+            vec!["ModeShift", "Simplified 15th-century chess", "Russian checkers 8×8", "Rules code"],
         ),
     ] {
         for c in checks {

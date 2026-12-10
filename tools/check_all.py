@@ -82,7 +82,7 @@ def check_docs():
     for s in ("Сумерки", "Упрощённые шахматы XV века", "Русские шашки 8×8", "Код правил"):
         if s not in ru:
             errors.append("README.md: нет «%s»" % s)
-    for s in ("ModeShift", "Simplified 15th-century chess", "Russian draughts 8×8", "Rules code"):
+    for s in ("ModeShift", "Simplified 15th-century chess", "Russian checkers 8×8", "Rules code"):
         if s not in en:
             errors.append("README.en.md: нет «%s»" % s)
     if "ModeShift" not in read("docs/GLOSSARY.md"):

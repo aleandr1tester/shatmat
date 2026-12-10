@@ -45,8 +45,6 @@ mod imp {
     static TRACK: AtomicUsize = AtomicUsize::new(0);
     /// Очередь в поток музыки: кадр не должен ждать MCI.
     static JOBS: OnceLock<Mutex<Sender<Job>>> = OnceLock::new();
-    /// Команда уже в работе: не ставим новую, пока поток не ответил.
-    static PENDING: AtomicBool = AtomicBool::new(false);
     /// Когда MCI не смог открыть ни одного трека: не спамим его каждые 400 мс.
     static FAILED_AT: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
     /// Громкость музыки, проценты 0..100 (MCI ждёт 0..1000).

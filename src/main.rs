@@ -8095,15 +8095,9 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         ry += 15.0;
         let mandatory = self.game.mandatory_capture;
         let crown = self.game.crown_non_pawns;
-        let icons = self.show_checker_icons;
-        let cw = (right_w - 16.0) / 3.0;
         let capture_chip = Rect::from_min_size(
             Pos2::new(right_x, ry),
             Vec2::new((right_w - 8.0) * 0.5, 28.0),
-        );
-        let icons_chip = Rect::from_min_size(
-            Pos2::new(right_x + cw + 8.0, ry),
-            Vec2::new(cw, 28.0),
         );
         let crown_chip = Rect::from_min_size(
             Pos2::new(right_x + (right_w - 8.0) * 0.5 + 8.0, ry),
@@ -11691,8 +11685,6 @@ fn lerp_pos(a: Pos2, b: Pos2, t: f32) -> Pos2 {
     Pos2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
 }
 
-/// Текст с переносом по ширине; возвращает высоту, чтобы вызывающий код
-/// мог сдвинуть следующий блок.
 // Аудит раскладки для `tools/check_all.py`: ловит наложения кнопок друг на
 // друга и текст, который не влез даже минимальным шрифтом. Включается, когда
 // задан SHATMAT_AUDIT_DIR, иначе ничего не стоит.
@@ -11752,6 +11744,8 @@ fn audit_dump() -> Vec<String> {
     AUDIT_LAST.with(|l| l.borrow().clone())
 }
 
+/// Текст с переносом по ширине; возвращает высоту, чтобы вызывающий код
+/// мог сдвинуть следующий блок.
 fn wrapped_text(
     painter: &egui::Painter,
     pos: Pos2,

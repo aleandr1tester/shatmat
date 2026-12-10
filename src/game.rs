@@ -36,9 +36,6 @@ pub const MIN_AUTO_SECS: f32 = 10.0;
 pub const MIN_MOVE_SECS: f32 = 10.0;
 pub const MAX_MOVE_SECS: f32 = 180.0;
 pub const DEFAULT_MOVE_SECS: f32 = 60.0;
-/// Последние секунды перед сменой: если игрок взял фигуру, таймер ждёт,
-/// чтобы ход успел завершиться и его результат был виден до смены игры.
-pub const GRACE_SECS: f32 = 5.0;
 /// Пауза после хода перед появлением сумерек в режиме «по ходам»:
 /// игрок успевает увидеть результат хода.
 pub const MOVE_TWILIGHT_PAUSE: f32 = 2.0;
@@ -202,15 +199,6 @@ impl Nature {
             Nature::Hybrid => None,
             Nature::Chess => Some(Phase::Chess),
             Nature::Checkers => Some(Phase::Checkers),
-        }
-    }
-
-    /// Подпись для панели: заголовок природы.
-    pub fn label_ru(self) -> &'static str {
-        match self {
-            Nature::Hybrid => crate::i18n::tr("СУМЕРКИ"),
-            Nature::Chess => crate::i18n::tr("ШАХМАТЫ"),
-            Nature::Checkers => crate::i18n::tr("ШАШКИ"),
         }
     }
 
@@ -719,34 +707,6 @@ impl Game {
             .count()
     }
 
-    /// Полуходы без взятий и без хода пешкой — правило 50 ходов.
-    pub fn chess_quiet_plies(&self) -> usize {
-        self.history
-            .iter()
-            .rev()
-            .take_while(|m| m.captured.is_none() && m.kind != Kind::Pawn)
-            .count()
-    }
-
-    /// Недостаточный материал: король против короля или король с одной
-    /// лёгкой фигурой против короля — такие позиции не выигрываются.
-    pub fn insufficient_material(&self) -> bool {
-        let mut minors = 0;
-        for row in &self.board {
-            for cell in row {
-                let Some(p) = cell else { continue };
-                match p.kind {
-                    Kind::King => {}
-                    Kind::Pawn | Kind::Rook | Kind::Queen => return false,
-                    Kind::Bishop | Kind::Knight => minors += 1,
-                }
-            }
-        }
-        // Считаем только фигуры без королей: двух лёгких на одной стороне
-        // достаточно для мата, но мы упрощаем до «одна лёгкая на доске».
-        minors <= 1
-    }
-
     /// Полуходы, где не было взятий и двигались только дамки.
     ///
     /// Русские шашки: 15 ходов каждой стороны без взятий и без хода простой
@@ -913,14 +873,6 @@ impl Game {
     }
 
     /// Остаток таймера текущего режима: фаза по времени или часы хода.
-    pub fn active_left(&self) -> f32 {
-        if self.twilight_by_moves {
-            self.move_left
-        } else {
-            self.phase_left
-        }
-    }
-
     /// Игрок держит фигуру в последние 5 секунд до смены — таймер замирает,
     /// чтобы ход успел завершиться и его результат был виден до смены игры.
     pub fn grace_hold(&self) -> bool {

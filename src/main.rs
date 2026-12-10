@@ -7087,23 +7087,18 @@ net_host_black={}
     // Вариант E: смысловые акценты, только в сумерках. Цвет говорит, чей это
     // параметр: золото — шахматы, бирюза — шашки, смешанный — общее.
     let mut pal = pal;
-    let chess_acc = if light_accent() {
-        LIGHT_ACCENT
-    } else {
-        Palette::chess().accent
-    };
-    let check_acc = if light_accent() {
-        LIGHT_ACCENT
-    } else {
-        Palette::checkers().accent
-    };
-    let shared_acc = if light_accent() {
+    // Светло-серый вариант — только для настроек сумерек и только для общих
+    // опций: шахматные остаются золотыми, шашечные — бирюзовыми, как раньше.
+    let light = light_accent() && self.game.nature == Nature::Hybrid;
+    let chess_acc = Palette::chess().accent;
+    let check_acc = Palette::checkers().accent;
+    let shared_acc = if light {
         LIGHT_ACCENT
     } else {
         art::mix(chess_acc, check_acc, 0.5)
     };
-    if light_accent() {
-        pal.accent = LIGHT_ACCENT;
+    if light {
+        pal.accent = shared_acc;
     } else if self.game.nature == Nature::Hybrid {
         pal.accent = shared_acc;
     }

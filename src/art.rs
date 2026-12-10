@@ -30,9 +30,6 @@ pub struct Palette {
     pub bg_top: Color32,
     pub bg_bottom: Color32,
     pub accent: Color32,
-    /// Второй акцент: контуры и обводки. По умолчанию совпадает с `accent`,
-    /// а в сумерках отличается — золотой текст и голубой контур (вариант D).
-    pub accent2: Color32,
     pub square_light: Color32,
     pub square_dark: Color32,
     pub frame: Color32,
@@ -52,7 +49,6 @@ impl Palette {
             bg_top: Color32::from_rgb(13, 13, 22),
             bg_bottom: Color32::from_rgb(30, 19, 31),
             accent: Color32::from_rgb(232, 179, 106),
-            accent2: Color32::from_rgb(232, 179, 106),
             square_light: Color32::from_rgb(233, 219, 195),
             square_dark: Color32::from_rgb(122, 90, 72),
             frame: Color32::from_rgb(21, 19, 33),
@@ -72,7 +68,6 @@ impl Palette {
             bg_top: Color32::from_rgb(10, 16, 24),
             bg_bottom: Color32::from_rgb(15, 30, 38),
             accent: Color32::from_rgb(111, 217, 229),
-            accent2: Color32::from_rgb(111, 217, 229),
             square_light: Color32::from_rgb(206, 214, 229),
             square_dark: Color32::from_rgb(72, 84, 112),
             frame: Color32::from_rgb(13, 22, 30),
@@ -120,7 +115,6 @@ pub fn blend(a: Palette, b: Palette, t: f32) -> Palette {
         bg_top: mix(a.bg_top, b.bg_top, t),
         bg_bottom: mix(a.bg_bottom, b.bg_bottom, t),
         accent: mix(a.accent, b.accent, t),
-        accent2: mix(a.accent2, b.accent2, t),
         square_light: mix(a.square_light, b.square_light, t),
         square_dark: mix(a.square_dark, b.square_dark, t),
         frame: mix(a.frame, b.frame, t),
@@ -657,7 +651,6 @@ pub fn draw_piece_glow(
     } else {
         // У шахматной фигуры контур повторяет её силуэт.
         let pal = Palette {
-            accent2: color,
             bg_top: color,
             bg_bottom: color,
             accent: color,

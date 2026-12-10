@@ -7118,12 +7118,14 @@ net_host_black={}
         let pal = Palette::for_phase(self.game.phase);
     // Сумерки — смешение стилей: акцент берём у шашек (голубой),
     // а не золотой шахматный. В одной игре цвета остаются родные.
-    // Вариант D: текст золотой (шахматы), контуры и обводки — голубые (шашки).
-    // Так настройки показывают смешение двух стилей.
+    // Вариант E: смысловые акценты, только в сумерках. Цвет говорит, чей это
+    // параметр: золото — шахматы, бирюза — шашки, смешанный — общее.
     let mut pal = pal;
+    let chess_acc = Palette::chess().accent;
+    let check_acc = Palette::checkers().accent;
+    let shared_acc = art::mix(chess_acc, check_acc, 0.5);
     if self.game.nature == Nature::Hybrid {
-        pal.accent = Palette::chess().accent;
-        pal.accent2 = Palette::checkers().accent;
+        pal.accent = shared_acc;
     }
         rr(
             painter,
@@ -7680,7 +7682,17 @@ group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
                 Nature::Chess => i18n::tr("Шахматы"),
                 Nature::Checkers => i18n::tr("Шашки"),
             };
-            if chip(ui, rect, label, self.game.nature == *nature, &pal)
+            // В сумерках подписи режимов окрашены по смыслу: золото у шахмат,
+            // бирюза у шашек, смешанный у сумерек.
+            let mut chip_pal = pal;
+            if self.game.nature == Nature::Hybrid {
+                chip_pal.accent = match nature {
+                    Nature::Hybrid => shared_acc,
+                    Nature::Chess => chess_acc,
+                    Nature::Checkers => check_acc,
+                };
+            }
+            if chip(ui, rect, label, self.game.nature == *nature, &chip_pal)
                 && self.game.nature != *nature
             {
                 // Смена режима меняет и расстановку: классические шашки
@@ -7726,6 +7738,9 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         let phase_ok = nature == Nature::Hybrid;
         let chess_ok = nature != Nature::Checkers;
         let checkers_ok = nature != Nature::Chess;
+        if self.game.nature == Nature::Hybrid {
+            pal.accent = chess_acc;
+        }
         text(
             painter,
             Pos2::new(right_x, ry),
@@ -7754,6 +7769,9 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         }
         ry += 36.0;
 
+        if self.game.nature == Nature::Hybrid {
+            pal.accent = shared_acc;
+        }
         text(
             painter,
             Pos2::new(right_x, ry),
@@ -7813,6 +7831,12 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             // Длина фазы — отдельно для шахмат и шашек: на короткой фазе
             // не успеваешь перестроить фигуры под следующий режим.
             for (phase_label, phase) in [("шахматы", Phase::Chess), ("шашки", Phase::Checkers)] {
+                if self.game.nature == Nature::Hybrid {
+                    pal.accent = match phase {
+                        Phase::Chess => chess_acc,
+                        Phase::Checkers => check_acc,
+                    };
+                }
                 text_fit(
                     painter,
                     Pos2::new(right_x, ry),
@@ -7838,6 +7862,9 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     }
                 }
                 ry += 15.0 + 26.0 + 8.0;
+            }
+            if self.game.nature == Nature::Hybrid {
+                pal.accent = shared_acc;
             }
             if !phase_ok {
             // Одни шахматы или одни шашки: таймер можно включить.
@@ -8009,6 +8036,9 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             }
         }
 
+        if self.game.nature == Nature::Hybrid {
+            pal.accent = check_acc;
+        }
         text(
             painter,
             Pos2::new(right_x, ry),
@@ -8510,6 +8540,9 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         } else {
             (columns_end + 16.0).max(card.bottom() - 132.0)
         };
+        if self.game.nature == Nature::Hybrid {
+            pal.accent = shared_acc;
+        }
         let summary = if self.game.nature != Nature::Hybrid {
             // В классических режимах ни фаз, ни часов хода нет: пишем о режиме.
             match self.game.nature {
@@ -12502,7 +12535,7 @@ fn chip(ui: &mut egui::Ui, rect: Rect, label: &str, selected: bool, pal: &Palett
     let resp = ui.interact(rect, id, Sense::click());
     let hovered = resp.hovered();
     let (bg, fg, stroke) = if selected {
-        (alpha(pal.accent2, 0.16), pal.accent, Stroke::new(1.0_f32, alpha(pal.accent2, 0.6)))
+        (alpha(pal.accent, 0.16), pal.accent, Stroke::new(1.0_f32, alpha(pal.accent, 0.6)))
     } else if hovered {
         (alpha(Color32::WHITE, 0.08), pal.text, Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)))
     } else {

@@ -1504,9 +1504,6 @@ msgstr "Satranç"
 msgid "Шашки"
 msgstr "Dama"
 
-msgid "Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают."
-msgstr "Rus daması (8×8): basit taşlar ileri gider, her yöne alır, damalar uçar."
-
 msgid "Тронул — ходи: да"
 msgstr "Dokun-oyna: açık"
 
@@ -1863,3 +1860,13 @@ msgstr "Damada şah dama gibi gider ama alınabilir — satranca dönene kadar k
 
 msgid "без смены природы, без рокировки и взятия на проходе."
 msgstr "doğa değişimi yok, rok ve geçerken alma yok."
+
+
+msgid "простые идут вперёд, бьют в любую сторону, дамки летают."
+msgstr "basit taşlar ilerler, her yöne alır, damalar uçar."
+
+msgid "Таймер хода: да"
+msgstr "Hamle süresi: açık"
+
+msgid "Таймер хода: нет"
+msgstr "Hamle süresi: kapalı"

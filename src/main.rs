@@ -2606,6 +2606,7 @@ impl App {
         let auto_max = self.game.auto_max;
         let twilight_by_moves = self.game.twilight_by_moves;
         let move_time_limit = self.game.move_time_limit;
+        let move_timer = self.game.move_timer;
         let mandatory_capture = self.game.mandatory_capture;
         let crown_non_pawns = self.game.crown_non_pawns;
         let nature = self.game.nature;
@@ -2616,6 +2617,7 @@ impl App {
         self.game.twilight_by_moves = twilight_by_moves;
         self.game.move_time_limit = move_time_limit;
         self.game.move_left = move_time_limit;
+        self.game.move_timer = move_timer;
         self.game.mandatory_capture = mandatory_capture;
         self.game.crown_non_pawns = crown_non_pawns;
         self.game.seed_rng(random_seed());
@@ -5838,8 +5840,11 @@ impl App {
         );
         y += 34.0;
 
-        let countdown_text = if !g.twilight_on() {
-            // Природа зафиксирована: отсчитывать до смены нечего.
+        let countdown_text = if !g.twilight_on() && g.move_timer && !g.is_over() {
+            let secs = g.move_left.max(0.0).ceil() as i32;
+            format!("{}:{:02}", secs / 60, secs % 60)
+        } else if !g.twilight_on() {
+            // Природа зафиксирована, таймер выключен: отсчитывать нечего.
             String::new()
         } else if g.trans > 0.0 {
             "···".to_string()
@@ -5850,14 +5855,17 @@ impl App {
             let secs = g.phase_left.max(0.0).ceil() as i32;
             format!("{}:{:02}", secs / 60, secs % 60)
         };
-        let urgent = g.twilight_on()
-            && g.trans == 0.0
-            && !g.is_over()
+        let urgent = !g.is_over()
             && !g.paused
-            && if g.twilight_by_moves {
-                g.move_left <= 5.0
+            && if g.twilight_on() {
+                g.trans == 0.0
+                    && if g.twilight_by_moves {
+                        g.move_left <= 5.0
+                    } else {
+                        g.phase_left <= 5.0
+                    }
             } else {
-                g.phase_left <= 5.0
+                g.move_timer && g.move_left <= 5.0
             };
         let countdown_color = if urgent {
             mix(
@@ -5868,13 +5876,13 @@ impl App {
         } else {
             cur.text
         };
-        if g.twilight_on() {
+        if g.twilight_on() || (g.move_timer && !g.is_over()) {
             text(
                 painter,
                 Pos2::new(x, y),
                 Align2::LEFT_TOP,
                 countdown_text,
-                if g.twilight_by_moves { 36.0 } else { 44.0 },
+                if g.twilight_on() && !g.twilight_by_moves { 44.0 } else { 36.0 },
                 countdown_color,
             );
         } else {
@@ -6877,6 +6885,8 @@ promotion_ends={}
 \
 touch_move={}
 \
+move_timer={}
+\
 anim={}
 \
 pulse={}
@@ -6919,6 +6929,7 @@ net_host_black={}
             on(g.capture_forward_only),
             on(g.promotion_ends_chain),
             on(g.touch_move),
+        on(g.move_timer),
             g.move_anim_secs,
             on(self.pulse_on),
             self.font_index,
@@ -6992,6 +7003,7 @@ net_host_black={}
         rules.capture_forward_only = flag("capture_forward", rules.capture_forward_only);
         self.game.promotion_ends_chain = flag("promotion_ends", self.game.promotion_ends_chain);
         self.game.touch_move = flag("touch_move", self.game.touch_move);
+        self.game.move_timer = flag("move_timer", self.game.move_timer);
         rules.apply(&mut self.game);
         self.demo = lobby_demo_game(self.game.nature);
         rules.apply(&mut self.demo);
@@ -7683,7 +7695,7 @@ group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
             Nature::Hybrid => i18n::tr("Сумерки (гибрид): природа фигур меняется по ходу партии, у режима свои правила."),
             Nature::Chess => i18n::tr("без смены природы, без рокировки и взятия на проходе."),
             Nature::Checkers => {
-                i18n::tr("Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают.")
+                i18n::tr("простые идут вперёд, бьют в любую сторону, дамки летают.")
             }
         };
         text_fit(
@@ -7827,6 +7839,21 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 }
                 ry += 15.0 + 26.0 + 8.0;
             }
+            if !phase_ok {
+            // Одни шахматы или одни шашки: таймер можно включить.
+            // По умолчанию выключен — без часов партия идёт спокойнее.
+            let timer_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+            let timer_label = if self.game.move_timer {
+                i18n::tr("Таймер хода: да")
+            } else {
+                i18n::tr("Таймер хода: нет")
+            };
+            if chip(ui, timer_chip, timer_label, self.game.move_timer, &pal) {
+                self.game.move_timer = !self.game.move_timer;
+                self.game.move_left = self.game.move_time_limit;
+            }
+            ry += 34.0;
+        }
             text(
                 painter,
                 Pos2::new(right_x, ry),
@@ -7836,8 +7863,8 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 alpha(pal.text_dim, 0.75),
             );
             ry += 15.0;
-            // Время хода — понятие сумерек: в классических режимах часов нет.
-            if phase_ok {
+            // Время хода: в сумерках по ходам или в классических режимах с таймером.
+            if phase_ok || self.game.move_timer {
                 if let Some(secs) = time_slider(
                     ui,
                     painter,

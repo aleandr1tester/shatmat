@@ -1504,9 +1504,6 @@ msgstr "Chess"
 msgid "Шашки"
 msgstr "Draughts"
 
-msgid "Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают."
-msgstr "Russian draughts (8×8): men move forward, capture any way, kings fly."
-
 msgid "Тронул — ходи: да"
 msgstr "Touch-move: on"
 
@@ -1863,3 +1860,13 @@ msgstr "In draughts the king moves like a flying king but can be taken — prote
 
 msgid "без смены природы, без рокировки и взятия на проходе."
 msgstr "no nature change, no castling or en passant."
+
+
+msgid "простые идут вперёд, бьют в любую сторону, дамки летают."
+msgstr "men move forward, capture any way, kings fly."
+
+msgid "Таймер хода: да"
+msgstr "Move timer: on"
+
+msgid "Таймер хода: нет"
+msgstr "Move timer: off"

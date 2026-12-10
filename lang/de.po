@@ -1507,9 +1507,6 @@ msgstr "Schach"
 msgid "Шашки"
 msgstr "Dame"
 
-msgid "Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают."
-msgstr "Russische Dame (8×8): einfache Steine ziehen vorwärts, schlagen in jede Richtung, Damen fliegen."
-
 msgid "Тронул — ходи: да"
 msgstr "Berühren: an"
 
@@ -1866,3 +1863,13 @@ msgstr "Im Dame-Spiel zieht der König wie eine Dame, kann aber geschlagen werde
 
 msgid "без смены природы, без рокировки и взятия на проходе."
 msgstr "ohne Naturwechsel, ohne Rochade und en passant."
+
+
+msgid "простые идут вперёд, бьют в любую сторону, дамки летают."
+msgstr "einfache Steine gehen vorwärts, schlagen in jede Richtung, Damen fliegen."
+
+msgid "Таймер хода: да"
+msgstr "Zugtimer: an"
+
+msgid "Таймер хода: нет"
+msgstr "Zugtimer: aus"

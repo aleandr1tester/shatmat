@@ -419,6 +419,9 @@ pub struct Game {
     pub promotion_ends_chain: bool,
     /// «Тронул — ходи»: выбранную фигуру нельзя отменить, если у неё есть ходы.
     pub touch_move: bool,
+    /// Таймер хода в классических режимах (по умолчанию выключен):
+    /// по истечении время переходит противнику, как в сумерках по ходам.
+    pub move_timer: bool,
     /// Ключи позиций партии: нужны для правила троекратного повторения.
     /// В сетевое состояние не входят — это память конкретной стороны.
     pub position_history: Vec<u64>,
@@ -533,6 +536,7 @@ impl Game {
             no_move_loss: true,
             promotion_ends_chain: true,
             touch_move: false,
+        move_timer: false,
             position_history: Vec::new(),
             // Турнир ИИ (--arena) показал: 6/4 даёт ровный баланс цветов
             // и примерно равные доли мата и взятого короля.
@@ -1271,7 +1275,9 @@ impl Game {
     /// не нужна. Отдельно считается, сколько полных ходов осталось до смены:
     /// именно счётчик, а не время, решает, когда показать паузу.
     fn arm_move_twilight(&mut self) {
-        if self.twilight_by_moves {
+        // Отсчёт нового хода нужен и в сумерках по ходам, и в классических
+        // режимах с включённым таймером хода.
+        if self.twilight_by_moves || self.move_timer {
             self.move_left = self.move_time_limit;
         }
         if !self.twilight_on()
@@ -1912,6 +1918,35 @@ impl Game {
                         self.selected = None;
                         self.legal.clear();
                     }
+                }
+            }
+        }
+        // Классические режимы с включённым таймером хода: по истечении
+        // ход переходит противнику — ровно как в сумерках по ходам.
+        if !self.twilight_on()
+            && self.move_timer
+            && !self.paused
+            && !self.is_over()
+            && self.trans == 0.0
+            && !self.phase_hold
+            && !self.grace_hold()
+            && self.move_anim >= 1.0
+            && self.chain.is_none()
+            && self.pending_promotion.is_none()
+        {
+            self.move_left -= dt;
+            if self.move_left <= 0.0 {
+                self.move_left = 0.0;
+                self.turn = self.turn.other();
+                self.selected = None;
+                self.legal.clear();
+                self.move_left = self.move_time_limit;
+                self.refresh_status();
+                self.log.push(
+                    crate::i18n::log("— время хода истекло: ход переходит противнику").to_string(),
+                );
+                if self.log.len() > 240 {
+                    self.log.remove(0);
                 }
             }
         }

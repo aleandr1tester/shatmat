@@ -1504,9 +1504,6 @@ msgstr "Ajedrez"
 msgid "Шашки"
 msgstr "Damas"
 
-msgid "Русские шашки (8×8): простые идут вперёд, бьют в любую сторону, дамки летают."
-msgstr "Damas rusas (8×8): las simples avanzan, capturan en cualquier dirección, las damas vuelan."
-
 msgid "Тронул — ходи: да"
 msgstr "Tocar-mover: sí"
 
@@ -1863,3 +1860,13 @@ msgstr "En damas el rey mueve como dama pero puede ser comido: protégelo hasta 
 
 msgid "без смены природы, без рокировки и взятия на проходе."
 msgstr "sin cambio de naturaleza, sin enroque ni captura al paso."
+
+
+msgid "простые идут вперёд, бьют в любую сторону, дамки летают."
+msgstr "las piezas simples avanzan, comen en cualquier dirección, las damas vuelan."
+
+msgid "Таймер хода: да"
+msgstr "Temporizador: sí"
+
+msgid "Таймер хода: нет"
+msgstr "Temporizador: no"

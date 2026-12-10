@@ -8310,16 +8310,16 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         // и «Применить» — все одной высоты и в одном ритме. Если места мало,
         // кнопка уезжает под поля.
         let row_gap = 8.0;
-        let box_h = 30.0;
+        let box_h = 28.0;
         let apply_label = i18n::tr(i18n::tr("Применить"));
         let apply_w = (painter
-            .layout_no_wrap(apply_label.to_string(), FontId::proportional(11.5), pal.text)
+            .layout_no_wrap(apply_label.to_string(), FontId::proportional(12.0), pal.text)
             .size()
             .x
             + 30.0)
             .clamp(96.0, 140.0);
         let code_box_w = (painter
-            .layout_no_wrap(code.clone(), FontId::proportional(15.0), pal.accent)
+            .layout_no_wrap(code.clone(), FontId::proportional(14.0), pal.accent)
             .size()
             .x
             + 46.0)
@@ -8344,12 +8344,12 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             Pos2::new(code_box.left() + 10.0, code_box.center().y),
             Align2::LEFT_CENTER,
             &code,
-            15.0,
+            14.0,
             pal.accent,
         );
         let copy_btn = Rect::from_min_size(
-            Pos2::new(code_box.right() - 28.0, code_box.top() + 2.0),
-            Vec2::new(26.0, 28.0),
+            Pos2::new(code_box.right() - 26.0, code_box.top() + 2.0),
+            Vec2::new(24.0, 24.0),
         );
         let copy_resp = ui.interact(
             copy_btn,
@@ -8377,7 +8377,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             Stroke::new(1.0_f32, alpha(pal.text, 0.18)),
         );
         let code_field = egui::TextEdit::singleline(&mut self.rules_code_input)
-            .font(FontId::proportional(13.0))
+            .font(FontId::proportional(12.0))
             .text_color(pal.text)
             .frame(false)
             .hint_text("XXXX-XXX");

@@ -7178,7 +7178,7 @@ net_host_black={}
 group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         ly += 17.0;
         let sound_on = sound::enabled();
-        let sound_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 36.0));
+        let sound_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         if button(
             ui,
             sound_btn,
@@ -7192,7 +7192,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         ) {
             sound::set_enabled(!sound_on);
         }
-        ly += 42.0;
+        ly += 34.0;
 
         text(
             painter,
@@ -7225,7 +7225,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         ly += 15.0;
         let music_avail = music::available();
         let music_on = music::enabled();
-        let mut music_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 36.0));
+        let mut music_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         let label = if !music_avail {
             i18n::tr("Музыка: нет music/theme.wav")
         } else if music_on {
@@ -7244,13 +7244,13 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         if show_next {
             let next_btn = Rect::from_min_size(
                 Pos2::new(x + left_w - next_btn_w, ly),
-                Vec2::new(next_btn_w, 36.0),
+                Vec2::new(next_btn_w, 28.0),
             );
             if button(ui, next_btn, "⏭", false, &pal, 14.0) {
                 music::next();
             }
         }
-        ly += 40.0;
+        ly += 32.0;
         // Плейлист: сколько треков и что играет сейчас.
         if music_avail {
             let n = music::track_count();
@@ -7486,7 +7486,7 @@ group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
         if font_name.chars().count() > 28 {
             font_name = font_name.chars().take(27).collect::<String>() + "…";
         }
-        let font_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 36.0));
+        let font_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         let font_label = i18n::trf("Шрифт: {name}", &[("name", &font_name)]);
         if button(
             ui,
@@ -7500,7 +7500,7 @@ group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
                 fonts::apply(ui.ctx(), &self.font_faces, self.font_index);
             }
         }
-        ly += 42.0;
+        ly += 34.0;
         text_fit(
             painter,
             Pos2::new(x, ly),
@@ -8507,7 +8507,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         ry += 16.0;
 group_title(painter, right_x, ry, "Сеть", pal.accent);
         ry += 18.0;
-        let net_btn = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 36.0));
+        let net_btn = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
         let net_label = if self.net_enabled {
             "Сетевая игра: включена"
         } else {
@@ -8532,7 +8532,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 self.mode = Mode::Hotseat;
             }
         }
-        ry += 42.0;
+        ry += 34.0;
         if self.net_enabled {
             // Две настройки в один ряд: по половине ширины колонки.
             let half_chip = (right_w - 8.0) * 0.5;
@@ -8709,9 +8709,9 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         let upd_btn = Rect::from_min_size(
             Pos2::new(
                 card.right() - pad - 160.0 - 8.0 - 168.0,
-                card.bottom() - pad - 36.0,
+                card.bottom() - pad - 28.0,
             ),
-            Vec2::new(168.0, 36.0),
+            Vec2::new(168.0, 28.0),
         );
         if button(
             ui,
@@ -8728,8 +8728,8 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         }
 
         let close = Rect::from_min_size(
-            Pos2::new(card.right() - pad - 160.0, card.bottom() - pad - 36.0),
-            Vec2::new(160.0, 36.0),
+            Pos2::new(card.right() - pad - 160.0, card.bottom() - pad - 28.0),
+            Vec2::new(160.0, 28.0),
         );
         if button(ui, close, "Готово", true, &pal,12.0) {
             self.settings = false;

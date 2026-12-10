@@ -7584,6 +7584,9 @@ group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
         ly += 15.0;
         let half = (left_w - 8.0) * 0.5;
         let mate_chip = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(half, 28.0));
+        if self.game.nature == Nature::Hybrid {
+            pal.accent = chess_acc;
+        }
         if chip(
             ui,
             mate_chip,
@@ -7615,7 +7618,10 @@ group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
             self.mate_escape = !self.mate_escape;
         }
         ly += 32.0;
-        // Иконки в шашках — это оформление, а не правило: на игру они не влияют.
+        // Иконки в шашках — шашечная настройка, в сумерках бирюзовая.
+        if self.game.nature == Nature::Hybrid {
+            pal.accent = check_acc;
+        }
         let icons_chip = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         if chip(
             ui,
@@ -7634,6 +7640,9 @@ group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
         // Срубленные фигуры: своя подпись и отступы, чтобы строка читалась
         // отдельно от траекторий мата.
         ly += 14.0;
+        if self.game.nature == Nature::Hybrid {
+            pal.accent = shared_acc;
+        }
         text(
             painter,
             Pos2::new(x, ly),
@@ -8294,7 +8303,11 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         ry += 6.0;
         divider(painter, right_x, ry, right_w, pal.text_dim);
         ry += 16.0;
-group_title(painter, right_x, ry, "Код правил партии", pal.accent);
+        // Код правил и сеть — общие настройки: в сумерках нейтральный цвет.
+        if self.game.nature == Nature::Hybrid {
+            pal.accent = shared_acc;
+        }
+        group_title(painter, right_x, ry, "Код правил партии", pal.accent);
         ry += 18.0;
         // Код правил один и полный: 7 символов `XXXX-XXX`. Тот же код едет
         // в приглашении и пишется в логи, поэтому настройки восстанавливаются

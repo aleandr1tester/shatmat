@@ -38,4 +38,4 @@
 - `cargo test` — 128 passed.
 - `check_all` — 0 ошибок.
 
-**sha256** `ЗАМЕНИТЬ`
+**sha256** `4912F0F8122AD541128F6D967D7FEB8BFF49623F94B9BD3346AA9570393C21CA`

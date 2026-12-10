@@ -5944,6 +5944,10 @@ impl App {
                     ("mtp", if g.move_twilight_pending { "1" } else { "0" }),
                 ],
             )
+        } else if !g.twilight_on() && g.move_timer {
+            // Таймер в классическом режиме: под часами та же подпись,
+            // что в сумерках по ходам.
+            i18n::tr("ход перейдёт противнику").to_string()
         } else if !g.twilight_on() {
             String::new()
         } else if g.twilight_by_moves {

@@ -49,7 +49,8 @@ The **Settings** button in the panel:
 
 - enable or disable sounds;
 - sound source: built-in or WAV/MP3 from the `sounds` folder;
-- enable or disable music; `music/theme.wav` plays in a loop on a separate
+- enable or disable music; every `.wav`/`.mp3` in `music/` plays in a loop,
+  ordered by the number in the file name (`1.…`, `2.…`, `10.…`) on a separate
   channel and is not interrupted by move sounds. When the track ends it starts
   again automatically;
 - pawn promotion: **Always queen** (default) or **Choose piece**;
@@ -440,7 +441,8 @@ git show --stat HEAD
 - `src/i18n.rs` — interface localisation (ru, en, es, de, fr, tr).
 - `sounds/` — replaceable WAV/MP3 files: `move`, `capture`, `twilight`
   (same names, either extension).
-- `music/` — `theme.wav` for background music.
+- `music/` — background music: every `.wav`/`.mp3` in a loop, ordered by the number
+  in the file name (`1.artist-track.mp3`; `theme.wav` when nothing else).
 - `packs/` — packs: pieces, sounds and music in one set. `packs/standard` is
   the standard set ("Built-in") and the template for your own pack (see
   `packs/README.txt`).

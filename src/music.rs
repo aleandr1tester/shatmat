@@ -1,20 +1,22 @@
 //! Фоновая музыка.
 //!
 //! Играет через MCI отдельным каналом, поэтому короткие звуки ходов её не
-//! останавливают. Файл: `music/theme.wav` рядом с программой; для паков
-//! каталог подменяется через `set_music_root`.
+//! останавливают. Треки берутся из `music` рядом с программой (папка пака
+//! подменяется через `set_music_root`): проигрывается весь список по кругу,
+//! порядок — по имени файла с учётом чисел, чтобы `1.…`, `2.…`, `10.…`
+//! шли по возрастанию, а не по алфавиту.
 //!
 //! Важно: waveaudio-драйвер MCI не понимает `play ... repeat` — команда
 //! возвращает ошибку 259 и музыка вообще не стартует. Поэтому включаем
-//! обычный `play`, а когда трек заканчивается, `tick` запускает его снова.
+//! обычный `play`, а когда трек заканчивается, `tick` открывает следующий.
 //!
 //! Все вызовы WinMM обёрнуты в `imp`: на не-Windows остаются заглушки,
 //! чтобы остальной код не обрастал `cfg`.
 
 #[cfg(windows)]
 mod imp {
-    use std::path::PathBuf;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Mutex, OnceLock};
     use std::time::{Duration, Instant};
 
@@ -32,6 +34,10 @@ mod imp {
     /// Каталог музыки выбранного пака (None — стандартная папка music).
     static MUSIC_ROOT: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
     static LAST_TICK: OnceLock<Mutex<Instant>> = OnceLock::new();
+    /// Плейлист и номер текущего трека: список пересобирается при включении
+    /// музыки и смене пака, номер просто идёт по кругу.
+    static PLAYLIST: OnceLock<Mutex<Vec<PathBuf>>> = OnceLock::new();
+    static TRACK: AtomicUsize = AtomicUsize::new(0);
 
     /// Строка команды в UTF-16 с завершающим нулём — формат WinAPI.
     fn wide(cmd: &str) -> Vec<u16> {
@@ -75,7 +81,7 @@ mod imp {
         String::from_utf16_lossy(&buf[..len])
     }
 
-    /// Каталоги, где ищется `theme.wav`, в порядке приоритета: каталог пака,
+    /// Каталоги, где ищется музыка, в порядке приоритета: каталог пака,
     /// папка рядом с exe, затем относительная `music` (запуск из каталога
     /// проекта при разработке).
     fn music_dirs() -> Vec<PathBuf> {
@@ -97,24 +103,134 @@ mod imp {
         dirs
     }
 
-    /// Первый существующий `theme.wav` из списка каталогов.
-    fn music_path() -> Option<PathBuf> {
-        music_dirs()
-            .into_iter()
-            .map(|d| d.join("theme.wav"))
-            .find(|p| p.is_file())
+    /// Естественное сравнение имён: `2` идёт раньше `10`, а `1.автор` — раньше
+    /// `2.автор`. Сравниваем кусками: числа — как числа, текст — без регистра.
+    pub(crate) fn natural_key(a: &str) -> Vec<(u8, u64, String)> {
+        let mut key = Vec::new();
+        let mut chars = a.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c.is_ascii_digit() {
+                let mut n = c.to_digit(10).unwrap() as u64;
+                while let Some(d) = chars.peek().and_then(|x| x.to_digit(10)) {
+                    n = n.saturating_mul(10).saturating_add(d as u64);
+                    chars.next();
+                }
+                key.push((0, n, String::new()));
+            } else {
+                let mut s = String::new();
+                s.push(c.to_ascii_lowercase());
+                while let Some(x) = chars.peek() {
+                    if x.is_ascii_digit() {
+                        break;
+                    }
+                    s.push(x.to_ascii_lowercase());
+                    chars.next();
+                }
+                key.push((1, 0, s));
+            }
+        }
+        key
     }
 
-    /// Есть ли вообще файл музыки: если нет, кнопка в настройках не нужна.
+    fn is_track(path: &Path) -> bool {
+        matches!(
+            path.extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.to_ascii_lowercase())
+                .as_deref(),
+            Some("wav") | Some("mp3")
+        )
+    }
+
+    /// Первый каталог, в котором вообще есть музыка.
+    fn music_dir() -> Option<PathBuf> {
+        music_dirs().into_iter().find(|d| {
+            std::fs::read_dir(d)
+                .map(|rd| rd.flatten().any(|e| is_track(&e.path())))
+                .unwrap_or(false)
+        })
+    }
+
+    /// Плейлист: сначала файлы вида `1.…`, `2.…` по возрастанию, затем
+    /// остальные по естественному порядку. Старый `theme.wav` тоже попадает
+    /// в список — отдельного «специального» трека больше нет.
+    fn build_playlist() -> Vec<PathBuf> {
+        let Some(dir) = music_dir() else {
+            return Vec::new();
+        };
+        let mut tracks: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_file() && is_track(p))
+                    .collect()
+            })
+            .unwrap_or_default();
+        tracks.sort_by(|a, b| {
+            let an = a
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let bn = b
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            natural_key(&an).cmp(&natural_key(&bn))
+        });
+        tracks
+    }
+
+    fn playlist() -> &'static Mutex<Vec<PathBuf>> {
+        PLAYLIST.get_or_init(|| Mutex::new(Vec::new()))
+    }
+
+    /// Открывает и запускает трек по номеру. Расширение подсказывает MCI
+    /// устройство: wav — waveaudio, mp3 — mpegvideo.
+    fn play_track(index: usize) {
+        let path = {
+            let Ok(list) = playlist().lock() else {
+                return;
+            };
+            match list.get(index) {
+                Some(p) => p.clone(),
+                None => return,
+            }
+        };
+        send("stop shatmat_music");
+        send("close shatmat_music");
+        let device = match path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .as_deref()
+        {
+            Some("mp3") => "mpegvideo",
+            _ => "waveaudio",
+        };
+        let path = path.to_string_lossy().replace('"', "");
+        send(&format!(
+            "open \"{}\" type {} alias shatmat_music",
+            path, device
+        ));
+        send("setaudio shatmat_music volume to 260");
+        // Без repeat: waveaudio не поддерживает этот параметр.
+        send("play shatmat_music from 0");
+        let last = LAST_TICK.get_or_init(|| Mutex::new(Instant::now()));
+        if let Ok(mut t) = last.lock() {
+            *t = Instant::now();
+        }
+    }
+
+    /// Есть ли вообще музыка: если нет, кнопка в настройках не нужна.
     pub fn available() -> bool {
-        music_path().is_some()
+        music_dir().is_some()
     }
 
     /// Переключить музыку на пак. None — обычная папка music.
     ///
-    /// Если музыка играет, трек перезапускается из нового каталога: MCI
-    /// не умеет менять файл у уже открытого псевдонима, поэтому канал
-    /// закрывается и открывается заново.
+    /// Если музыка играет, плейлист пересобирается и трек запускается из
+    /// нового каталога: MCI не умеет менять файл у уже открытого псевдонима,
+    /// поэтому канал закрывается и открывается заново.
     pub fn set_music_root(dir: Option<PathBuf>) {
         let cell = MUSIC_ROOT.get_or_init(|| Mutex::new(None));
         if let Ok(mut guard) = cell.lock() {
@@ -132,12 +248,7 @@ mod imp {
         ENABLED.load(Ordering::Relaxed)
     }
 
-    /// Включает или выключает музыку.
-    ///
-    /// Канал MCI пересоздаётся при каждом включении: сначала `stop` и
-    /// `close` (на случай, если играет), затем `open` под псевдонимом
-    /// `shatmat_music`, громкость 260 и `play` с начала. Кавычки из пути
-    /// убираются: MCI не умеет экранировать их внутри строки команды.
+    /// Включает или выключает музыку и запускает плейлист с первого трека.
     pub fn set_enabled(on: bool) {
         ENABLED.store(on, Ordering::Relaxed);
         send("stop shatmat_music");
@@ -145,24 +256,18 @@ mod imp {
         if !on {
             return;
         }
-        let Some(path) = music_path() else {
+        let tracks = build_playlist();
+        if tracks.is_empty() {
             return;
-        };
-        let path = path.to_string_lossy().replace('"', "");
-        send(&format!(
-            "open \"{}\" type waveaudio alias shatmat_music",
-            path
-        ));
-        send("setaudio shatmat_music volume to 260");
-        // Без repeat: waveaudio не поддерживает этот параметр.
-        send("play shatmat_music from 0");
-        let last = LAST_TICK.get_or_init(|| Mutex::new(Instant::now()));
-        if let Ok(mut t) = last.lock() {
-            *t = Instant::now();
         }
+        if let Ok(mut list) = playlist().lock() {
+            *list = tracks;
+        }
+        TRACK.store(0, Ordering::Relaxed);
+        play_track(0);
     }
 
-    /// Вызывается из кадра: когда трек закончился, запускает его заново.
+    /// Вызывается из кадра: когда трек закончился, запускает следующий.
     ///
     /// Опрос состояния стоит вызова WinAPI, поэтому он ограничен: не чаще
     /// раза в 400 мс. Для трека длиной в минуты такая задержка на стыке
@@ -181,7 +286,13 @@ mod imp {
         *guard = Instant::now();
         let mode = query("status shatmat_music mode");
         if mode == "stopped" {
-            send("play shatmat_music from 0");
+            let len = playlist().lock().map(|l| l.len()).unwrap_or(0);
+            if len == 0 {
+                return;
+            }
+            let next = (TRACK.load(Ordering::Relaxed) + 1) % len;
+            TRACK.store(next, Ordering::Relaxed);
+            play_track(next);
         }
     }
 }
@@ -208,3 +319,28 @@ pub fn set_enabled(_on: bool) {}
 /// Перезапуск трека не нужен: музыки нет.
 #[cfg(not(windows))]
 pub fn tick() {}
+
+#[cfg(test)]
+mod tests {
+    /// Порядок файлов: числа сравниваются как числа, текст — без регистра.
+    #[cfg(windows)]
+    #[test]
+    fn playlist_order_is_natural() {
+        let mut names = vec![
+            "10.автор-трек.mp3",
+            "2.автор-трек.mp3",
+            "1.автор-трек.mp3",
+            "theme.wav",
+        ];
+        names.sort_by(|a, b| super::imp::natural_key(a).cmp(&super::imp::natural_key(b)));
+        assert_eq!(
+            names,
+            vec![
+                "1.автор-трек.mp3",
+                "2.автор-трек.mp3",
+                "10.автор-трек.mp3",
+                "theme.wav",
+            ]
+        );
+    }
+}

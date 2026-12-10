@@ -367,7 +367,13 @@ fn main() -> eframe::Result<()> {
         .with_min_inner_size([900.0, 620.0]);
 
     if shot_mode {
-        viewport = viewport.with_active(false);
+        // Снимки делаются без окна на экране: тесты и сайт не должны мешать
+        // работе. Окно уводим далеко за пределы любого монитора (в том числе
+        // левого), убираем с панели задач и не выводим поверх других окон.
+        viewport = viewport
+            .with_active(false)
+            .with_taskbar(false)
+            .with_position([-20000.0, -20000.0]);
         #[cfg(target_os = "windows")]
         {
             viewport = viewport.with_window_level(egui::WindowLevel::AlwaysOnBottom);
@@ -392,11 +398,16 @@ fn main() -> eframe::Result<()> {
     }
 
     logging::startup("рендерер: OpenGL");
-    let native = eframe::NativeOptions {
+    let mut native = eframe::NativeOptions {
         viewport,
         run_and_return: true,
         ..Default::default()
     };
+    // Снимок не показывается на экране: вертикальная синхронизация только
+    // тормозит прогон, а картинке она не нужна.
+    if shot_mode {
+        native.vsync = false;
+    }
 
     #[cfg(target_os = "macos")]
     let native = {
@@ -7087,9 +7098,10 @@ net_host_black={}
     // Вариант E: смысловые акценты, только в сумерках. Цвет говорит, чей это
     // параметр: золото — шахматы, бирюза — шашки, смешанный — общее.
     let mut pal = pal;
-    // Светло-серый вариант — только для настроек сумерек и только для общих
-    // опций: шахматные остаются золотыми, шашечные — бирюзовыми, как раньше.
-    let light = light_accent() && self.game.nature == Nature::Hybrid;
+    // В сумерках общие настройки — светло-серые, а шахматные остаются
+    // золотыми и шашечные — бирюзовыми: цвет по-прежнему говорит, чей это
+    // параметр. В режимах одной игры палитра не меняется.
+    let light = self.game.nature == Nature::Hybrid;
     let chess_acc = Palette::chess().accent;
     let check_acc = Palette::checkers().accent;
     let shared_acc = if light {
@@ -12372,18 +12384,8 @@ fn button(
     button_resp(ui, rect, label, accent, pal, font, "").clicked()
 }
 
-/// Светло-серый акцент: эксперимент с палитрой настроек (SHATMAT_ACCENT=light).
+/// Светло-серый акцент общих настроек сумерек: подпись на нём почти чёрная.
 const LIGHT_ACCENT: Color32 = Color32::from_rgb(214, 214, 214);
-
-/// Включён ли экспериментальный светло-серый акцент (только настройки).
-fn light_accent() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| {
-        std::env::var_os("SHATMAT_ACCENT").map_or(false, |v| {
-            v.to_string_lossy().eq_ignore_ascii_case("light")
-        })
-    })
-}
 
 /// Кнопка с подсказкой при наведении (как у ссылки в браузере).
 fn button_resp(

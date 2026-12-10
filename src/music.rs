@@ -51,7 +51,8 @@ mod imp {
     static FAILED_AT: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
 
     enum Job {
-        Track(usize),
+        Play(usize),
+        Stop,
     }
 
     /// Строка команды в UTF-16 с завершающим нулём — формат WinAPI.
@@ -212,6 +213,92 @@ mod imp {
         PLAYLIST.get_or_init(|| Mutex::new(Vec::new()))
     }
 
+    /// Готовит трек к воспроизведению.
+    ///
+    /// MCI не открывает MP3 со встроенной обложкой (ID3v2 APIC): возвращает
+    /// ошибку 277 «проблема при инициализации MCI». Поэтому тег ID3v2
+    /// срезается в копию рядом с игрой (`music-cache`), и играет уже она.
+    /// Копия переиспользуется: имя зависит от пути, размера и времени файла.
+    fn prepared_track(path: &Path) -> PathBuf {
+        let is_mp3 = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("mp3"))
+            .unwrap_or(false);
+        if !is_mp3 {
+            return path.to_path_buf();
+        }
+        let Ok(mut file) = std::fs::File::open(path) else {
+            return path.to_path_buf();
+        };
+        use std::io::{Read, Seek, SeekFrom, Write};
+        let mut head = [0u8; 10];
+        if file.read_exact(&mut head).is_err() || &head[0..3] != b"ID3" {
+            return path.to_path_buf();
+        }
+        let len = ((head[6] as u32 & 0x7F) << 21)
+            | ((head[7] as u32 & 0x7F) << 14)
+            | ((head[8] as u32 & 0x7F) << 7)
+            | (head[9] as u32 & 0x7F);
+        let mut skip = (10 + len) as u64;
+        if head[5] & 0x10 != 0 {
+            skip += 10; // футер ID3v2.4
+        }
+        let Ok(meta) = std::fs::metadata(path) else {
+            return path.to_path_buf();
+        };
+        if meta.len() <= skip {
+            return path.to_path_buf();
+        }
+        // Кэш рядом с игрой: туда же, где music, но отдельной папкой.
+        let cache_dir = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("music-cache");
+        let _ = std::fs::create_dir_all(&cache_dir);
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        path.hash(&mut h);
+        meta.len().hash(&mut h);
+        if let Ok(modified) = meta.modified() {
+            if let Ok(d) = modified.duration_since(std::time::UNIX_EPOCH) {
+                d.as_secs().hash(&mut h);
+            }
+        }
+        let name = format!("{:016x}.mp3", h.finish());
+        let cache = cache_dir.join(name);
+        let cache_ok = std::fs::metadata(&cache)
+            .map(|m| m.len() == meta.len() - skip)
+            .unwrap_or(false);
+        if cache_ok {
+            return cache;
+        }
+        if file.seek(SeekFrom::Start(skip)).is_err() {
+            return path.to_path_buf();
+        }
+        let Ok(mut out) = std::fs::File::create(&cache) else {
+            return path.to_path_buf();
+        };
+        let mut buf = [0u8; 64 * 1024];
+        loop {
+            match file.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    if out.write_all(&buf[..n]).is_err() {
+                        let _ = std::fs::remove_file(&cache);
+                        return path.to_path_buf();
+                    }
+                }
+                Err(_) => {
+                    let _ = std::fs::remove_file(&cache);
+                    return path.to_path_buf();
+                }
+            }
+        }
+        cache
+    }
+
     /// Открывает и запускает трек по номеру. Расширение подсказывает MCI
     /// устройство: wav — waveaudio, mp3 — mpegvideo.
     ///
@@ -228,6 +315,7 @@ mod imp {
                 None => return false,
             }
         };
+        let path = prepared_track(&path);
         send("stop shatmat_music");
         send("close shatmat_music");
         let device = match path
@@ -258,6 +346,10 @@ mod imp {
     }
 
     /// Лениво поднимает поток музыки и возвращает очередь к нему.
+    ///
+    /// Все команды MCI выполняются здесь: драйверы MCI не рассчитаны на
+    /// вызовы из разных потоков, поэтому и открытие, и опрос статуса живут
+    /// в одном месте, а кадр только кладёт задачи в очередь.
     fn ensure_worker() -> Option<Sender<Job>> {
         if let Some(cell) = JOBS.get() {
             if let Ok(guard) = cell.lock() {
@@ -268,30 +360,44 @@ mod imp {
         let spawned = std::thread::Builder::new()
             .name("shatmat-music".into())
             .spawn(move || {
-                while let Ok(Job::Track(start)) = rx.recv() {
-                    let len = playlist().lock().map(|l| l.len()).unwrap_or(0);
-                    let mut idx = start;
-                    let mut played = false;
-                    for _ in 0..len.max(1) {
-                        if play_track(idx) {
-                            TRACK.store(idx, Ordering::Relaxed);
-                            played = true;
-                            break;
+                let mut current: Option<usize> = None;
+                loop {
+                    match rx.recv_timeout(Duration::from_millis(500)) {
+                        Ok(Job::Play(start)) => {
+                            current = play_from(start);
                         }
-                        idx = (idx + 1) % len.max(1);
-                    }
-                    if !played {
-                        if let Ok(mut slot) =
-                            FAILED_AT.get_or_init(|| Mutex::new(None)).lock()
-                        {
-                            *slot = Some(Instant::now());
+                        Ok(Job::Stop) => {
+                            send("stop shatmat_music");
+                            send("close shatmat_music");
+                            current = None;
                         }
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                            if !ENABLED.load(Ordering::Relaxed) {
+                                continue;
+                            }
+                            if let Some(i) = current {
+                                let mode = query("status shatmat_music mode");
+                                if mode == "stopped" || mode.is_empty() {
+                                    current = play_from(i + 1);
+                                }
+                            } else if let Some(slot) =
+                                FAILED_AT.get_or_init(|| Mutex::new(None)).lock().ok()
+                            {
+                                let retry = match *slot {
+                                    Some(at) => at.elapsed() >= Duration::from_secs(5),
+                                    None => true,
+                                };
+                                drop(slot);
+                                if retry {
+                                    current = play_from(0);
+                                }
+                            }
+                        }
+                        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
                     }
-                    PENDING.store(false, Ordering::Relaxed);
                 }
             });
         if spawned.is_err() {
-            PENDING.store(false, Ordering::Relaxed);
             return None;
         }
         let cell = JOBS.get_or_init(|| Mutex::new(tx.clone()));
@@ -301,18 +407,36 @@ mod imp {
         Some(tx)
     }
 
-    /// Ставит трек в поток музыки (если он ещё не занят предыдущим).
-    fn queue_track(index: usize) {
-        if PENDING.swap(true, Ordering::Relaxed) {
-            return;
+    /// Пытается открыть треки начиная с `start`, по кругу. Возвращает номер
+    /// удавшегося трека или None, если MCI не принял ни один.
+    fn play_from(start: usize) -> Option<usize> {
+        let len = playlist().lock().map(|l| l.len()).unwrap_or(0);
+        if len == 0 {
+            return None;
         }
+        let mut idx = start % len;
+        for _ in 0..len {
+            if play_track(idx) {
+                TRACK.store(idx, Ordering::Relaxed);
+                if let Ok(mut slot) = FAILED_AT.get_or_init(|| Mutex::new(None)).lock() {
+                    *slot = None;
+                }
+                return Some(idx);
+            }
+            idx = (idx + 1) % len;
+        }
+        if let Ok(mut slot) = FAILED_AT.get_or_init(|| Mutex::new(None)).lock() {
+            *slot = Some(Instant::now());
+        }
+        None
+    }
+
+    /// Ставит трек в поток музыки.
+    fn queue(job: Job) {
         let Some(tx) = ensure_worker() else {
-            PENDING.store(false, Ordering::Relaxed);
             return;
         };
-        if tx.send(Job::Track(index)).is_err() {
-            PENDING.store(false, Ordering::Relaxed);
-        }
+        let _ = tx.send(job);
     }
 
     /// Есть ли вообще музыка: если нет, кнопка в настройках не нужна.
@@ -342,9 +466,7 @@ mod imp {
     pub fn set_enabled(on: bool) {
         ENABLED.store(on, Ordering::Relaxed);
         if !on {
-            PENDING.store(false, Ordering::Relaxed);
-            send("stop shatmat_music");
-            send("close shatmat_music");
+            queue(Job::Stop);
             return;
         }
         let tracks = build_playlist();
@@ -358,50 +480,14 @@ mod imp {
             *slot = None;
         }
         TRACK.store(0, Ordering::Relaxed);
-        queue_track(0);
+        queue(Job::Play(0));
     }
 
-    /// Вызывается из кадра: когда трек закончился, ставит следующий.
-    ///
-    /// Опрос состояния стоит вызова WinAPI, поэтому он ограничен: не чаще
-    /// раза в 400 мс. Само открытие трека делает поток музыки — кадр не ждёт.
-    pub fn tick() {
-        if !ENABLED.load(Ordering::Relaxed) {
-            return;
-        }
-        let last = LAST_TICK.get_or_init(|| Mutex::new(Instant::now() - Duration::from_secs(1)));
-        let Ok(mut guard) = last.lock() else {
-            return;
-        };
-        if guard.elapsed() < Duration::from_millis(400) {
-            return;
-        }
-        *guard = Instant::now();
-        if PENDING.load(Ordering::Relaxed) {
-            return;
-        }
-        // Если MCI только что не смог ничего открыть, не дёргаем его каждые
-        // 400 мс: даём системе паузу и пробуем снова позже.
-        if let Some(slot) = FAILED_AT.get() {
-            if let Ok(g) = slot.lock() {
-                if let Some(at) = *g {
-                    if at.elapsed() < Duration::from_secs(5) {
-                        return;
-                    }
-                }
-            }
-        }
-        let mode = query("status shatmat_music mode");
-        if mode == "stopped" {
-            let len = playlist().lock().map(|l| l.len()).unwrap_or(0);
-            if len == 0 {
-                return;
-            }
-            let next = (TRACK.load(Ordering::Relaxed) + 1) % len;
-            TRACK.store(next, Ordering::Relaxed);
-            queue_track(next);
-        }
-    }
+    /// Раньше кадр опрашивал MCI и ставил следующий трек. Теперь это делает
+    /// поток музыки сам, поэтому функция оставлена пустой: API не меняем,
+    /// кадр просто не тратит время на WinAPI.
+    pub fn tick() {}
+
 }
 
 #[cfg(windows)]

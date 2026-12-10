@@ -5689,8 +5689,7 @@ impl App {
             painter,
             Pos2::new(p.right(), p.top()),
             Align2::RIGHT_TOP,
-            format!("v{VERSION}"),
-            9.5,
+            format!("v{VERSION}"),9.0,
             alpha(cur.text_dim, 0.9),
         );
 
@@ -5724,8 +5723,7 @@ impl App {
                     painter,
                     Pos2::new(x, y),
                     &reason,
-                    w,
-                    13.0,
+                    w,11.0,
                     alpha(cur.text_dim, 0.95),
                 );
                 y += 26.0;
@@ -5822,8 +5820,7 @@ impl App {
                 painter,
                 Pos2::new(x, y),
                 &i18n::trf("Ходов: {n}", &[("n", &g.history.len().to_string())]),
-                w,
-                11.0,
+                w,11.0,
                 alpha(cur.text_dim, 0.72),
             );
             y += 24.0;
@@ -5905,8 +5902,7 @@ impl App {
                 painter,
                 Pos2::new(x + w, y + 8.0),
                 Align2::RIGHT_TOP,
-                &label,
-                11.5,
+                &label,11.0,
                 alpha(cur.accent, 0.95),
             );
         }
@@ -5970,8 +5966,7 @@ impl App {
             painter,
             Pos2::new(x + 4.0, y + 50.0),
             &sub,
-            w - 4.0,
-            11.5,
+            w - 4.0,11.0,
             alpha(cur.text_dim, 0.95),
         );
         y += 72.0;
@@ -6022,8 +6017,7 @@ impl App {
                 painter,
                 pill.center(),
                 Align2::CENTER_CENTER,
-                ph.one_ru(),
-                12.5,
+                ph.one_ru(),11.0,
                 if active {
                     col
                 } else {
@@ -6046,8 +6040,7 @@ impl App {
             painter,
             Pos2::new(x, y + chip_h * 0.5),
             Align2::LEFT_CENTER,
-            "СОПЕРНИК",
-            8.5,
+            "СОПЕРНИК",9.0,
             alpha(cur.text_dim, 0.75),
         );
         // «по сети» появляется только после включения в настройках
@@ -6117,8 +6110,7 @@ impl App {
                 painter,
                 Pos2::new(x, y + chip_h * 0.5),
                 Align2::LEFT_CENTER,
-                "СЛОЖНОСТЬ",
-                8.5,
+                "СЛОЖНОСТЬ",9.0,
                 alpha(cur.text_dim, 0.75),
             );
             let cw = (chips_w - 16.0) / 3.0;
@@ -6178,7 +6170,7 @@ impl App {
                     Pos2::new(x + w - 120.0, y - 2.0),
                     Vec2::new(120.0, 28.0),
                 );
-                if button(ui, r, "Закончить", false, &cur, 10.5) {
+                if button(ui, r, "Закончить", false, &cur,12.0) {
                     end_chain_clicked = true;
                 }
             } else {
@@ -6200,8 +6192,7 @@ impl App {
             painter,
             Pos2::new(x, y),
             &material,
-            w,
-            11.5,
+            w,11.0,
             alpha(cur.text_dim, 0.95),
         );
         y += 24.0;
@@ -6214,8 +6205,7 @@ impl App {
             painter,
             Pos2::new(x, y),
             Align2::LEFT_TOP,
-            "ХОДЫ",
-            9.5,
+            "ХОДЫ",9.0,
             alpha(cur.text_dim, 0.85),
         );
         if let Some(ply) = self.final_ply {
@@ -6485,8 +6475,7 @@ impl App {
                     painter,
                     Pos2::new(x, log_top),
                     "пока тихо — сделайте первый ход",
-                    w,
-                    12.5,
+                    w,11.0,
                     alpha(cur.text_dim, 0.78),
                 );
             }
@@ -6552,8 +6541,7 @@ impl App {
                 "ПРАВИЛА ПАРТИИ"
             } else {
                 "АВТОСМЕНА СУМЕРЕК"
-            },
-            9.5,
+            },9.0,
             alpha(cur.text_dim, 0.9),
         );
         if classic_mode || g.twilight_by_moves {
@@ -6610,8 +6598,7 @@ impl App {
                             painter,
                             Pos2::new(x + setup_pad, ly),
                             setup_w,
-                            line,
-                            10.5,
+                            line,11.0,
                             alpha(cur.text_dim, 0.9),
                         );
                         ly += h + 4.0;
@@ -6629,8 +6616,7 @@ impl App {
                             ("s", &g.checkers_moves.to_string()),
                         ],
                     ),
-                    setup_w,
-                    10.5,
+                    setup_w,11.0,
                     alpha(cur.text_dim, txt_a),
                 );
                 text_fit(
@@ -6677,8 +6663,7 @@ impl App {
                         painter,
                         Pos2::new(x + setup_pad, setup_top + 82.0 + i as f32 * 16.0),
                         line,
-                        setup_w,
-                        10.5,
+                        setup_w,11.0,
                         alpha(cur.text_dim, txt_a),
                     );
                 }
@@ -6688,16 +6673,14 @@ impl App {
                 painter,
                 Pos2::new(x + setup_pad, setup_top + 30.0),
                 &i18n::trf("Случайно: 10–{max} с", &[("max", &format!("{:.0}", g.auto_max))]),
-                setup_w,
-                12.5,
+                setup_w,11.0,
                 cur.accent,
             );
             text_fit(
                 painter,
                 Pos2::new(x + setup_pad, setup_top + 48.0),
                 "Следующий интервал будет другим",
-                setup_w,
-                11.0,
+                setup_w,11.0,
                 alpha(cur.text_dim, 0.85),
             );
         }
@@ -6718,7 +6701,7 @@ impl App {
         if over {
             // Финальные кнопки стоят там же, где игровые: меняется только
             // содержимое — добавлены журнал и просмотр партии.
-            if button(ui, rules_btn, "Журнал", false, &cur, 12.0) {
+            if button(ui, rules_btn, "Журнал", false, &cur,12.0) {
                 self.journal_text = self.build_journal_text();
                 self.journal = true;
             }
@@ -6726,15 +6709,15 @@ impl App {
                 self.settings = true;
                 self.rules = false;
             }
-            if button(ui, play_btn, "Новая партия", true, &cur, 13.5) {
+            if button(ui, play_btn, "Новая партия", true, &cur,12.0) {
                 self.new_game();
             }
             if self.final_ply.is_some() {
                 // Листаем прямо здесь: кнопка возвращает к итоговой позиции.
-                if button(ui, new_btn, "К концу", true, &cur, 13.5) {
+                if button(ui, new_btn, "К концу", true, &cur,12.0) {
                     self.exit_final_view();
                 }
-            } else if button(ui, new_btn, "Просмотр", false, &cur, 13.5) {
+            } else if button(ui, new_btn, "Просмотр", false, &cur,12.0) {
                 self.start_review();
             }
             return;
@@ -8926,15 +8909,14 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 painter,
                 Pos2::new(card.left() + pad, card.center().y - 8.0),
                 "Сеть недоступна в этой сборке.",
-                card_w - pad * 2.0,
-                13.0,
+                card_w - pad * 2.0,11.0,
                 cur.text_dim,
             );
             let close = Rect::from_min_size(
                 Pos2::new(card.right() - pad - 96.0, card.top() + 14.0),
-                Vec2::new(96.0, 30.0),
+                Vec2::new(96.0, 28.0),
             );
-            if button(ui, close, "Закрыть", false, &cur, 12.0) {
+            if button(ui, close, "Закрыть", false, &cur,12.0) {
                 self.net_window = false;
             }
             return;
@@ -9000,9 +8982,9 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         // Закрытие — в правом верхнем углу, как в окне «Сообщить о проблеме».
         let close = Rect::from_min_size(
             Pos2::new(card.right() - pad - 96.0, card.top() + 14.0),
-            Vec2::new(96.0, 30.0),
+            Vec2::new(96.0, 28.0),
         );
-        if button(ui, close, "Закрыть", false, &cur, 12.0) {
+        if button(ui, close, "Закрыть", false, &cur,12.0) {
             self.net_window = false;
         }
 
@@ -9050,8 +9032,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                         side_label,
                         sess.peer_addr
                     ),
-                    w,
-                    13.0,
+                    w,11.0,
                     cur.text,
                 );
                 y += 18.0 + 8.0;
@@ -9059,8 +9040,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                     cp,
                     Pos2::new(card.left() + pad, vy(y)),
                     &self.net_status,
-                    w,
-                    11.5,
+                    w,11.0,
                     cur.accent,
                 );
                 y += 16.0 + 12.0;
@@ -9089,7 +9069,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                     };
                     let line = format!("{}: {}", prefix, msg);
                     let color = if *mine { cur.accent } else { cur.text };
-                    text_fit(cp, Pos2::new(card.left() + pad, vy(cyy)), &line, w, 12.0, color);
+                    text_fit(cp, Pos2::new(card.left() + pad, vy(cyy)), &line, w,11.0, color);
                     cyy -= 17.0;
                 }
                 y = chat_bottom + 10.0;
@@ -9097,7 +9077,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 // ввод чата: поле слева, кнопка — у правого края
                 let input_w = w - 100.0;
                 let input_rect =
-                    Rect::from_min_size(Pos2::new(card.left() + pad, vy(y)), Vec2::new(input_w, 30.0));
+                    Rect::from_min_size(Pos2::new(card.left() + pad, vy(y)), Vec2::new(input_w, 28.0));
                 rr(
                     cp,
                     input_rect,
@@ -9118,14 +9098,14 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 // Enter проверяем без has_focus(): singleline-поле отдаёт
                 // фокус в момент нажатия, и проверка фокуса давала false.
                 let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if button(ui, send, "Отправить", false, &cur, 11.5) || enter {
+                if button(ui, send, "Отправить", false, &cur,12.0) || enter {
                     self.net_chat_send();
                 }
                 y += 30.0 + 12.0;
 
                 let close_btn =
-                    Rect::from_min_size(Pos2::new(card.left() + pad, vy(y)), Vec2::new(w, 38.0));
-                if button(ui, close_btn, "Закрыть сеанс", true, &cur, 12.5) {
+                    Rect::from_min_size(Pos2::new(card.left() + pad, vy(y)), Vec2::new(w, 36.0));
+                if button(ui, close_btn, "Закрыть сеанс", true, &cur,12.0) {
                     self.net_close("закрыт вами");
                 }
             } else {
@@ -9180,7 +9160,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 // Иконка копирования — внутри поля, у правого края.
                 let copy = Rect::from_min_size(
                     Pos2::new(id_box.right() - 28.0, id_box.top() + 2.0),
-                    Vec2::new(26.0, 26.0),
+                    Vec2::new(26.0, 28.0),
                 );
                 let copy_resp = ui.interact(
                     copy,
@@ -9227,8 +9207,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                         cp,
                         Pos2::new(card.left() + pad, vy(y)),
                         &self.net_status,
-                        w,
-                        11.5,
+                        w,11.0,
                         cur.accent,
                     );
                     y += 17.0;
@@ -9243,8 +9222,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                     cp,
                     Pos2::new(card.left() + pad, vy(y)),
                     &addr_text,
-                    w,
-                    11.0,
+                    w,11.0,
                     alpha(cur.text_dim, 0.9),
                 );
                 y += 16.0;
@@ -9258,8 +9236,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                         cp,
                         Pos2::new(card.left() + pad, vy(y)),
                         &hint,
-                        w - 30.0,
-                        11.0,
+                        w - 30.0,11.0,
                         alpha(cur.text_dim, 0.75),
                     );
                     y += 15.0;
@@ -9285,7 +9262,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                     Pos2::new(card.left() + pad, vy(y) + 1.0),
                     Vec2::new(btn_w, 28.0),
                 );
-                if button(ui, go, "Подключиться к хосту", false, &cur, 11.5) {
+                if button(ui, go, "Подключиться к хосту", false, &cur,12.0) {
                     self.net_route_connect();
                 }
                 let wait_btn = Rect::from_min_size(
@@ -9293,13 +9270,13 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                     Vec2::new(btn_w, 28.0),
                 );
                 if hosting {
-                    if button(ui, wait_btn, "Отменить ожидание", true, &cur, 11.5) {
+                    if button(ui, wait_btn, "Отменить ожидание", true, &cur,12.0) {
                         if let Some(n) = self.net.as_mut() {
                             n.cancel_hosting();
                         }
                         self.net_status.clear();
                     }
-                } else if button(ui, wait_btn, "Я хост. Ждать соперника", true, &cur, 11.5) {
+                } else if button(ui, wait_btn, "Я хост. Ждать соперника", true, &cur,12.0) {
                     self.net_left = false;
                     let flags = self.net_settings_flags();
                     if let Some(n) = self.net.as_mut() {
@@ -9332,8 +9309,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                         cp,
                         Pos2::new(card.left() + pad, vy(y)),
                         &i18n::tr("Пока никого. Откройте игру на другом компьютере.").to_string(),
-                        w,
-                        11.0,
+                        w,11.0,
                         alpha(cur.text_dim, 0.9),
                     );
                     y += 17.0;
@@ -9341,8 +9317,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                         cp,
                         Pos2::new(card.left() + pad, vy(y)),
                         "Нужны обе игры в одной сети и профиль сети «частная».",
-                        w,
-                        11.0,
+                        w,11.0,
                         alpha(cur.text_dim, 0.9),
                     );
                     y += 17.0;
@@ -9363,8 +9338,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                                 "Не видит автоматически — введите на другом компьютере адрес {ip}.",
                                 &[("ip", ip)],
                             ),
-                            w,
-                            11.0,
+                            w,11.0,
                             alpha(cur.accent, 0.9),
                         );
                         y += 17.0;
@@ -9373,7 +9347,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 } else {
                     for peer in peers.iter().take(5) {
                         let row =
-                            Rect::from_min_size(Pos2::new(card.left() + pad, vy(y)), Vec2::new(w, 32.0));
+                            Rect::from_min_size(Pos2::new(card.left() + pad, vy(y)), Vec2::new(w, 28.0));
                         rr(cp, row, 8.0, alpha(Color32::WHITE, 0.04), Stroke::NONE);
                         let peer_line = match &peer.rules {
                             Some(code) => format!(
@@ -9388,15 +9362,14 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                             cp,
                             Pos2::new(card.left() + pad + 10.0, vy(y) + 8.0),
                             &peer_line,
-                            w - 130.0,
-                            11.5,
+                            w - 130.0,11.0,
                             cur.text,
                         );
                         let btn = Rect::from_min_size(
                             Pos2::new(view.right() - 116.0, vy(y) + 2.0),
                             Vec2::new(110.0, 28.0),
                         );
-                        if button(ui, btn, "Подключиться", false, &cur, 11.0) {
+                        if button(ui, btn, "Подключиться", false, &cur,12.0) {
                             self.net_connect_addr(peer.addr);
                         }
                         y += 36.0;
@@ -9613,18 +9586,18 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         );
         let tabs_y = card.top() + 80.0;
         let tab_w = 170.0;
-        let rules_tab = Rect::from_min_size(Pos2::new(x, tabs_y), Vec2::new(tab_w, 32.0));
+        let rules_tab = Rect::from_min_size(Pos2::new(x, tabs_y), Vec2::new(tab_w, 28.0));
         let figures_tab = Rect::from_min_size(
             Pos2::new(x + tab_w + 8.0, tabs_y),
-            Vec2::new(tab_w, 32.0),
+            Vec2::new(tab_w, 28.0),
         );
         let close = Rect::from_min_size(
             Pos2::new(card.right() - pad - 150.0, card.bottom() - pad - 42.0),
-            Vec2::new(150.0, 42.0),
+            Vec2::new(150.0, 36.0),
         );
         let open_guide = Rect::from_min_size(
             Pos2::new(close.left() - 200.0, card.bottom() - pad - 42.0),
-            Vec2::new(190.0, 42.0),
+            Vec2::new(190.0, 36.0),
         );
         let pal = Palette::for_phase(self.game.phase);
         let _ = chip(ui, rules_tab, "ПРАВИЛА", true, &pal);
@@ -9659,14 +9632,14 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             },
         );
 
-        if button(ui, open_guide, "Интерактивный гид", false, &pal, 12.0) {
+        if button(ui, open_guide, "Интерактивный гид", false, &pal,12.0) {
             self.rules = false;
             self.guide = true;
             self.guide_rules = true;
             self.guide_page = 0;
             self.guide_demo = None;
         }
-        if button(ui, close, "Понятно", true, &pal, 14.0) {
+        if button(ui, close, "Понятно", true, &pal,12.0) {
             self.rules = false;
         }
         let _ = ctx;
@@ -9712,8 +9685,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(x, card.top() + 48.0),
             Align2::LEFT_TOP,
-            saved,
-            10.0,
+            saved,9.0,
             alpha(pal.text_dim, 0.8),
         );
 
@@ -9755,12 +9727,12 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             },
         );
 
-        if button(ui, copy, "Копировать", false, &pal, 12.0) {
+        if button(ui, copy, "Копировать", false, &pal,12.0) {
             ui.ctx().copy_text(self.journal_text.clone());
             self.journal_msg = i18n::tr("Журнал скопирован").to_string();
             self.journal_msg_until = self.time + 2.5;
         }
-        if button(ui, copy_path, "Копировать путь", false, &pal, 12.0) {
+        if button(ui, copy_path, "Копировать путь", false, &pal,12.0) {
             let has_path = self.last_log.is_some();
             if let Some(path) = &self.last_log {
                 ui.ctx().copy_text(path.display().to_string());
@@ -9788,7 +9760,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 );
             }
         }
-        if button(ui, close, "Закрыть", true, &pal, 13.0) {
+        if button(ui, close, "Закрыть", true, &pal,12.0) {
             self.journal = false;
         }
     }
@@ -9831,9 +9803,9 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         );
         let close = Rect::from_min_size(
             Pos2::new(card.right() - pad - 96.0, card.top() + 16.0),
-            Vec2::new(96.0, 30.0),
+            Vec2::new(96.0, 28.0),
         );
-        if button(ui, close, "Закрыть", false, &pal, 12.0) {
+        if button(ui, close, "Закрыть", false, &pal,12.0) {
             self.report_open = false;
         }
         let mut y = card.top() + 62.0;
@@ -9842,8 +9814,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(x, y),
             Align2::LEFT_TOP,
-            i18n::tr("Что случилось"),
-            10.0,
+            i18n::tr("Что случилось"),9.0,
             alpha(pal.text_dim, 0.85),
         );
         y += 16.0;
@@ -9867,8 +9838,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(x, y),
             Align2::LEFT_TOP,
-            i18n::tr("Приложить лог"),
-            10.0,
+            i18n::tr("Приложить лог"),9.0,
             alpha(pal.text_dim, 0.85),
         );
         y += 16.0;
@@ -9940,12 +9910,11 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(x, y),
             Align2::LEFT_TOP,
-            i18n::tr("Ваша почта для ответа (необязательно)"),
-            10.0,
+            i18n::tr("Ваша почта для ответа (необязательно)"),9.0,
             alpha(pal.text_dim, 0.85),
         );
         y += 16.0;
-        let mail_rect = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w * 0.5, 32.0));
+        let mail_rect = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w * 0.5, 28.0));
         rr(
             painter,
             mail_rect,
@@ -9974,7 +9943,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             .x;
         let consent_row = Rect::from_min_size(
             Pos2::new(x, y - 4.0),
-            Vec2::new(consent_w + 36.0, 26.0),
+            Vec2::new(consent_w + 36.0, 28.0),
         );
         let check_hit = ui.interact(
             consent_row,
@@ -9997,8 +9966,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(check.right() + 10.0, check.center().y),
             Align2::LEFT_CENTER,
-            consent_label,
-            11.0,
+            consent_label,11.0,
             alpha(pal.text, 0.92),
         );
         y += 30.0;
@@ -10008,8 +9976,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 painter,
                 Pos2::new(x, y),
                 &self.report_status,
-                w,
-                11.0,
+                w,11.0,
                 pal.accent,
             );
         }
@@ -10026,7 +9993,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             i18n::tr("Отправить")
         };
         // «Отправить» — главная кнопка: всегда акцентная.
-        if button(ui, send, send_label, true, &pal, 11.5) && can_send {
+        if button(ui, send, send_label, true, &pal,12.0) && can_send {
             if !self.report_consent {
                 self.report_status = i18n::tr("Отметьте согласие перед отправкой").to_string();
             } else {
@@ -10041,7 +10008,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         } else {
             i18n::tr("Скопировать отчёт")
         };
-        if button(ui, copy, copy_label, copied, &pal, 11.5) {
+        if button(ui, copy, copy_label, copied, &pal,12.0) {
             let body = self.report_body();
             ui.ctx().copy_text(body);
             self.report_copied_until = self.time + 2.0;
@@ -10078,8 +10045,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(card.left() + pad, card.top() + 48.0),
             "Выберите партию — откроется просмотр с доской и ходами.",
-            card.width() - pad * 2.0 - 100.0,
-            11.5,
+            card.width() - pad * 2.0 - 100.0,11.0,
             alpha(pal.text_dim, 0.95),
         );
         // Диагностика списка: где игра ищет логи и сколько нашла.
@@ -10095,8 +10061,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(card.left() + pad, card.top() + 64.0),
             &logs_hint,
-            card.width() - pad * 2.0 - 100.0,
-            11.5,
+            card.width() - pad * 2.0 - 100.0,11.0,
             alpha(pal.text_dim, 0.8),
         );
         // Закрытие — компактной кнопкой в правом верхнем углу.
@@ -10104,7 +10069,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             Pos2::new(card.right() - pad - 88.0, card.top() + 18.0),
             Vec2::new(88.0, 28.0),
         );
-        if button(ui, close, "Закрыть", false, &pal, 11.5) {
+        if button(ui, close, "Закрыть", false, &pal,12.0) {
             self.logs_window = false;
         }
         // Отступ от строки с путём до списка: иначе они слипаются.
@@ -10233,8 +10198,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 painter,
                 Pos2::new(card.left() + pad, card.bottom() - 78.0),
                 &self.logs_msg,
-                card.width() - pad * 2.0,
-                11.0,
+                card.width() - pad * 2.0,11.0,
                 pal.danger,
             );
         }
@@ -10272,18 +10236,18 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         let row_y = card.top() + 24.0;
         let close = Rect::from_min_size(
             Pos2::new(card.right() - pad - 82.0, row_y),
-            Vec2::new(82.0, 30.0),
+            Vec2::new(82.0, 28.0),
         );
         let gap = 8.0;
         let widths = [146.0, 156.0, 166.0, 146.0];
         let mut cx = left_x;
-        let rules_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[0], 30.0));
+        let rules_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[0], 28.0));
         cx += widths[0] + gap;
-        let twilight_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[1], 30.0));
+        let twilight_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[1], 28.0));
         cx += widths[1] + gap;
-        let chess_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[2], 30.0));
+        let chess_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[2], 28.0));
         cx += widths[2] + gap;
-        let check_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[3], 30.0));
+        let check_chip = Rect::from_min_size(Pos2::new(cx, row_y), Vec2::new(widths[3], 28.0));
 
         if chip(ui, rules_chip, "ПРАВИЛА", self.guide_section == 0, &pal) {
             self.guide_section = 0;
@@ -10315,7 +10279,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             self.rule_playing = false;
             self.guide_demo = None;
         }
-        if button(ui, close, "Закрыть", false, &pal, 10.5) {
+        if button(ui, close, "Закрыть", false, &pal,12.0) {
             self.guide = false;
         }
         if self.guide_section == 0 {
@@ -10343,7 +10307,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             for (i, (label, kind, damka)) in options.iter().enumerate() {
                 let r = Rect::from_min_size(
                     Pos2::new(left_x + i as f32 * (tab_w + tab_gap), card.top() + 72.0),
-                    Vec2::new(tab_w, 30.0),
+                    Vec2::new(tab_w, 28.0),
                 );
                 let selected = self.guide_kind == *kind && self.guide_damka == *damka;
                 if chip(ui, r, label, selected, &pal) {
@@ -10365,7 +10329,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             for (i, kind) in kinds.iter().enumerate() {
                 let r = Rect::from_min_size(
                     Pos2::new(left_x + i as f32 * (tab_w + tab_gap), card.top() + 72.0),
-                    Vec2::new(tab_w, 30.0),
+                    Vec2::new(tab_w, 28.0),
                 );
                 if chip(
                     ui,
@@ -10395,8 +10359,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 "ФИГУРА В ШАШКАХ"
             } else {
                 "ФИГУРА В ШАХМАТАХ"
-            },
-            11.5,
+            },11.0,
             alpha(pal.text_dim, 0.85),
         );
         self.paint_guide_board(painter, board, &pal);
@@ -10450,7 +10413,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             pal.accent,
         );
         y += 18.0;
-        let h = wrapped_text(painter, Pos2::new(right_x, y), right_w, &i18n::tr_owned(move_text.to_string()), 11.5, pal.text);
+        let h = wrapped_text(painter, Pos2::new(right_x, y), right_w, &i18n::tr_owned(move_text.to_string()),11.0, pal.text);
         y += h + 16.0;
         text(
             painter,
@@ -10461,23 +10424,22 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             pal.accent,
         );
         y += 18.0;
-        let cap_h = wrapped_text(painter, Pos2::new(right_x, y), right_w, &i18n::tr_owned(capture_text.to_string()), 11.5, pal.text);
+        let cap_h = wrapped_text(painter, Pos2::new(right_x, y), right_w, &i18n::tr_owned(capture_text.to_string()),11.0, pal.text);
 
         // Кнопки демонстрации — в правой колонке, под текстом.
         let btn_y = y + cap_h + 20.0;
         let bw = (right_w - 10.0) * 0.5;
-        let demo_move = Rect::from_min_size(Pos2::new(right_x, btn_y), Vec2::new(bw, 38.0));
+        let demo_move = Rect::from_min_size(Pos2::new(right_x, btn_y), Vec2::new(bw, 36.0));
         let demo_capture = Rect::from_min_size(
             Pos2::new(right_x + bw + 10.0, btn_y),
-            Vec2::new(bw, 38.0),
+            Vec2::new(bw, 36.0),
         );
         if button(
             ui,
             demo_move,
             "Демо хода",
             self.guide_demo.map(|d| d.victim.is_none()) == Some(true),
-            &pal,
-            11.5,
+            &pal,12.0,
         ) {
             let (start, dests) = guide_squares(
                 self.guide_kind,
@@ -10498,8 +10460,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             demo_capture,
             "Демо взятия",
             self.guide_demo.map(|d| d.victim.is_some()) == Some(true),
-            &pal,
-            11.5,
+            &pal,12.0,
         ) {
             let (from, victim, to) =
                 guide_capture(self.guide_kind, self.guide_checkers, self.guide_damka);
@@ -10613,8 +10574,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(left_x, card.top() + 104.0),
             Align2::LEFT_TOP,
-            "ДЕМОНСТРАЦИЯ",
-            11.5,
+            "ДЕМОНСТРАЦИЯ",11.0,
             alpha(pal.text_dim, 0.85),
         );
         // На обратном проходе цикла время убывает: формы возвращаются
@@ -10640,16 +10600,14 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(card.right() - pad, card.top() + 132.0),
             Align2::RIGHT_TOP,
-            format!("{} / {}", self.guide_page.min(last) + 1, self.rule_page_count()),
-            12.0,
+            format!("{} / {}", self.guide_page.min(last) + 1, self.rule_page_count()),11.0,
             alpha(pal.text_dim, 0.9),
         );
         let text_h = wrapped_text(
             painter,
             Pos2::new(right_x, card.top() + 166.0),
             right_w,
-            i18n::tr(page.text),
-            12.0,
+            i18n::tr(page.text),11.0,
             pal.text,
         );
         let mut y = card.top() + 166.0 + text_h + 10.0;
@@ -10658,8 +10616,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 painter,
                 Pos2::new(right_x, y),
                 right_w,
-                i18n::tr(v.text),
-                11.5,
+                i18n::tr(v.text),11.0,
                 alpha(pal.accent, 0.95),
             );
             y += cap_h + 12.0;
@@ -10681,25 +10638,25 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         }
         if !matches!(scene.action, RuleAction::None) {
             let play = Rect::from_min_size(Pos2::new(right_x, y), Vec2::new(right_w, 36.0));
-            if button(ui, play, "Показать", self.rule_playing, pal, 11.5) {
+            if button(ui, play, "Показать", self.rule_playing, pal,12.0) {
                 self.rule_t = 0.0;
                 self.rule_playing = true;
             }
         }
         let bw = (right_w - 10.0) * 0.5;
         let nav_y = card.bottom() - 52.0;
-        let prev = Rect::from_min_size(Pos2::new(right_x, nav_y), Vec2::new(bw, 38.0));
+        let prev = Rect::from_min_size(Pos2::new(right_x, nav_y), Vec2::new(bw, 36.0));
         let next = Rect::from_min_size(
             Pos2::new(right_x + bw + 10.0, nav_y),
-            Vec2::new(bw, 38.0),
+            Vec2::new(bw, 36.0),
         );
-        if button(ui, prev, "◀ Назад", false, pal, 11.5) && self.guide_page > 0 {
+        if button(ui, prev, "◀ Назад", false, pal,12.0) && self.guide_page > 0 {
             self.guide_page -= 1;
             self.rule_variant = 0;
             self.rule_t = 0.0;
             self.rule_playing = false;
         }
-        if button(ui, next, "Вперёд ▶", false, pal, 11.5) && self.guide_page < last {
+        if button(ui, next, "Вперёд ▶", false, pal,12.0) && self.guide_page < last {
             self.guide_page += 1;
             self.rule_variant = 0;
             self.rule_t = 0.0;
@@ -11008,8 +10965,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(p.right(), p.top()),
             Align2::RIGHT_TOP,
-            format!("v{VERSION}"),
-            10.5,
+            format!("v{VERSION}"),11.0,
             alpha(cur.text_dim, 0.55),
         );
         text_fit(
@@ -11026,8 +10982,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 painter,
                 Pos2::new(x, y),
                 &self.review_reason,
-                w - 60.0,
-                11.0,
+                w - 60.0,11.0,
                 alpha(cur.text_dim, 0.95),
             );
             y += 20.0;
@@ -11047,8 +11002,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                     ("ply", &self.review_ply.to_string()),
                     ("ply_total", &total.to_string()),
                 ],
-            ),
-            10.5,
+            ),11.0,
             alpha(cur.text_dim, 0.85),
         );
         y += 16.0;
@@ -11057,8 +11011,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 painter,
                 Pos2::new(x, y),
                 &self.review_stats,
-                w,
-                9.5,
+                w,11.0,
                 alpha(cur.accent, 0.85),
             );
             y += 14.0;
@@ -11068,8 +11021,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 painter,
                 Pos2::new(x, y),
                 &self.review_side_stats,
-                w,
-                9.5,
+                w,11.0,
                 alpha(cur.text_dim, 0.95),
             );
             y += 14.0;
@@ -11081,8 +11033,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(x, y),
             Align2::LEFT_TOP,
-            "ХОДЫ",
-            9.5,
+            "ХОДЫ",9.0,
             alpha(cur.text_dim, 0.85),
         );
         y += 18.0;
@@ -11214,16 +11165,16 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         if let Some(i) = clicked {
             self.set_review_ply(i);
         }
-        if button(ui, back_btn, "◀ Назад", false, &cur, 12.0) && self.review_ply > 0 {
+        if button(ui, back_btn, "◀ Назад", false, &cur,12.0) && self.review_ply > 0 {
             self.set_review_ply(self.review_ply - 1);
         }
-        if button(ui, fwd_btn, "Вперёд ▶", false, &cur, 12.0) && self.review_ply < total {
+        if button(ui, fwd_btn, "Вперёд ▶", false, &cur,12.0) && self.review_ply < total {
             self.set_review_ply(self.review_ply + 1);
         }
-        if button(ui, start_btn, "К началу", false, &cur, 12.5) {
+        if button(ui, start_btn, "К началу", false, &cur,12.0) {
             self.set_review_ply(0);
         }
-        if button(ui, close_btn, "Закрыть", true, &cur, 12.5) {
+        if button(ui, close_btn, "Закрыть", true, &cur,12.0) {
             self.exit_review();
         }
     }

@@ -1567,9 +1567,6 @@ msgstr "Capturar es opcional."
 msgid "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
 msgstr "La coronación en la captura termina el turno: última fila — dama."
 
-msgid "Нет хода — поражение; ничьи — только по мёртвым позициям."
-msgstr "Sin jugada — derrota; tablas solo por posiciones muertas."
-
 msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
 msgstr "Reglas de damas: las simples van hacia delante, capturan en cualquier dirección, las damas vuelan."
 
@@ -1881,3 +1878,34 @@ msgstr "Código de reglas de la partida: {code}\n"
 
 msgid "Код правил партии: {code} · зерно: {seed}"
 msgstr "Código de reglas de la partida: {code} · semilla: {seed}"
+
+
+msgid "Нет хода: поражение"
+msgstr "Sin jugadas: derrota"
+
+msgid "Нет хода: ничья"
+msgstr "Sin jugadas: tablas"
+
+msgid "Нет хода — поражение."
+msgstr "Sin jugadas — derrota."
+
+msgid "Нет хода — ничья."
+msgstr "Sin jugadas — tablas."
+
+msgid "Нет хода — поражение\n"
+msgstr "Sin jugadas — derrota\n"
+
+msgid "Нет хода — ничья\n"
+msgstr "Sin jugadas — tablas\n"
+
+msgid "нет хода — ничья"
+msgstr "sin jugadas — tablas"
+
+msgid "Нет хода — поражение; остальные ничьи — по каноническим правилам."
+msgstr "Sin jugadas — derrota; las demás tablas, según las reglas clásicas."
+
+msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
+msgstr "Sin jugadas — tablas; las demás tablas, según las reglas clásicas."
+
+msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
+msgstr "Sin jugadas — tablas. No se aplica en ajedrez ni en ModeShift."

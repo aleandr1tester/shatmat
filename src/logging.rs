@@ -256,6 +256,17 @@ pub fn format_game_log(
         "Режим: {mode}\n",
         &[("mode", game.nature.one_ru())],
     ));
+    // Что делать при отсутствии ходов в шашках — часть правил партии.
+    if game.nature != crate::game::Nature::Chess {
+        s.push_str(&crate::i18n::logf(
+            if game.no_move_loss {
+                "Нет хода — поражение\n"
+            } else {
+                "Нет хода — ничья\n"
+            },
+            &[],
+        ));
+    }
     // Направление боя в шашках: важно для воспроизведения партии.
     if game.nature != crate::game::Nature::Chess {
         s.push_str(&crate::i18n::logf(

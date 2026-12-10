@@ -411,7 +411,7 @@ pub struct Game {
     /// Простые шашки бьют только вперёд (вариант для классических шашек);
     /// false — бьют в любую сторону, как в русских.
     pub capture_forward_only: bool,
-    /// «Нет хода — поражение»: правило классических шашек, включено всегда.
+    /// «Нет хода — поражение» (по умолчанию) или ничья: правило шашек.
     /// Поле осталось ради сетевого состояния и кода правил.
     pub no_move_loss: bool,
     /// Превращение в бою завершает ход (по умолчанию включено). Выключено —
@@ -1150,7 +1150,6 @@ impl Game {
             self.max_chain = false;
             self.capture_forward_only = false;
             self.crown_non_pawns = true;
-            self.no_move_loss = true;
             self.promotion_ends_chain = true;
         }
         self.trans = 0.0;
@@ -1803,7 +1802,8 @@ impl Game {
                 return;
             }
         }
-        // Классические шашки: нечем ходить — поражение, а не пропуск.
+        // Классические шашки: нечем ходить. По умолчанию это поражение,
+        // но настройкой «нет хода — ничья» тот же случай закрывается ничьей.
         if self.nature == Nature::Checkers
             && !self.twilight_on()
             && self.phase == Phase::Checkers
@@ -1811,9 +1811,15 @@ impl Game {
             && !self.is_over()
             && self.all_moves().is_empty()
         {
-            self.status = Status::Win {
-                side: self.turn.other(),
-                reason: "у соперника нет ходов".into(),
+            self.status = if self.no_move_loss {
+                Status::Win {
+                    side: self.turn.other(),
+                    reason: "у соперника нет ходов".into(),
+                }
+            } else {
+                Status::Draw {
+                    reason: "нет хода — ничья".into(),
+                }
             };
             self.end_turn();
             return;
@@ -1824,11 +1830,18 @@ impl Game {
             if self.twilight_on() {
                 self.start_rescue_twilight();
             } else {
-                // Классические шашки: сменить природу нельзя, и тот, чей ход
-                // без ходов, проигрывает. Ничьей тут не бывает.
-                self.status = Status::Win {
-                    side: self.turn.other(),
-                    reason: "у соперника нет ходов".into(),
+                // Классические шашки: сменить природу нельзя. По умолчанию
+                // тот, чей ход без ходов, проигрывает; с настройкой «ничья» —
+                // партия заканчивается вничью.
+                self.status = if self.no_move_loss {
+                    Status::Win {
+                        side: self.turn.other(),
+                        reason: "у соперника нет ходов".into(),
+                    }
+                } else {
+                    Status::Draw {
+                        reason: "нет хода — ничья".into(),
+                    }
                 };
                 self.end_turn();
             }
@@ -5148,5 +5161,38 @@ mod russian_checkers {
             );
         }
     }
-}
 
+    #[test]
+    fn no_moves_is_loss_or_draw_by_setting() {
+        // Белая шашка на a1 заперта: b2 занята, взятие через b2 упирается
+        // в занятую c3. По умолчанию — поражение, с настройкой — ничья.
+        let make = || {
+            let mut g = Game::new_nature(25.0, Nature::Checkers);
+            g.board = [[None; 8]; 8];
+            let man = |side| Piece {
+                side,
+                kind: Kind::Pawn,
+                crowned: false,
+            };
+            g.board[0][0] = Some(man(Side::White));
+            g.board[1][1] = Some(man(Side::Black));
+            g.board[2][2] = Some(man(Side::Black));
+            g.turn = Side::White;
+            g
+        };
+        let mut loss = make();
+        loss.no_move_loss = true;
+        loss.tick(0.05);
+        assert!(
+            matches!(loss.status, Status::Win { side: Side::Black, .. }),
+            "по умолчанию нет хода — поражение"
+        );
+        let mut draw = make();
+        draw.no_move_loss = false;
+        draw.tick(0.05);
+        assert!(
+            matches!(draw.status, Status::Draw { .. }),
+            "с настройкой нет хода — ничья"
+        );
+    }
+}

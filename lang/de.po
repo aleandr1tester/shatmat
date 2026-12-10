@@ -1570,9 +1570,6 @@ msgstr "Schlagen ist freiwillig."
 msgid "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
 msgstr "Umwandlung im Schlag beendet den Zug: letzte Reihe — Dame."
 
-msgid "Нет хода — поражение; ничьи — только по мёртвым позициям."
-msgstr "Kein Zug — Niederlage; Remis nur bei toten Stellungen."
-
 msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
 msgstr "Dame-Regeln: einfache Steine ziehen nur vorwärts, schlagen in jede Richtung, Damen fliegen."
 
@@ -1884,3 +1881,34 @@ msgstr "Regelcode der Partie: {code}\n"
 
 msgid "Код правил партии: {code} · зерно: {seed}"
 msgstr "Regelcode der Partie: {code} · Startwert: {seed}"
+
+
+msgid "Нет хода: поражение"
+msgstr "Keine Züge: Niederlage"
+
+msgid "Нет хода: ничья"
+msgstr "Keine Züge: Remis"
+
+msgid "Нет хода — поражение."
+msgstr "Keine Züge — Niederlage."
+
+msgid "Нет хода — ничья."
+msgstr "Keine Züge — Remis."
+
+msgid "Нет хода — поражение\n"
+msgstr "Keine Züge — Niederlage\n"
+
+msgid "Нет хода — ничья\n"
+msgstr "Keine Züge — Remis\n"
+
+msgid "нет хода — ничья"
+msgstr "keine Züge — Remis"
+
+msgid "Нет хода — поражение; остальные ничьи — по каноническим правилам."
+msgstr "Keine Züge — Niederlage; übrige Remis nach kanonischen Regeln."
+
+msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
+msgstr "Keine Züge — Remis; übrige Remis nach kanonischen Regeln."
+
+msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
+msgstr "Keine Züge — Remis. Gilt nicht im Schach oder ModeShift."

@@ -1567,9 +1567,6 @@ msgstr "La prise est facultative."
 msgid "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
 msgstr "La promotion pendant une prise termine le coup : dernière rangée — dame."
 
-msgid "Нет хода — поражение; ничьи — только по мёртвым позициям."
-msgstr "Pas de coup — défaite ; nulle seulement pour positions mortes."
-
 msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
 msgstr "Règles de dames : les pions avancent, prennent dans toutes les directions, les dames volent."
 
@@ -1881,3 +1878,34 @@ msgstr "Code des règles de la partie : {code}\n"
 
 msgid "Код правил партии: {code} · зерно: {seed}"
 msgstr "Code des règles de la partie : {code} · graine : {seed}"
+
+
+msgid "Нет хода: поражение"
+msgstr "Aucun coup : défaite"
+
+msgid "Нет хода: ничья"
+msgstr "Aucun coup : nulle"
+
+msgid "Нет хода — поражение."
+msgstr "Aucun coup — défaite."
+
+msgid "Нет хода — ничья."
+msgstr "Aucun coup — nulle."
+
+msgid "Нет хода — поражение\n"
+msgstr "Aucun coup — défaite\n"
+
+msgid "Нет хода — ничья\n"
+msgstr "Aucun coup — nulle\n"
+
+msgid "нет хода — ничья"
+msgstr "aucun coup — nulle"
+
+msgid "Нет хода — поражение; остальные ничьи — по каноническим правилам."
+msgstr "Aucun coup — défaite ; les autres nulles suivent les règles classiques."
+
+msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
+msgstr "Aucun coup — nulle ; les autres nulles suivent les règles classiques."
+
+msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
+msgstr "Aucun coup — nulle. Ne s'applique pas aux échecs ni à ModeShift."

@@ -1567,9 +1567,6 @@ msgstr "Alma isteğe bağlıdır."
 msgid "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
 msgstr "Alma sırasında terfi hamleyi bitirir: son sıra — dama."
 
-msgid "Нет хода — поражение; ничьи — только по мёртвым позициям."
-msgstr "Hamle yok — yenilgi; beraberlik yalnız ölü pozisyonlarda."
-
 msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
 msgstr "Dama kuralları: basit taşlar ileri gider, her yöne alır, damalar uçar."
 
@@ -1881,3 +1878,34 @@ msgstr "Oyun kural kodu: {code}\n"
 
 msgid "Код правил партии: {code} · зерно: {seed}"
 msgstr "Oyun kural kodu: {code} · tohum: {seed}"
+
+
+msgid "Нет хода: поражение"
+msgstr "Hamle yok: yenilgi"
+
+msgid "Нет хода: ничья"
+msgstr "Hamle yok: beraberlik"
+
+msgid "Нет хода — поражение."
+msgstr "Hamle yok — yenilgi."
+
+msgid "Нет хода — ничья."
+msgstr "Hamle yok — beraberlik."
+
+msgid "Нет хода — поражение\n"
+msgstr "Hamle yok — yenilgi\n"
+
+msgid "Нет хода — ничья\n"
+msgstr "Hamle yok — beraberlik\n"
+
+msgid "нет хода — ничья"
+msgstr "hamle yok — beraberlik"
+
+msgid "Нет хода — поражение; остальные ничьи — по каноническим правилам."
+msgstr "Hamle yok — yenilgi; diğer beraberlikler klasik kurallara göre."
+
+msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
+msgstr "Hamle yok — beraberlik; diğer beraberlikler klasik kurallara göre."
+
+msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
+msgstr "Hamle yok — beraberlik. Satrançta ve ModeShift'te geçerli değil."

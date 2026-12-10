@@ -6294,7 +6294,12 @@ impl App {
                     },
                     "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
                         .to_string(),
-                    "Нет хода — поражение; ничьи — только по мёртвым позициям.".to_string(),
+                    if self.game.no_move_loss {
+                "Нет хода — поражение; остальные ничьи — по каноническим правилам."
+            } else {
+                "Нет хода — ничья; остальные ничьи — по каноническим правилам."
+            }
+            .to_string(),
                 ],
             }
         } else {
@@ -6874,6 +6879,8 @@ touch_move={}
 \
 sound_volume={}
 \
+        no_move_loss={}
+\
 music_volume={}
 \
 move_timer={}
@@ -6921,6 +6928,7 @@ net_host_black={}
             on(g.promotion_ends_chain),
             on(g.touch_move),
         sound::volume(),
+        on(g.no_move_loss),
         music::volume(),
         on(g.move_timer),
             g.move_anim_secs,
@@ -6998,6 +7006,7 @@ net_host_black={}
         self.game.touch_move = flag("touch_move", self.game.touch_move);
         self.game.move_timer = flag("move_timer", self.game.move_timer);
         sound::set_volume(num("sound_volume", sound::volume() as f32) as u32);
+        self.game.no_move_loss = flag("no_move_loss", self.game.no_move_loss);
         music::set_volume(num("music_volume", music::volume() as f32) as u32);
         rules.apply(&mut self.game);
         self.demo = lobby_demo_game(self.game.nature);
@@ -8266,7 +8275,30 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         } else {
             chip_off(painter, forward_chip, forward_label, &pal);
         }
-        ry += 104.0;
+        // Четвёртая строка: что делать, если у стороны нет ходов.
+        let nomove_chip = Rect::from_min_size(
+            Pos2::new(right_x, ry + 102.0),
+            Vec2::new(right_w, 28.0),
+        );
+        let nomove_label = if self.game.no_move_loss {
+            i18n::tr("Нет хода: поражение")
+        } else {
+            i18n::tr("Нет хода: ничья")
+        };
+        if checkers_ok {
+            if chip(
+                ui,
+                nomove_chip,
+                nomove_label,
+                self.game.no_move_loss,
+                &pal,
+            ) {
+                self.game.no_move_loss = !self.game.no_move_loss;
+            }
+        } else {
+            chip_off(painter, nomove_chip, nomove_label, &pal);
+        }
+        ry += 138.0;
         // Пояснения показываем только там, где опции действуют: в шахматах
         // серые переключатели шашек не должны объяснять сами себя.
         if checkers_ok {
@@ -8290,6 +8322,19 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     i18n::tr("Брать можно только самую длинную серию взятий.")
                 } else {
                     i18n::tr("Достаточно любого взятия, длина серии не важна.")
+                },
+                right_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 15.0;
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                if self.game.no_move_loss {
+                    i18n::tr("Нет хода — поражение.")
+                } else {
+                    i18n::tr("Нет хода — ничья.")
                 },
                 right_w,
                 11.0,
@@ -8342,7 +8387,11 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             text_fit(
                 painter,
                 Pos2::new(right_x, ry),
-                i18n::tr("Нечем ходить — поражение. В шахматах и сумерках это не действует."),
+                if self.game.no_move_loss {
+                    i18n::tr("Нечем ходить — поражение. В шахматах и сумерках это не действует.")
+                } else {
+                    i18n::tr("Нечем ходить — ничья. В шахматах и сумерках это не действует.")
+                },
                 right_w,
                 11.0,
                 alpha(pal.text_dim, 0.95),

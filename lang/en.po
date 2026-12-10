@@ -1567,9 +1567,6 @@ msgstr "Capturing is optional."
 msgid "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
 msgstr "Promotion during a capture ends the move: reaching the last row makes a king."
 
-msgid "Нет хода — поражение; ничьи — только по мёртвым позициям."
-msgstr "No move means a loss; draws only for dead positions."
-
 msgid "Правила игры в шашки: простые идут только вперёд, бьют в любую сторону, дамки летают."
 msgstr "Draughts rules: men move forward only, capture in any direction, kings fly."
 
@@ -1881,3 +1878,34 @@ msgstr "Rules code of the game: {code}\n"
 
 msgid "Код правил партии: {code} · зерно: {seed}"
 msgstr "Rules code of the game: {code} · seed: {seed}"
+
+
+msgid "Нет хода: поражение"
+msgstr "No moves: loss"
+
+msgid "Нет хода: ничья"
+msgstr "No moves: draw"
+
+msgid "Нет хода — поражение."
+msgstr "No moves — loss."
+
+msgid "Нет хода — ничья."
+msgstr "No moves — draw."
+
+msgid "Нет хода — поражение\n"
+msgstr "No moves — loss\n"
+
+msgid "Нет хода — ничья\n"
+msgstr "No moves — draw\n"
+
+msgid "нет хода — ничья"
+msgstr "no moves — draw"
+
+msgid "Нет хода — поражение; остальные ничьи — по каноническим правилам."
+msgstr "No moves — loss; other draws follow the canonical rules."
+
+msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
+msgstr "No moves — draw; other draws follow the canonical rules."
+
+msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
+msgstr "No moves — draw. It does not apply in chess or ModeShift."

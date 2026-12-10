@@ -7087,10 +7087,24 @@ net_host_black={}
     // Вариант E: смысловые акценты, только в сумерках. Цвет говорит, чей это
     // параметр: золото — шахматы, бирюза — шашки, смешанный — общее.
     let mut pal = pal;
-    let chess_acc = Palette::chess().accent;
-    let check_acc = Palette::checkers().accent;
-    let shared_acc = art::mix(chess_acc, check_acc, 0.5);
-    if self.game.nature == Nature::Hybrid {
+    let chess_acc = if light_accent() {
+        LIGHT_ACCENT
+    } else {
+        Palette::chess().accent
+    };
+    let check_acc = if light_accent() {
+        LIGHT_ACCENT
+    } else {
+        Palette::checkers().accent
+    };
+    let shared_acc = if light_accent() {
+        LIGHT_ACCENT
+    } else {
+        art::mix(chess_acc, check_acc, 0.5)
+    };
+    if light_accent() {
+        pal.accent = LIGHT_ACCENT;
+    } else if self.game.nature == Nature::Hybrid {
         pal.accent = shared_acc;
     }
         rr(
@@ -12361,6 +12375,19 @@ fn button(
     font: f32,
 ) -> bool {
     button_resp(ui, rect, label, accent, pal, font, "").clicked()
+}
+
+/// Светло-серый акцент: эксперимент с палитрой настроек (SHATMAT_ACCENT=light).
+const LIGHT_ACCENT: Color32 = Color32::from_rgb(214, 214, 214);
+
+/// Включён ли экспериментальный светло-серый акцент (только настройки).
+fn light_accent() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        std::env::var_os("SHATMAT_ACCENT").map_or(false, |v| {
+            v.to_string_lossy().eq_ignore_ascii_case("light")
+        })
+    })
 }
 
 /// Кнопка с подсказкой при наведении (как у ссылки в браузере).

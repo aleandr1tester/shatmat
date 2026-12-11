@@ -9806,7 +9806,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         }
         // Высота по содержимому: шапка, поле проблемы, список логов, почта,
         // согласие, строка статуса и подсказка, кнопки — без пустоты снизу.
-        let card = Rect::from_center_size(layout.full.center(), Vec2::new(560.0, 474.0));
+        let card = Rect::from_center_size(layout.full.center(), Vec2::new(560.0, 502.0));
         self.report_rect = card;
         let pal = Palette::for_phase(self.game.phase);
         rr(
@@ -9867,16 +9867,6 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             i18n::tr("Приложить лог"),9.0,
             alpha(pal.text_dim, 0.85),
         );
-        // Переключатель папки логов: обычные партии или плюс демо-партии.
-        let demo_chip = Rect::from_min_size(
-            Pos2::new(x + w - 200.0, y - 4.0),
-            Vec2::new(200.0, 20.0),
-        );
-        if chip(ui, demo_chip, "показывать демо-партии", self.logs_demo, &pal) {
-            self.logs_demo = !self.logs_demo;
-            self.report_logs = replay::list_logs(self.logs_demo);
-            self.report_log = None;
-        }
         y += 16.0;
         // Ровно четыре строки списка: половина пятой смотрелась как обрез.
         let list_h = 100.0;
@@ -9940,7 +9930,52 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         if let Some(p) = pick {
             self.report_log = p;
         }
-        y += list_h + 10.0;
+        y += list_h + 8.0;
+
+        // Галка «показывать демо-партии» — как в окне логов: квадратик и
+        // подпись вместе образуют одну кликабельную зону.
+        let demo_check = Rect::from_min_size(Pos2::new(x, y), Vec2::new(18.0, 18.0));
+        let demo_label = i18n::tr("показывать демо-партии");
+        let demo_galley = painter.layout_no_wrap(
+            demo_label.to_string(),
+            FontId::proportional(11.5),
+            Color32::WHITE,
+        );
+        let demo_hit = Rect::from_min_max(
+            Pos2::new(demo_check.left() - 2.0, demo_check.top() - 6.0),
+            Pos2::new(
+                demo_check.right() + 10.0 + demo_galley.size().x + 8.0,
+                demo_check.bottom() + 6.0,
+            ),
+        );
+        let demo_resp = ui.interact(demo_hit, ui.id().with("report_demo_check"), Sense::click());
+        painter.rect_stroke(
+            demo_check,
+            4.0,
+            Stroke::new(1.2_f32, alpha(pal.text_dim, 0.75)),
+            egui::StrokeKind::Inside,
+        );
+        if self.logs_demo {
+            painter.rect_filled(demo_check.shrink(4.0), 2.0, pal.accent);
+        }
+        if demo_resp.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        painter.galley(
+            Pos2::new(
+                demo_check.right() + 10.0,
+                demo_check.center().y - demo_galley.size().y * 0.5,
+            ),
+            demo_galley,
+            alpha(pal.text, 0.92),
+        );
+        if demo_resp.clicked() {
+            self.logs_demo = !self.logs_demo;
+            self.report_logs = replay::list_logs(self.logs_demo);
+            self.report_log = None;
+            self.report_scroll = 0.0;
+        }
+        y += 28.0;
 
         text(
             painter,

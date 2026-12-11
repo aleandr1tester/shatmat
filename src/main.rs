@@ -9867,6 +9867,16 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             i18n::tr("Приложить лог"),9.0,
             alpha(pal.text_dim, 0.85),
         );
+        // Переключатель папки логов: обычные партии или плюс демо-партии.
+        let demo_chip = Rect::from_min_size(
+            Pos2::new(x + w - 200.0, y - 4.0),
+            Vec2::new(200.0, 20.0),
+        );
+        if chip(ui, demo_chip, "показывать демо-партии", self.logs_demo, &pal) {
+            self.logs_demo = !self.logs_demo;
+            self.report_logs = replay::list_logs(self.logs_demo);
+            self.report_log = None;
+        }
         y += 16.0;
         // Ровно четыре строки списка: половина пятой смотрелась как обрез.
         let list_h = 100.0;
@@ -9953,7 +9963,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             .text_color(pal.text)
             .frame(false)
             .hint_text("you@example.com");
-        ui.put(mail_rect.shrink(7.0), mail_field);
+        ui.put(mail_rect.shrink2(Vec2::new(8.0, 4.0)), mail_field);
         y += 42.0;
 
         let check = Rect::from_min_size(Pos2::new(x, y), Vec2::new(18.0, 18.0));

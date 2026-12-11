@@ -9938,7 +9938,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         let demo_label = i18n::tr("показывать демо-партии");
         let demo_galley = painter.layout_no_wrap(
             demo_label.to_string(),
-            FontId::proportional(11.5),
+            FontId::proportional(11.0),
             Color32::WHITE,
         );
         let demo_hit = Rect::from_min_max(
@@ -10230,7 +10230,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         let demo_label = i18n::tr("показывать демо-партии");
         let demo_galley = painter.layout_no_wrap(
             demo_label.to_string(),
-            FontId::proportional(11.5),
+            FontId::proportional(11.0),
             Color32::WHITE,
         );
         let demo_hit = Rect::from_min_max(

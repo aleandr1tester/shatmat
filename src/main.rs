@@ -4159,9 +4159,9 @@ impl App {
             if p >= 1.0 {
                 return None;
             }
-            Some((from, to, smooth(p)))
+            Some((from, to, art::ease_out(p)))
         } else if g.move_anim < 1.0 {
-            Some((from, to, smooth(g.move_anim)))
+            Some((from, to, art::ease_out(g.move_anim)))
         } else {
             None
         }

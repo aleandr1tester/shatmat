@@ -157,11 +157,17 @@ mod imp {
         key
     }
 
-    /// Трек выключен: имя начинается с нуля (`0.theme.wav`, `0 трек.mp3`).
-    /// Так пользователь убирает трек из плейлиста, не удаляя файл.
+    /// Трек выключен: имя начинается с нуля (`0.тема.mp3`, `0 трек.mp3`) или
+    /// это системная `theme.wav`. Так можно убрать трек из плейлиста, не
+    /// удаляя файл; `theme.wav` поставляется выключенной, чтобы музыка
+    /// начиналась с авторских треков. Включить её обратно — переименовать,
+    /// например в `1.theme.wav`.
     pub(super) fn is_disabled_track(path: &Path) -> bool {
         path.file_name()
-            .map(|n| n.to_string_lossy().starts_with('0'))
+            .map(|n| {
+                let n = n.to_string_lossy();
+                n.starts_with('0') || n.eq_ignore_ascii_case("theme.wav")
+            })
             .unwrap_or(false)
     }
 
@@ -184,9 +190,9 @@ mod imp {
         })
     }
 
-    /// Плейлист: `theme.wav` — системный трек, всегда первый; после него
-    /// пользовательские файлы по возрастанию номера в имени (`1.…`, `2.…`,
-    /// `10.…`), затем остальные по естественному порядку.
+    /// Плейлист: пользовательские файлы по возрастанию номера в имени
+    /// (`1.…`, `2.…`, `10.…`), затем остальные по естественному порядку.
+    /// `theme.wav` и файлы с нуля в начале имени в плейлист не попадают.
     fn build_playlist() -> Vec<PathBuf> {
         let Some(dir) = music_dir() else {
             return Vec::new();
@@ -210,15 +216,6 @@ mod imp {
                 .unwrap_or_default();
             natural_key(&an).cmp(&natural_key(&bn))
         });
-        // Системная тема всегда идёт первой, даже если у неё нет номера.
-        if let Some(i) = tracks.iter().position(|p| {
-            p.file_name()
-                .map(|s| s.eq_ignore_ascii_case("theme.wav"))
-                .unwrap_or(false)
-        }) {
-            let theme = tracks.remove(i);
-            tracks.insert(0, theme);
-        }
         tracks
     }
 
@@ -631,9 +628,10 @@ mod tests {
         use super::imp::is_disabled_track;
         assert!(is_disabled_track(Path::new("0.theme.wav")), "0.тема выключается");
         assert!(is_disabled_track(Path::new("0 трек.mp3")), "0 с пробелом тоже");
-        assert!(!is_disabled_track(Path::new("theme.wav")), "обычная тема играет");
+        assert!(is_disabled_track(Path::new("theme.wav")), "theme.wav по умолчанию выключена");
         assert!(!is_disabled_track(Path::new("1.Irezumi - Broken.mp3")));
         assert!(!is_disabled_track(Path::new("10.трек.mp3")));
+        assert!(!is_disabled_track(Path::new("1.theme.wav")), "переименованная тема играет");
     }
 
     #[test]

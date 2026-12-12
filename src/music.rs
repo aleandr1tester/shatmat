@@ -48,7 +48,7 @@ mod imp {
     /// Когда MCI не смог открыть ни одного трека: не спамим его каждые 400 мс.
     static FAILED_AT: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
     /// Громкость музыки, проценты 0..100 (MCI ждёт 0..1000).
-    static VOLUME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(30);
+    static VOLUME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(12);
     /// Имя текущего трека для подписи в настройках.
     static CURRENT: OnceLock<Mutex<Option<String>>> = OnceLock::new();
     /// Сколько треков в плейлисте (кэш, чтобы не сканировать папку каждый кадр).

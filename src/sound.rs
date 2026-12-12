@@ -23,7 +23,7 @@ static ENABLED: AtomicBool = AtomicBool::new(true);
 /// Разрешено ли подхватывать пользовательские файлы из `sounds`.
 static USE_FILES: AtomicBool = AtomicBool::new(true);
 /// Громкость эффектов, проценты 0..100 (100 — как раньше).
-static VOLUME: AtomicU32 = AtomicU32::new(100);
+static VOLUME: AtomicU32 = AtomicU32::new(21);
 
 /// Громкость эффектов в процентах (0..100).
 pub fn volume() -> u32 {

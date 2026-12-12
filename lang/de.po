@@ -311,9 +311,6 @@ msgstr "Symbole außer bei Bauern; Damen alle oder nur Bauern."
 msgid "ПЛАВНОСТЬ ХОДА"
 msgstr "ZUGANIMATION"
 
-msgid "{:.2} с"
-msgstr "{:.2} s"
-
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "MATT · BAHNEN"
 
@@ -673,9 +670,6 @@ msgstr "Demo: Königsschlag im Schach"
 
 msgid "демо: победа по королю"
 msgstr "Demo: Sieg durch Königsschlag"
-
-msgid "{:.0} с"
-msgstr "{:.0} s"
 
 msgid "Белые"
 msgstr "Weiß"
@@ -1912,3 +1906,7 @@ msgstr "Keine Züge — Remis; übrige Remis nach kanonischen Regeln."
 
 msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
 msgstr "Keine Züge — Remis. Gilt nicht im Schach oder ModeShift."
+
+
+msgid "{n} с"
+msgstr "{n} s"

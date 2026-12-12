@@ -308,9 +308,6 @@ msgstr "Icônes : sauf les pions ; dames : toutes ou seulement les pions."
 msgid "ПЛАВНОСТЬ ХОДА"
 msgstr "FLUIDITÉ DU COUP"
 
-msgid "{:.2} с"
-msgstr "{:.2} s"
-
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "MAT · TRAJECTOIRES"
 
@@ -670,9 +667,6 @@ msgstr "démo : prise du roi aux échecs"
 
 msgid "демо: победа по королю"
 msgstr "démo : victoire par le roi"
-
-msgid "{:.0} с"
-msgstr "{:.0} s"
 
 msgid "Белые"
 msgstr "Blancs"
@@ -1909,3 +1903,7 @@ msgstr "Aucun coup — nulle ; les autres nulles suivent les règles classiques.
 
 msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
 msgstr "Aucun coup — nulle. Ne s'applique pas aux échecs ni à ModeShift."
+
+
+msgid "{n} с"
+msgstr "{n} s"

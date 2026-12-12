@@ -308,9 +308,6 @@ msgstr "Simgeler — piyonlar hariç; dama — hepsi ya da yalnızca piyonlar."
 msgid "ПЛАВНОСТЬ ХОДА"
 msgstr "HAMLE AKICILIĞI"
 
-msgid "{:.2} с"
-msgstr "{:.2} s"
-
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "MAT · YÖRÜNGELER"
 
@@ -670,9 +667,6 @@ msgstr "demo: satrançta şahın alınması"
 
 msgid "демо: победа по королю"
 msgstr "demo: şahla zafer"
-
-msgid "{:.0} с"
-msgstr "{:.0} s"
 
 msgid "Белые"
 msgstr "Beyazlar"
@@ -1909,3 +1903,7 @@ msgstr "Hamle yok — beraberlik; diğer beraberlikler klasik kurallara göre."
 
 msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
 msgstr "Hamle yok — beraberlik. Satrançta ve ModeShift'te geçerli değil."
+
+
+msgid "{n} с"
+msgstr "{n} sn"

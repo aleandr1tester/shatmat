@@ -308,9 +308,6 @@ msgstr "Iconos en todas las piezas menos los peones; damas: todas o solo los peo
 msgid "ПЛАВНОСТЬ ХОДА"
 msgstr "SUAVIDAD DEL MOVIMIENTO"
 
-msgid "{:.2} с"
-msgstr "{:.2} s"
-
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "MATE · TRAYECTORIAS"
 
@@ -670,9 +667,6 @@ msgstr "demo: captura del rey en ajedrez"
 
 msgid "демо: победа по королю"
 msgstr "demo: victoria por el rey"
-
-msgid "{:.0} с"
-msgstr "{:.0} s"
 
 msgid "Белые"
 msgstr "Blancas"
@@ -1909,3 +1903,7 @@ msgstr "Sin jugadas — tablas; las demás tablas, según las reglas clásicas."
 
 msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
 msgstr "Sin jugadas — tablas. No se aplica en ajedrez ni en ModeShift."
+
+
+msgid "{n} с"
+msgstr "{n} s"

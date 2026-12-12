@@ -308,9 +308,6 @@ msgstr "Icons — except pawns; checker kings — all pieces or pawns only."
 msgid "ПЛАВНОСТЬ ХОДА"
 msgstr "MOVE SMOOTHING"
 
-msgid "{:.2} с"
-msgstr "{:.2} s"
-
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "CHECKMATE · TRAJECTORIES"
 
@@ -670,9 +667,6 @@ msgstr "demo: capturing the king in chess"
 
 msgid "демо: победа по королю"
 msgstr "demo: victory by king"
-
-msgid "{:.0} с"
-msgstr "{:.0} s"
 
 msgid "Белые"
 msgstr "White"
@@ -1909,3 +1903,7 @@ msgstr "No moves — draw; other draws follow the canonical rules."
 
 msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
 msgstr "No moves — draw. It does not apply in chess or ModeShift."
+
+
+msgid "{n} с"
+msgstr "{n} s"

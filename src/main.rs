@@ -2295,8 +2295,12 @@ impl App {
             app.demo_scroll_bottom = demo.as_deref() == Some("settings_net_bottom");
         }
         if demo.as_deref() == Some("settings_rules") {
+            // Сначала стартуем партию (start_game сворачивает памятку), затем
+            // раскрываем её: именно так её видит игрок, открывший настройки.
+            app.start_game();
             app.settings = true;
             app.rules_open = true;
+            app.rules_seen_log = app.demo.log.len();
         }
         if demo.as_deref() == Some("guide_inter") {
             // Скриншоты: интерактивный гид с демонстрацией смены природы.
@@ -6679,7 +6683,11 @@ impl App {
         }
         // Идёт партия и в журнал записан новый ход — сводка снова сворачивается,
         // чтобы не занимать место у журнала. Раскрыть можно ссылкой.
-        if self.started && self.rules_open && g.log.len() > self.rules_seen_log {
+        if self.started
+            && !self.settings
+            && self.rules_open
+            && g.log.len() > self.rules_seen_log
+        {
             self.rules_open = false;
         }
         self.rules_seen_log = g.log.len();

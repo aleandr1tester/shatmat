@@ -2294,6 +2294,10 @@ impl App {
             app.net_chat_in_pause = true;
             app.demo_scroll_bottom = demo.as_deref() == Some("settings_net_bottom");
         }
+        if demo.as_deref() == Some("settings_rules") {
+            app.settings = true;
+            app.rules_open = true;
+        }
         if demo.as_deref() == Some("guide_inter") {
             // Скриншоты: интерактивный гид с демонстрацией смены природы.
             app.guide = true;
@@ -6296,7 +6300,17 @@ impl App {
         } else {
             0.0
         };
-        let setup_top = row_y - 10.0 - setup_h;
+        // Пока поверх панели открыто окно (настройки, правила, гид, журнал),
+        // нижние кнопки не рисуются — карточка правил прижимается к нижней
+        // границе панели с тем же отступом, что и по бокам. Во время партии
+        // она по-прежнему стоит над кнопками.
+        let panel_over = self.settings || self.rules || self.guide || self.journal;
+        let setup_bottom = if panel_over {
+            p.bottom() - setup_pad
+        } else {
+            row_y - 10.0
+        };
+        let setup_top = setup_bottom - setup_h;
         let mut toggle_rules = false;
         // Журнал ходов: все строки, колесо мыши прокручивает, а после
         // партии клик по ходу открывает разбор с этой позиции.
@@ -6605,9 +6619,6 @@ impl App {
                     10.5,
                     alpha(cur.text_dim, txt_a),
                 );
-                if !classic_mode {
-                    divider(painter, x + setup_pad, setup_top + 75.5, setup_w, cur.text_dim);
-                }
                 // Подробная памятка: то же, что блок пояснений в настройках.
                 let rules: [&str; 5] = [
                     if g.mandatory_capture {
@@ -7624,7 +7635,7 @@ group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
             painter,
             Pos2::new(track.right() + 10.0, track.center().y - 8.0),
             Align2::LEFT_TOP,
-            format!("{:.2} с", self.game.move_anim_secs),12.0,
+            i18n::trf("{n} с", &[("n", &format!("{:.2}", self.game.move_anim_secs))]),12.0,
             alpha(pal.text, 0.95),
         );
         ly += 30.0;
@@ -12609,7 +12620,7 @@ fn time_slider(
         painter,
         Pos2::new(track.right() + 10.0, track.center().y - 8.0),
         Align2::LEFT_TOP,
-        format!("{:.0} с", value),
+        i18n::trf("{n} с", &[("n", &format!("{:.0}", value))]),
         11.5,
         alpha(pal.text, 0.95),
     );

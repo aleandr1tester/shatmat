@@ -28,7 +28,7 @@
 // минимум, за который реально сделать ход, 60 — максимум, дальше игра
 // превращается в ожидание.
 pub const TRANS_SECS: f32 = 1.7;
-pub const MOVE_ANIM_SECS: f32 = 0.40;
+pub const MOVE_ANIM_SECS: f32 = 0.50;
 pub const MIN_PHASE: f32 = 5.0;
 pub const MAX_PHASE: f32 = 60.0;
 pub const MIN_AUTO_SECS: f32 = 10.0;

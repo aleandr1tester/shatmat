@@ -6293,14 +6293,15 @@ impl App {
             } else {
                 38.0
             }
-        } else if g.twilight_by_moves {
+        } else if g.twilight_by_moves || g.auto_phase {
+            // В сумерках памятка правил есть всегда, независимо от того, как
+            // меняется природа: по ходам или случайно по таймеру. Раньше
+            // автосмена показывала вместо неё только строку с интервалом.
             if rules_open {
                 172.0
             } else {
                 38.0
             }
-        } else if g.auto_phase {
-            64.0
         } else {
             0.0
         };
@@ -6525,14 +6526,14 @@ impl App {
             painter,
             Pos2::new(x + setup_pad, setup_top + head_dy),
             Align2::LEFT_TOP,
-            if classic_mode || g.twilight_by_moves {
+            if classic_mode || g.twilight_by_moves || g.auto_phase {
                 "ПРАВИЛА ПАРТИИ"
             } else {
                 "АВТОСМЕНА СУМЕРЕК"
             },9.0,
             alpha(cur.text_dim, 0.9),
         );
-        if classic_mode || g.twilight_by_moves {
+        if classic_mode || g.twilight_by_moves || g.auto_phase {
             // Ссылка «скрыть/показать» рядом с заголовком карточки.
             let link_label = if rules_open { "скрыть" } else { "показать" };
             let link_txt = i18n::tr_owned(link_label.to_string());
@@ -6593,28 +6594,49 @@ impl App {
                     }
                 }
 
-                // Что означает фаза и как она меняется в этой партии.
-                text_fit(
-                    painter,
-                    Pos2::new(x + setup_pad, setup_top + 38.0),
-                    &i18n::trf(
-                        "Полных ходов в фазе: шахматы — {c}, шашки — {s}.",
-                        &[
-                            ("c", &g.chess_moves.to_string()),
-                            ("s", &g.checkers_moves.to_string()),
-                        ],
-                    ),
-                    setup_w,11.0,
-                    alpha(cur.text_dim, txt_a),
-                );
-                text_fit(
-                    painter,
-                    Pos2::new(x + setup_pad, setup_top + 54.0),
-                    "Оба знают, сколько ходов осталось до смены природы.",
-                    setup_w,
-                    10.5,
-                    alpha(cur.text_dim, txt_a),
-                );
+                // Что означает смена природы в этой партии.
+                if g.twilight_by_moves || classic_mode {
+                    text_fit(
+                        painter,
+                        Pos2::new(x + setup_pad, setup_top + 38.0),
+                        &i18n::trf(
+                            "Полных ходов в фазе: шахматы — {c}, шашки — {s}.",
+                            &[
+                                ("c", &g.chess_moves.to_string()),
+                                ("s", &g.checkers_moves.to_string()),
+                            ],
+                        ),
+                        setup_w,11.0,
+                        alpha(cur.text_dim, txt_a),
+                    );
+                    text_fit(
+                        painter,
+                        Pos2::new(x + setup_pad, setup_top + 54.0),
+                        "Оба знают, сколько ходов осталось до смены природы.",
+                        setup_w,
+                        10.5,
+                        alpha(cur.text_dim, txt_a),
+                    );
+                } else {
+                    // Автосмена: интервал случайный, длину ходов знать нельзя.
+                    text_fit(
+                        painter,
+                        Pos2::new(x + setup_pad, setup_top + 38.0),
+                        &i18n::trf(
+                            "Случайно: 10–{max} с",
+                            &[("max", &format!("{:.0}", g.auto_max))],
+                        ),
+                        setup_w,11.0,
+                        alpha(cur.accent, txt_a),
+                    );
+                    text_fit(
+                        painter,
+                        Pos2::new(x + setup_pad, setup_top + 54.0),
+                        "Следующий интервал будет другим",
+                        setup_w,11.0,
+                        alpha(cur.text_dim, 0.85),
+                    );
+                }
                 // Подробная памятка: то же, что блок пояснений в настройках.
                 let rules: [&str; 5] = [
                     if g.mandatory_capture {
@@ -6653,21 +6675,6 @@ impl App {
                     );
                 }
             }
-        } else if g.auto_phase {
-            text_fit(
-                painter,
-                Pos2::new(x + setup_pad, setup_top + 30.0),
-                &i18n::trf("Случайно: 10–{max} с", &[("max", &format!("{:.0}", g.auto_max))]),
-                setup_w,11.0,
-                cur.accent,
-            );
-            text_fit(
-                painter,
-                Pos2::new(x + setup_pad, setup_top + 48.0),
-                "Следующий интервал будет другим",
-                setup_w,11.0,
-                alpha(cur.text_dim, 0.85),
-            );
         }
         } // setup_h > 0
         if toggle_rules {

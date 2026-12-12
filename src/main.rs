@@ -458,6 +458,12 @@ fn main() -> eframe::Result<()> {
                 let _ = std::fs::write(path, app.settings_snapshot());
             }
             app.settings_last = app.settings_snapshot();
+            // Скриншоты: открытые настройки с раскрытой памяткой правил.
+            if demo_for_app.as_deref() == Some("settings_rules") {
+                app.settings = true;
+                app.rules_open = true;
+                app.rules_seen_log = app.game.log.len();
+            }
             Ok(Box::new(app))
         }),
     );
@@ -2293,14 +2299,6 @@ impl App {
             app.net_enabled = true;
             app.net_chat_in_pause = true;
             app.demo_scroll_bottom = demo.as_deref() == Some("settings_net_bottom");
-        }
-        if demo.as_deref() == Some("settings_rules") {
-            // Сначала стартуем партию (start_game сворачивает памятку), затем
-            // раскрываем её: именно так её видит игрок, открывший настройки.
-            app.start_game();
-            app.settings = true;
-            app.rules_open = true;
-            app.rules_seen_log = app.demo.log.len();
         }
         if demo.as_deref() == Some("guide_inter") {
             // Скриншоты: интерактивный гид с демонстрацией смены природы.
@@ -6286,6 +6284,48 @@ impl App {
         } else {
             Vec::new()
         };
+        // Памятка правил сумерек: строки переносятся по словам, поэтому
+        // высоту карточки считаем по измерению, а не фиксируем числом.
+        let hybrid_rules: Vec<String> = if classic_mode {
+            Vec::new()
+        } else {
+            let lines: [&str; 5] = [
+                if g.mandatory_capture {
+                    "Бить обязательно; серию нужно продолжать."
+                } else {
+                    "Можно без взятия; серию можно закончить."
+                },
+                if g.max_chain {
+                    "Брать можно только самую длинную серию взятий."
+                } else {
+                    "Достаточно любого взятия, длина серии не важна."
+                },
+                if g.crown_non_pawns {
+                    "Дамками становятся все фигуры, а не только пешки."
+                } else {
+                    "Дамками становятся только пешки."
+                },
+                if g.king_escape {
+                    "Король под боем может уйти вместо обязательного взятия."
+                } else {
+                    "Под боем король бьёт наравне со всеми — без исключений."
+                },
+                if g.capture_forward_only {
+                    "Простые шашки бьют только вперёд."
+                } else {
+                    "Простые шашки бьют и вперёд, и назад."
+                },
+            ];
+            lines.iter().map(|l| i18n::tr(l).to_string()).collect()
+        };
+        let hybrid_rules_h = if rules_open && !classic_mode {
+            hybrid_rules
+                .iter()
+                .map(|line| wrapped_height(painter, setup_w, line, 11.0) + 3.0)
+                .sum::<f32>()
+        } else {
+            0.0
+        };
         let setup_h = if classic_mode {
             if rules_open {
                 // Высота с запасом на перенос строк: шрифт не сжимаем.
@@ -6298,7 +6338,7 @@ impl App {
             // меняется природа: по ходам или случайно по таймеру. Раньше
             // автосмена показывала вместо неё только строку с интервалом.
             if rules_open {
-                172.0
+                78.0 + hybrid_rules_h + 10.0
             } else {
                 38.0
             }
@@ -6577,7 +6617,6 @@ impl App {
                 },
             );
             if rules_open {
-                let txt_a = if classic_mode { 0.0 } else { 0.9 };
                 if classic_mode {
                     // Переносим строки, а не ужимаем шрифт: читаемость важнее
                     // того, чтобы всё влезло в одну строку.
@@ -6592,87 +6631,62 @@ impl App {
                         );
                         ly += h + 4.0;
                     }
-                }
-
-                // Что означает смена природы в этой партии.
-                if g.twilight_by_moves || classic_mode {
-                    text_fit(
-                        painter,
-                        Pos2::new(x + setup_pad, setup_top + 38.0),
-                        &i18n::trf(
-                            "Полных ходов в фазе: шахматы — {c}, шашки — {s}.",
-                            &[
-                                ("c", &g.chess_moves.to_string()),
-                                ("s", &g.checkers_moves.to_string()),
-                            ],
-                        ),
-                        setup_w,11.0,
-                        alpha(cur.text_dim, txt_a),
-                    );
-                    text_fit(
-                        painter,
-                        Pos2::new(x + setup_pad, setup_top + 54.0),
-                        "Оба знают, сколько ходов осталось до смены природы.",
-                        setup_w,
-                        10.5,
-                        alpha(cur.text_dim, txt_a),
-                    );
                 } else {
-                    // Автосмена: интервал случайный, длину ходов знать нельзя.
-                    text_fit(
-                        painter,
-                        Pos2::new(x + setup_pad, setup_top + 38.0),
-                        &i18n::trf(
-                            "Случайно: 10–{max} с",
-                            &[("max", &format!("{:.0}", g.auto_max))],
-                        ),
-                        setup_w,11.0,
-                        alpha(cur.accent, txt_a),
-                    );
-                    text_fit(
-                        painter,
-                        Pos2::new(x + setup_pad, setup_top + 54.0),
-                        "Следующий интервал будет другим",
-                        setup_w,11.0,
-                        alpha(cur.text_dim, 0.85),
-                    );
-                }
-                // Подробная памятка: то же, что блок пояснений в настройках.
-                let rules: [&str; 5] = [
-                    if g.mandatory_capture {
-                        "Бить обязательно; серию нужно продолжать."
+                    // Что означает смена природы в этой партии.
+                    if g.twilight_by_moves {
+                        text_fit(
+                            painter,
+                            Pos2::new(x + setup_pad, setup_top + 38.0),
+                            &i18n::trf(
+                                "Полных ходов в фазе: шахматы — {c}, шашки — {s}.",
+                                &[
+                                    ("c", &g.chess_moves.to_string()),
+                                    ("s", &g.checkers_moves.to_string()),
+                                ],
+                            ),
+                            setup_w,11.0,
+                            alpha(cur.text_dim, 0.9),
+                        );
+                        text_fit(
+                            painter,
+                            Pos2::new(x + setup_pad, setup_top + 54.0),
+                            "Оба знают, сколько ходов осталось до смены природы.",
+                            setup_w,
+                            10.5,
+                            alpha(cur.text_dim, 0.9),
+                        );
                     } else {
-                        "Можно без взятия; серию можно закончить."
-                    },
-                    if g.max_chain {
-                        "Брать можно только самую длинную серию взятий."
-                    } else {
-                        "Достаточно любого взятия, длина серии не важна."
-                    },
-                    if g.crown_non_pawns {
-                        "Дамками становятся все фигуры, а не только пешки."
-                    } else {
-                        "Дамками становятся только пешки."
-                    },
-                    if g.king_escape {
-                        "Король под боем может уйти вместо обязательного взятия."
-                    } else {
-                        "Под боем король бьёт наравне со всеми — без исключений."
-                    },
-                    if g.capture_forward_only {
-                        "Простые шашки бьют только вперёд."
-                    } else {
-                        "Простые шашки бьют и вперёд, и назад."
-                    },
-                ];
-                for (i, line) in rules.iter().enumerate() {
-                    text_fit(
-                        painter,
-                        Pos2::new(x + setup_pad, setup_top + 82.0 + i as f32 * 16.0),
-                        line,
-                        setup_w,11.0,
-                        alpha(cur.text_dim, txt_a),
-                    );
+                        // Автосмена: интервал случайный, длину ходов знать нельзя.
+                        text_fit(
+                            painter,
+                            Pos2::new(x + setup_pad, setup_top + 38.0),
+                            &i18n::trf(
+                                "Случайно: 10–{max} с",
+                                &[("max", &format!("{:.0}", g.auto_max))],
+                            ),
+                            setup_w,11.0,
+                            cur.accent,
+                        );
+                        text_fit(
+                            painter,
+                            Pos2::new(x + setup_pad, setup_top + 54.0),
+                            "Следующий интервал будет другим",
+                            setup_w,11.0,
+                            alpha(cur.text_dim, 0.85),
+                        );
+                    }
+                    // Подробная памятка: переносим по словам, не ужимая шрифт.
+                    let mut ly = setup_top + 78.0;
+                    for line in &hybrid_rules {
+                        let h = wrapped_text(
+                            painter,
+                            Pos2::new(x + setup_pad, ly),
+                            setup_w,
+                            line,11.0,
+                            alpha(cur.text_dim, 0.9),
+                        );
+                        ly += h + 3.0;
+                    }
                 }
             }
         }
@@ -11826,6 +11840,19 @@ fn audit_begin_frame() {
 
 fn audit_dump() -> Vec<String> {
     AUDIT_LAST.with(|l| l.borrow().clone())
+}
+
+/// Высота текста при переносе по словам в заданную ширину (без отрисовки).
+fn wrapped_height(painter: &egui::Painter, w: f32, text: &str, size: f32) -> f32 {
+    painter
+        .layout(
+            text.to_string(),
+            FontId::proportional(size),
+            Color32::WHITE,
+            w.max(1.0),
+        )
+        .size()
+        .y
 }
 
 /// Текст с переносом по ширине; возвращает высоту, чтобы вызывающий код

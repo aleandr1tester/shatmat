@@ -96,6 +96,8 @@ pub struct Rules {
     pub chess_moves: u8,
     /// Длина шашечной фазы в полных ходах (1–8), режим «по ходам».
     pub checkers_moves: u8,
+    /// Скрывать время и число ходов до смены природы (только сумерки).
+    pub hide_switch_hint: bool,
 }
 
 impl Rules {
@@ -118,6 +120,7 @@ impl Rules {
             no_move_loss: game.no_move_loss,
             chess_moves: game.chess_moves,
             checkers_moves: game.checkers_moves,
+            hide_switch_hint: game.hide_switch_hint,
         }
     }
 
@@ -140,6 +143,7 @@ impl Rules {
         game.no_move_loss = self.no_move_loss;
         game.set_phase_len(Phase::Chess, self.chess_moves);
         game.set_phase_len(Phase::Checkers, self.checkers_moves);
+        game.hide_switch_hint = self.hide_switch_hint && self.nature == Nature::Hybrid;
     }
 
     /// Краткое описание правил для сообщения «применено».
@@ -169,7 +173,11 @@ impl Rules {
                 &[("chess", &fmt(self.chess_len)), ("checkers", &fmt(self.checkers_len))],
             )
         };
-        crate::i18n::trf("Смена фаз: {mode}", &[("mode", &mode)])
+        let mut line = crate::i18n::trf("Смена фаз: {mode}", &[("mode", &mode)]);
+        if self.hide_switch_hint {
+            line.push_str(crate::i18n::tr(" · без подсказки до смены"));
+        }
+        line
     }
 }
 
@@ -192,11 +200,29 @@ fn fmt(secs: f32) -> String {
 /// ```
 /// Бит 26 был свободен и отдан `king_escape`: в кодах старой версии он
 /// равен нулю, поэтому они читаются как «правило выключено».
+///
+/// Новых битов в раскладке нет, поэтому `hide_switch_hint` кодируется
+/// запасными значениями неиспользуемого в этом режиме поля: в «по ходам»
+/// и «случайной» автосмене длина фазы по времени не нужна, а в режиме
+/// фиксированного времени не нужен максимум случайного интервала. Запасное
+/// значение 15 (реальные значения — 0..11 и 0..10) означает «подсказка
+/// скрыта»; старые коды его не содержат и читаются как «подсказка видна».
 fn pack(r: &Rules) -> u32 {
     let chess = ((r.chess_len.round().clamp(5.0, 60.0) - 5.0) / 5.0) as u32;
     let checkers = ((r.checkers_len.round().clamp(5.0, 60.0) - 5.0) / 5.0) as u32;
     let auto_max = ((r.auto_max.round().clamp(10.0, 60.0) - 10.0) / 5.0) as u32;
     let mtl = ((r.move_time_limit.round().clamp(10.0, 180.0) - 10.0) / 5.0) as u32;
+    // Подсказка до смены скрыта: занимаем запасное значение 15 в поле,
+    // которое в этом режиме не используется.
+    let mut chess = chess;
+    let mut auto_max = auto_max;
+    if r.hide_switch_hint && r.nature == Nature::Hybrid {
+        if r.twilight_by_moves || r.auto_phase {
+            chess = 15;
+        } else {
+            auto_max = 15;
+        }
+    }
     let mut v: u32 = 0;
     v |= r.twilight_by_moves as u32; // 0
     v |= (r.auto_phase as u32) << 1; // 1
@@ -231,9 +257,38 @@ fn unpack(v: u32) -> Rules {
         max_chain: (v >> 5) & 1 != 0,
         chess_moves: ((((v >> 6) & 0x3) | (((v >> 27) & 1) << 2)) as u8) + 1,
         checkers_moves: (((v >> 28) & 0x7) as u8) + 1,
-        chess_len: ((((v >> 8) & 0xF) as f32) * 5.0) + 5.0,
+        hide_switch_hint: {
+            // 15 в длине фазы — флаг «подсказка скрыта» для режимов «по ходам»
+            // и «случайно»; в фиксированном времени флаг живёт в auto_max.
+            let by_moves = v & 1 != 0;
+            let auto = (v >> 1) & 1 != 0;
+            if by_moves || auto {
+                ((v >> 8) & 0xF) == 15
+            } else {
+                ((v >> 16) & 0xF) == 15
+            }
+        },
+        chess_len: {
+            let raw = (v >> 8) & 0xF;
+            let by_moves = v & 1 != 0;
+            let auto = (v >> 1) & 1 != 0;
+            if (by_moves || auto) && raw == 15 {
+                25.0
+            } else {
+                (raw as f32) * 5.0 + 5.0
+            }
+        },
         checkers_len: ((((v >> 12) & 0xF) as f32) * 5.0) + 5.0,
-        auto_max: ((((v >> 16) & 0xF) as f32) * 5.0) + 10.0,
+        auto_max: {
+            let raw = (v >> 16) & 0xF;
+            let by_moves = v & 1 != 0;
+            let auto = (v >> 1) & 1 != 0;
+            if !by_moves && !auto && raw == 15 {
+                60.0
+            } else {
+                (raw as f32) * 5.0 + 10.0
+            }
+        },
         move_time_limit: ((((v >> 20) & 0x3F) as f32) * 5.0) + 10.0,
         king_escape: (v >> 26) & 1 != 0,
     }
@@ -489,6 +544,7 @@ mod tests {
             king_escape: true,
             chess_moves: 4,
                 checkers_moves: 4,
+                hide_switch_hint: false,
         };
         let full = decode(&encode(&r)).expect("код правил");
         assert_eq!(full.chess_moves, 4);
@@ -517,6 +573,22 @@ mod tests {
 
 
     #[test]
+    fn code_carries_hide_switch_hint() {
+        for (by_moves, auto) in [(true, false), (false, true), (false, false)] {
+            let mut r = default_rules();
+            r.twilight_by_moves = by_moves;
+            r.auto_phase = auto;
+            r.hide_switch_hint = true;
+            let full = decode(&encode(&r)).expect("код правил");
+            assert!(full.hide_switch_hint, "флаг скрытия потерян");
+            let mut off = r;
+            off.hide_switch_hint = false;
+            let plain = decode(&encode(&off)).expect("код правил");
+            assert!(!plain.hide_switch_hint, "флаг появился сам");
+        }
+    }
+
+    #[test]
     fn code_roundtrip_all_variants() {
         let variants = [
             Rules {
@@ -536,6 +608,7 @@ mod tests {
                 king_escape: true,
                 chess_moves: 6,
                 checkers_moves: 6,
+                hide_switch_hint: false,
             },
             Rules {
             nature: crate::game::Nature::Hybrid,
@@ -554,6 +627,7 @@ mod tests {
                 king_escape: true,
                 chess_moves: 6,
                 checkers_moves: 6,
+                hide_switch_hint: false,
             },
             Rules {
             nature: crate::game::Nature::Hybrid,
@@ -572,6 +646,7 @@ mod tests {
                 king_escape: true,
                 chess_moves: 6,
                 checkers_moves: 6,
+                hide_switch_hint: false,
             },
         ];
         for r in variants {

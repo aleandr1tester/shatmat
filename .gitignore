@@ -4,3 +4,4 @@
 /.cargo/config.toml
 /logs/game-*.txt
 /lang/current.txt
+/AGENTS.md

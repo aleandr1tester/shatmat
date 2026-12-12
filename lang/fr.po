@@ -1907,3 +1907,26 @@ msgstr "Aucun coup — nulle. Ne s'applique pas aux échecs ni à ModeShift."
 
 msgid "{n} с"
 msgstr "{n} s"
+
+
+msgid "Подсказка до смены: видна"
+msgstr "Indice de changement : visible"
+
+msgid "Подсказка до смены: скрыта"
+msgstr "Indice de changement : masqué"
+
+msgid "Подсказка до смены: видна\n"
+msgstr "Indice de changement : visible\n"
+
+msgid "Подсказка до смены: скрыта\n"
+msgstr "Indice de changement : masqué\n"
+
+msgid "Сейчас: автосмена, 10–{max} с"
+msgstr "Maintenant : changement aléatoire, 10–{max} s"
+
+msgid " · без подсказки до смены"
+msgstr " · sans indice de changement"
+
+
+msgid "Смена фазы по общему таймеру."
+msgstr "Changement de phase sur un minuteur commun."

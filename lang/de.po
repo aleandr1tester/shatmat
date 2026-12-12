@@ -1910,3 +1910,26 @@ msgstr "Keine Züge — Remis. Gilt nicht im Schach oder ModeShift."
 
 msgid "{n} с"
 msgstr "{n} s"
+
+
+msgid "Подсказка до смены: видна"
+msgstr "Wechsel-Hinweis: sichtbar"
+
+msgid "Подсказка до смены: скрыта"
+msgstr "Wechsel-Hinweis: ausgeblendet"
+
+msgid "Подсказка до смены: видна\n"
+msgstr "Wechsel-Hinweis: sichtbar\n"
+
+msgid "Подсказка до смены: скрыта\n"
+msgstr "Wechsel-Hinweis: ausgeblendet\n"
+
+msgid "Сейчас: автосмена, 10–{max} с"
+msgstr "Jetzt: Zufallswechsel, 10–{max} s"
+
+msgid " · без подсказки до смены"
+msgstr " · ohne Wechsel-Hinweis"
+
+
+msgid "Смена фазы по общему таймеру."
+msgstr "Phasenwechsel nach gemeinsamem Timer."

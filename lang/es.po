@@ -1907,3 +1907,26 @@ msgstr "Sin jugadas — tablas. No se aplica en ajedrez ni en ModeShift."
 
 msgid "{n} с"
 msgstr "{n} s"
+
+
+msgid "Подсказка до смены: видна"
+msgstr "Aviso de cambio: visible"
+
+msgid "Подсказка до смены: скрыта"
+msgstr "Aviso de cambio: oculto"
+
+msgid "Подсказка до смены: видна\n"
+msgstr "Aviso de cambio: visible\n"
+
+msgid "Подсказка до смены: скрыта\n"
+msgstr "Aviso de cambio: oculto\n"
+
+msgid "Сейчас: автосмена, 10–{max} с"
+msgstr "Ahora: cambio aleatorio, 10–{max} s"
+
+msgid " · без подсказки до смены"
+msgstr " · sin aviso de cambio"
+
+
+msgid "Смена фазы по общему таймеру."
+msgstr "Cambio de fase con temporizador común."

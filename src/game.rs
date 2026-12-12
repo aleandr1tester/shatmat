@@ -352,6 +352,8 @@ pub struct Game {
     pub auto_phase: bool,
     pub auto_max: f32,
     pub rng_state: u64,
+    /// Начальное зерно партии: пишется в лог, чтобы её можно было воспроизвести.
+    pub seed: u64,
     pub last_phase_len: f32,
     /// 0..1 — прогресс сумеречного перехода (0 — обычная фаза).
     pub trans: f32,
@@ -410,6 +412,9 @@ pub struct Game {
     /// Таймер хода в классических режимах (по умолчанию выключен):
     /// по истечении время переходит противнику, как в сумерках по ходам.
     pub move_timer: bool,
+    /// Скрывать в сумерках время и число ходов до смены природы: правило
+    /// партии, поэтому входит в код правил. Скрытие касается только подсказок.
+    pub hide_switch_hint: bool,
     /// Ключи позиций партии: нужны для правила троекратного повторения.
     /// В сетевое состояние не входят — это память конкретной стороны.
     pub position_history: Vec<u64>,
@@ -482,6 +487,7 @@ impl Game {
             auto_phase: false,
             auto_max: MAX_PHASE,
             rng_state: 0x9E37_79B9_7F4A_7C15,
+        seed: 0x9E37_79B9_7F4A_7C15,
             last_phase_len: phase_len.clamp(MIN_PHASE, MAX_PHASE),
             trans: 0.0,
             paused: false,
@@ -525,6 +531,7 @@ impl Game {
             promotion_ends_chain: true,
             touch_move: false,
         move_timer: false,
+        hide_switch_hint: false,
             position_history: Vec::new(),
             // Турнир ИИ (--arena) показал: 6/4 даёт ровный баланс цветов
             // и примерно равные доли мата и взятого короля.
@@ -1253,7 +1260,8 @@ impl Game {
     }
 
     pub fn seed_rng(&mut self, seed: u64) {
-        self.rng_state = seed.max(1);
+        self.seed = seed.max(1);
+        self.rng_state = self.seed;
     }
 
     /// Фигура на клетке, если она есть.
@@ -2246,6 +2254,9 @@ impl Game {
         b.push(self.capture_forward_only as u8);
         b.push(self.no_move_loss as u8);
         b.push(self.promotion_ends_chain as u8);
+        // Добавлено в 0.24.5: скрытие подсказки до смены и начальное зерно.
+        b.push(self.hide_switch_hint as u8);
+        b.extend_from_slice(&self.seed.to_le_bytes());
         b
     }
 
@@ -2264,6 +2275,8 @@ impl Game {
         self.capture_forward_only = st.capture_forward_only;
         self.no_move_loss = st.no_move_loss;
         self.promotion_ends_chain = st.promotion_ends_chain;
+        self.hide_switch_hint = st.hide_switch_hint;
+        self.seed = st.seed;
         self.turn = st.turn;
         self.board = st.board;
         self.twilight_by_moves = st.twilight_by_moves;
@@ -3177,6 +3190,8 @@ struct GameStateData {
     checkers_moves: u8,
     plies_in_phase: u16,
     kings_only_plies: u8,
+    hide_switch_hint: bool,
+    seed: u64,
 }
 
 fn rd_u8(d: &[u8], i: &mut usize) -> Option<u8> {
@@ -3320,12 +3335,21 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
     let capture_forward_only = d.get(i + 7).map(|b| *b != 0).unwrap_or(false);
     let no_move_loss = d.get(i + 8).map(|b| *b != 0).unwrap_or(true);
     let promotion_ends_chain = d.get(i + 9).map(|b| *b != 0).unwrap_or(true);
+    // Добавлено в 0.24.5: скрытие подсказки и начальное зерно.
+    let hide_switch_hint = d.get(i + 10).map(|b| *b != 0).unwrap_or(false);
+    let seed = d
+        .get(i + 11..i + 19)
+        .and_then(|s| s.try_into().ok())
+        .map(u64::from_le_bytes)
+        .unwrap_or(rng_state);
     Some(GameStateData {
         phase,
         nature,
         capture_forward_only,
         no_move_loss,
         promotion_ends_chain,
+        hide_switch_hint,
+        seed,
         turn,
         twilight_by_moves: flags[0] != 0,
         auto_phase: flags[1] != 0,
@@ -3887,7 +3911,7 @@ mod tests {
         // Повреждённые данные отклоняются.
         // Последний байт — природа партии, он необязателен (старые сборки
         // его не присылают), поэтому для проверки отрезаем два байта.
-        assert!(!back.import_state(&data[..data.len() - 5]));
+        assert!(!back.import_state(&data[..data.len() - 40]));
         assert!(!back.import_state(b"XXXX"));
     }
 

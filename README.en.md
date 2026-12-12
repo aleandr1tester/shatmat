@@ -390,24 +390,10 @@ Project page: <https://aleandr1tester.github.io/shatmat/>
 
 ## Build and run
 
-The project lives in the DSH working folder:
-`<home folder>\Documents\deepseek-harness\default-workspace\shatmat`.
-Windows does not let the compiler write to `Documents`, so the local
-`.cargo/config.toml` (not in git) directs the build to `AppData\Local`.
-
 ```sh
+cargo build --release
 cargo run --release
 ```
-
-A window snapshot for checking (it is better to put the path outside
-Documents):
-
-```sh
-cargo run --release -- --screenshot "$env:TEMP/now.png"
-```
-
-In snapshot mode the window opens without focus and behind other windows,
-draws about 120 frames, saves a PNG and closes.
 
 Rules check:
 
@@ -460,8 +446,3 @@ from the author.
 Contributions are accepted under [CLA.md](CLA.md): by sending a patch you allow
 relicensing of the project. Third-party fonts, sounds and libraries are listed
 in [THIRD-PARTY.md](THIRD-PARTY.md).
-
-## Next
-
-This is a prototype for approval. The next steps are a web version for quick
-access and a mobile version on Godot, once the rules and look are approved.

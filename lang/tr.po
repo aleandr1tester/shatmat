@@ -1907,3 +1907,26 @@ msgstr "Hamle yok — beraberlik. Satrançta ve ModeShift'te geçerli değil."
 
 msgid "{n} с"
 msgstr "{n} sn"
+
+
+msgid "Подсказка до смены: видна"
+msgstr "Değişim ipucu: görünür"
+
+msgid "Подсказка до смены: скрыта"
+msgstr "Değişim ipucu: gizli"
+
+msgid "Подсказка до смены: видна\n"
+msgstr "Değişim ipucu: görünür\n"
+
+msgid "Подсказка до смены: скрыта\n"
+msgstr "Değişim ipucu: gizli\n"
+
+msgid "Сейчас: автосмена, 10–{max} с"
+msgstr "Şimdi: rastgele değişim, 10–{max} sn"
+
+msgid " · без подсказки до смены"
+msgstr " · değişim ipucu yok"
+
+
+msgid "Смена фазы по общему таймеру."
+msgstr "Faz değişimi ortak zamanlayıcıyla."

@@ -1907,3 +1907,26 @@ msgstr "No moves — draw. It does not apply in chess or ModeShift."
 
 msgid "{n} с"
 msgstr "{n} s"
+
+
+msgid "Подсказка до смены: видна"
+msgstr "Switch hint: shown"
+
+msgid "Подсказка до смены: скрыта"
+msgstr "Switch hint: hidden"
+
+msgid "Подсказка до смены: видна\n"
+msgstr "Switch hint: shown\n"
+
+msgid "Подсказка до смены: скрыта\n"
+msgstr "Switch hint: hidden\n"
+
+msgid "Сейчас: автосмена, 10–{max} с"
+msgstr "Now: random switch, 10–{max} s"
+
+msgid " · без подсказки до смены"
+msgstr " · no switch hint"
+
+
+msgid "Смена фазы по общему таймеру."
+msgstr "Phase change on a shared timer."

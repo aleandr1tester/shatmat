@@ -194,6 +194,7 @@ pub fn format_game_log(
     end: &str,
     mode: &str,
     result: &str,
+    seed: u64,
 ) -> String {
     let white = game
         .history
@@ -217,9 +218,11 @@ pub fn format_game_log(
     // и он же связывает лог с настройками и сетью. Код демо-партии дописывает
     // зерно в ту же строку — так в шапке нет двух одинаковых кодов.
     let rules_code = crate::rulecode::encode(&crate::rulecode::Rules::from_game(game));
+    // Зерно пишется всегда: по нему партия воспроизводится бит в бит,
+    // в том числе случайные интервалы автосмены сумерек.
     s.push_str(&crate::i18n::logf(
-        "Код правил партии: {code}\n",
-        &[("code", &rules_code)],
+        "Код правил партии: {code} · зерно: {seed}\n",
+        &[("code", &rules_code), ("seed", &format!("{seed:016X}"))],
     ));
     s.push_str(&crate::i18n::logf("Начало: {start}\n", &[("start", start)]));
     s.push_str(&crate::i18n::logf("Окончание: {end}\n", &[("end", end)]));
@@ -256,6 +259,17 @@ pub fn format_game_log(
         "Режим: {mode}\n",
         &[("mode", game.nature.one_ru())],
     ));
+    // Скрыта ли подсказка до смены природы — часть правил сумерек.
+    if game.nature == crate::game::Nature::Hybrid {
+        s.push_str(&crate::i18n::logf(
+            if game.hide_switch_hint {
+                "Подсказка до смены: скрыта\n"
+            } else {
+                "Подсказка до смены: видна\n"
+            },
+            &[],
+        ));
+    }
     // Что делать при отсутствии ходов в шашках — часть правил партии.
     if game.nature != crate::game::Nature::Chess {
         s.push_str(&crate::i18n::logf(
@@ -372,26 +386,10 @@ fn result_line(game: &Game) -> String {
 /// пересобирать всю шапку ради двух полей было бы дублированием. Если
 /// маркер не найден (в норме этого не бывает), возвращается лог без кода —
 /// лучше неполный лог, чем никакой.
-pub fn format_demo_log(game: &Game, start: &str, end: &str, code: &str, seed: u64) -> String {
+pub fn format_demo_log(game: &Game, start: &str, end: &str, _code: &str, seed: u64) -> String {
     let mode = crate::i18n::log("демонстрация ИИ (средне)");
     let result = result_line(game);
-    let base = format_game_log(game, start, end, mode, &result);
-    // Маркер — строка с настоящим кодом правил партии: заменяем именно её,
-    // а код из аргумента может отличаться (в тестах он свой).
-    let actual = crate::rulecode::encode(&crate::rulecode::Rules::from_game(game));
-    let marker = crate::i18n::logf("Код правил партии: {code}\n", &[("code", &actual)]);
-    let extra = crate::i18n::logf(
-        "Код правил партии: {code} · зерно: {seed}\n",
-        &[
-            ("code", code),
-            ("seed", &format!("{seed:016X}")),
-        ],
-    );
-    if base.contains(&marker) {
-        base.replacen(&marker, &extra, 1)
-    } else {
-        base
-    }
+    format_game_log(game, start, end, mode, &result, seed)
 }
 
 /// Каталог демонстрационных партий: `logs/demo`.
@@ -466,7 +464,7 @@ pub fn write_game_log(
         return None;
     }
     let end = now_string();
-    let text = format_game_log(game, start, &end, mode, result);
+    let text = format_game_log(game, start, &end, mode, result, game.seed);
     // См. `write_demo_log`: в именах файлов Windows не допускает пробелы
     // и двоеточия, поэтому отметка времени переводится в дефисы.
     let stamp = end.replace(' ', "-").replace(':', "-");
@@ -501,6 +499,7 @@ mod tests {
             "2026-01-01 10:01:00",
             "вдвоём",
             "не завершена",
+            0x0123_4567_89AB_CDEF,
         );
         assert!(text.contains("Начало: 2026-01-01 10:00:00"));
         assert!(text.contains("Окончание: 2026-01-01 10:01:00"));
@@ -526,7 +525,8 @@ mod tests {
             "AB12-CD34",
             0x0123_4567_89AB_CDEF,
         );
-        assert!(text.contains("Код правил партии: AB12-CD34"));
+        assert!(text.contains("Код правил партии: "));
+        assert!(text.contains("· зерно: 0123456789ABCDEF"));
         assert!(text.contains("0123456789ABCDEF"));
         assert!(text.contains("демонстрация ИИ"));
         assert!(text.contains("e2-e4"));
@@ -545,7 +545,7 @@ mod tests {
             to: (4, 5),
             captured: Some((3, 4)),
         });
-        let text = format_game_log(&g, "s", "e", "вдвоём", "не завершена");
+        let text = format_game_log(&g, "s", "e", "вдвоём", "не завершена", 1);
         assert!(text.contains("c4xe6"));
         assert!(text.contains("Шашка"));
         assert!(text.contains("шашки"));

@@ -2578,7 +2578,14 @@ impl App {
             ),
             _ => i18n::log("не завершена").to_string(),
         };
-        logging::format_game_log(&self.game, &start, &end, &self.mode_label(), &result)
+        logging::format_game_log(
+            &self.game,
+            &start,
+            &end,
+            &self.mode_label(),
+            &result,
+            self.game.seed,
+        )
     }
 
     /// Переход из лобби в партию.
@@ -2627,7 +2634,9 @@ impl App {
         let mandatory_capture = self.game.mandatory_capture;
         let crown_non_pawns = self.game.crown_non_pawns;
         let nature = self.game.nature;
+        let hide_switch_hint = self.game.hide_switch_hint;
         self.game = Game::new_nature(chess_len, nature);
+        self.game.hide_switch_hint = hide_switch_hint;
         self.game.checkers_len = checkers_len;
         self.game.auto_phase = auto_phase;
         self.game.auto_max = auto_max;
@@ -5862,6 +5871,10 @@ impl App {
             String::new()
         } else if g.trans > 0.0 {
             "···".to_string()
+        } else if g.hide_switch_hint && !g.twilight_by_moves {
+            // Правило «без подсказки»: сколько секунд до случайной смены —
+            // не показываем, иначе это подсказка для выбора удобного режима.
+            "—:—".to_string()
         } else if g.twilight_by_moves {
             let secs = g.move_left.max(0.0).ceil() as i32;
             format!("{}:{:02}", secs / 60, secs % 60)
@@ -5912,7 +5925,12 @@ impl App {
             );
         }
         // Фиксированная длина фазы: рядом с часами виден срок до смены природы.
-        if g.twilight_on() && g.twilight_by_moves && !g.is_over() && g.trans == 0.0 {
+        if g.twilight_on()
+            && g.twilight_by_moves
+            && !g.is_over()
+            && g.trans == 0.0
+            && !g.hide_switch_hint
+        {
             let left = g.full_moves_to_switch();
             let label = i18n::trf("смена через {n} х.", &[("n", &left.to_string())]);
             text(
@@ -5997,14 +6015,19 @@ impl App {
         } else {
             (g.phase_left / g.phase_total.max(0.1)).clamp(0.0, 1.0)
         };
-        let bar = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w, 4.0));
-        painter.rect_filled(bar, 2.0, alpha(Color32::WHITE, 0.07));
-        let fill_w = (w * frac).max(2.0);
-        painter.rect_filled(
-            Rect::from_min_size(bar.min, Vec2::new(fill_w, 4.0)),
-            2.0,
-            cur.accent,
-        );
+        // В автосмене полоса показывает, сколько осталось до смены: при
+        // скрытой подсказке её тоже убираем.
+        let hide_bar = g.hide_switch_hint && g.twilight_on() && !g.twilight_by_moves;
+        if !hide_bar {
+            let bar = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w, 4.0));
+            painter.rect_filled(bar, 2.0, alpha(Color32::WHITE, 0.07));
+            let fill_w = (w * frac).max(2.0);
+            painter.rect_filled(
+                Rect::from_min_size(bar.min, Vec2::new(fill_w, 4.0)),
+                2.0,
+                cur.accent,
+            );
+        }
         y += 18.0;
 
 
@@ -6333,17 +6356,15 @@ impl App {
             } else {
                 38.0
             }
-        } else if g.twilight_by_moves || g.auto_phase {
+        } else {
             // В сумерках памятка правил есть всегда, независимо от того, как
-            // меняется природа: по ходам или случайно по таймеру. Раньше
-            // автосмена показывала вместо неё только строку с интервалом.
+            // меняется природа: по ходам, случайно или по фиксированному
+            // таймеру. Раньше в двух последних режимах карточки не было.
             if rules_open {
                 78.0 + hybrid_rules_h + 10.0
             } else {
                 38.0
             }
-        } else {
-            0.0
         };
         // Кнопки есть всегда, поэтому карточка правил всегда стоит над ними —
         // и в игре, и когда поверх панели открыто окно.
@@ -6566,14 +6587,14 @@ impl App {
             painter,
             Pos2::new(x + setup_pad, setup_top + head_dy),
             Align2::LEFT_TOP,
-            if classic_mode || g.twilight_by_moves || g.auto_phase {
+            if classic_mode || g.nature == Nature::Hybrid {
                 "ПРАВИЛА ПАРТИИ"
             } else {
                 "АВТОСМЕНА СУМЕРЕК"
             },9.0,
             alpha(cur.text_dim, 0.9),
         );
-        if classic_mode || g.twilight_by_moves || g.auto_phase {
+        if classic_mode || g.nature == Nature::Hybrid {
             // Ссылка «скрыть/показать» рядом с заголовком карточки.
             let link_label = if rules_open { "скрыть" } else { "показать" };
             let link_txt = i18n::tr_owned(link_label.to_string());
@@ -6655,7 +6676,7 @@ impl App {
                             10.5,
                             alpha(cur.text_dim, 0.9),
                         );
-                    } else {
+                    } else if g.auto_phase {
                         // Автосмена: интервал случайный, длину ходов знать нельзя.
                         text_fit(
                             painter,
@@ -6671,6 +6692,28 @@ impl App {
                             painter,
                             Pos2::new(x + setup_pad, setup_top + 54.0),
                             "Следующий интервал будет другим",
+                            setup_w,11.0,
+                            alpha(cur.text_dim, 0.85),
+                        );
+                    } else {
+                        // Фиксированное время: длины фаз из настроек.
+                        text_fit(
+                            painter,
+                            Pos2::new(x + setup_pad, setup_top + 38.0),
+                            &i18n::trf(
+                                "Сейчас: шахматы {chess} с · шашки {checkers} с",
+                                &[
+                                    ("chess", &format!("{:.0}", g.chess_len)),
+                                    ("checkers", &format!("{:.0}", g.checkers_len)),
+                                ],
+                            ),
+                            setup_w,11.0,
+                            cur.accent,
+                        );
+                        text_fit(
+                            painter,
+                            Pos2::new(x + setup_pad, setup_top + 54.0),
+                            "Смена фазы по общему таймеру.",
                             setup_w,11.0,
                             alpha(cur.text_dim, 0.85),
                         );
@@ -6884,7 +6927,9 @@ touch_move={}
 \
 sound_volume={}
 \
-        no_move_loss={}
+no_move_loss={}
+\
+hide_switch_hint={}
 \
 music_volume={}
 \
@@ -6934,6 +6979,7 @@ net_host_black={}
             on(g.touch_move),
         sound::volume(),
         on(g.no_move_loss),
+        on(g.hide_switch_hint),
         music::volume(),
         on(g.move_timer),
             g.move_anim_secs,
@@ -7012,6 +7058,7 @@ net_host_black={}
         self.game.move_timer = flag("move_timer", self.game.move_timer);
         sound::set_volume(num("sound_volume", sound::volume() as f32) as u32);
         self.game.no_move_loss = flag("no_move_loss", self.game.no_move_loss);
+        self.game.hide_switch_hint = flag("hide_switch_hint", self.game.hide_switch_hint);
         music::set_volume(num("music_volume", music::volume() as f32) as u32);
         rules.apply(&mut self.game);
         self.demo = lobby_demo_game(self.game.nature);
@@ -7313,11 +7360,12 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
                     line = i18n::trf("{line} · {name}", &[("line", &line), ("name", &name)]);
                 }
             }
-            text_fit(
+            marquee_text(
+                ui,
                 painter,
                 Pos2::new(x, ly),
-                &line,
                 left_w,
+                &line,
                 10.5,
                 alpha(pal.text_dim, 0.9),
             );
@@ -8098,7 +8146,10 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     ry,
                     right_w,
                     self.game.chess_len,
-                    &pal,
+                    &Palette {
+                        accent: chess_acc,
+                        ..pal
+                    },
                     "chess_time",
                     game::MIN_PHASE,
                     game::MAX_PHASE,
@@ -8123,7 +8174,10 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     ry,
                     right_w,
                     self.game.checkers_len,
-                    &pal,
+                    &Palette {
+                        accent: check_acc,
+                        ..pal
+                    },
                     "checkers_time",
                     game::MIN_PHASE,
                     game::MAX_PHASE,
@@ -8133,6 +8187,34 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 ry += 30.0;
             }
         }
+
+        // Правило сумерек: скрывать время и число ходов до смены природы.
+        if self.game.nature == Nature::Hybrid {
+            pal.accent = shared_acc;
+        }
+        let hint_chip = Rect::from_min_size(
+            Pos2::new(right_x, ry),
+            Vec2::new(right_w, 28.0),
+        );
+        let hint_label = if self.game.hide_switch_hint {
+            i18n::tr("Подсказка до смены: скрыта")
+        } else {
+            i18n::tr("Подсказка до смены: видна")
+        };
+        if phase_ok {
+            if chip(
+                ui,
+                hint_chip,
+                hint_label,
+                self.game.hide_switch_hint,
+                &pal,
+            ) {
+                self.game.hide_switch_hint = !self.game.hide_switch_hint;
+            }
+        } else {
+            chip_off(painter, hint_chip, hint_label, &pal);
+        }
+        ry += 34.0;
 
         if self.game.nature == Nature::Hybrid {
             pal.accent = check_acc;
@@ -8713,13 +8795,21 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 ],
             )
         } else if self.game.auto_phase {
-            i18n::trf(
-                i18n::tr("Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)"),
-                &[
-                    ("max", &format!("{:.0}", self.game.auto_max)),
-                    ("phase", &format!("{:.0}", self.game.phase_left)),
-                ],
-            )
+            if self.game.hide_switch_hint {
+                // Подсказку скрыли — не выдаём и текущую длительность фазы.
+                i18n::trf(
+                    i18n::tr("Сейчас: автосмена, 10–{max} с"),
+                    &[("max", &format!("{:.0}", self.game.auto_max))],
+                )
+            } else {
+                i18n::trf(
+                    i18n::tr("Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)"),
+                    &[
+                        ("max", &format!("{:.0}", self.game.auto_max)),
+                        ("phase", &format!("{:.0}", self.game.phase_left)),
+                    ],
+                )
+            }
         } else {
             i18n::trf(
                 i18n::tr("Сейчас: шахматы {chess} с · шашки {checkers} с"),
@@ -11840,6 +11930,40 @@ fn audit_begin_frame() {
 
 fn audit_dump() -> Vec<String> {
     AUDIT_LAST.with(|l| l.borrow().clone())
+}
+
+/// Бегущая строка в пределах видимой ширины: длинный текст прокручивается,
+/// короткий рисуется на месте. Нужна для названия трека в настройках.
+fn marquee_text(
+    ui: &mut egui::Ui,
+    painter: &egui::Painter,
+    pos: Pos2,
+    w: f32,
+    text: &str,
+    size: f32,
+    color: Color32,
+) {
+    let font = FontId::proportional(size);
+    let galley = painter.layout_no_wrap(text.to_string(), font.clone(), color);
+    if galley.size().x <= w {
+        painter.galley(pos, galley, color);
+        return;
+    }
+    let gap = 48.0;
+    let span = galley.size().x + gap;
+    let now = ui.input(|i| i.time) as f32;
+    let off = (now * 32.0) % span;
+    let clip = Rect::from_min_size(pos, Vec2::new(w, galley.size().y.max(size + 2.0)));
+    let clipped = painter.with_clip_rect(clip);
+    for k in 0..2 {
+        let g = painter.layout_no_wrap(text.to_string(), font.clone(), color);
+        let x = pos.x - off + k as f32 * span;
+        if x < pos.x + w && x + g.size().x > pos.x {
+            clipped.galley(Pos2::new(x, pos.y), g, color);
+        }
+    }
+    ui.ctx()
+        .request_repaint_after(std::time::Duration::from_millis(33));
 }
 
 /// Высота текста при переносе по словам в заданную ширину (без отрисовки).

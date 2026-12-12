@@ -157,6 +157,14 @@ mod imp {
         key
     }
 
+    /// Трек выключен: имя начинается с нуля (`0.theme.wav`, `0 трек.mp3`).
+    /// Так пользователь убирает трек из плейлиста, не удаляя файл.
+    pub(super) fn is_disabled_track(path: &Path) -> bool {
+        path.file_name()
+            .map(|n| n.to_string_lossy().starts_with('0'))
+            .unwrap_or(false)
+    }
+
     fn is_track(path: &Path) -> bool {
         matches!(
             path.extension()
@@ -187,7 +195,7 @@ mod imp {
             .map(|rd| {
                 rd.flatten()
                     .map(|e| e.path())
-                    .filter(|p| p.is_file() && is_track(p))
+                    .filter(|p| p.is_file() && is_track(p) && !is_disabled_track(p))
                     .collect()
             })
             .unwrap_or_default();
@@ -438,7 +446,7 @@ mod imp {
                         .lock()
                         .ok()
                         .and_then(|l| l.get(idx).cloned())
-                        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
+                        .and_then(|p| p.file_stem().map(|n| n.to_string_lossy().into_owned()));
                 }
                 if let Ok(mut slot) = FAILED_AT.get_or_init(|| Mutex::new(None)).lock() {
                     *slot = None;
@@ -617,6 +625,17 @@ pub fn tick() {}
 mod tests {
     /// Порядок файлов: числа сравниваются как числа, текст — без регистра.
     #[cfg(windows)]
+    #[test]
+    fn zero_prefixed_track_is_disabled() {
+        use std::path::Path;
+        use super::imp::is_disabled_track;
+        assert!(is_disabled_track(Path::new("0.theme.wav")), "0.тема выключается");
+        assert!(is_disabled_track(Path::new("0 трек.mp3")), "0 с пробелом тоже");
+        assert!(!is_disabled_track(Path::new("theme.wav")), "обычная тема играет");
+        assert!(!is_disabled_track(Path::new("1.Irezumi - Broken.mp3")));
+        assert!(!is_disabled_track(Path::new("10.трек.mp3")));
+    }
+
     #[test]
     fn playlist_order_is_natural() {
         let mut names = vec![

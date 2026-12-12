@@ -8099,11 +8099,16 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 Pos2::new(right_x + auto_w + 8.0, ry),
                 Vec2::new(auto_w, 28.0),
             );
-            if chip(ui, random_chip, "Случайно", self.game.auto_phase, &pal) {
-                self.game.set_auto(true);
-            }
-            if chip(ui, fixed_chip, "Фиксированно", !self.game.auto_phase, &pal) {
-                self.game.set_auto(false);
+            if phase_ok {
+                if chip(ui, random_chip, "Случайно", self.game.auto_phase, &pal) {
+                    self.game.set_auto(true);
+                }
+                if chip(ui, fixed_chip, "Фиксированно", !self.game.auto_phase, &pal) {
+                    self.game.set_auto(false);
+                }
+            } else {
+                chip_off(painter, random_chip, "Случайно", &pal);
+                chip_off(painter, fixed_chip, "Фиксированно", &pal);
             }
             ry += 36.0;
 
@@ -8150,22 +8155,32 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     alpha(pal.text_dim, 0.75),
                 );
                 ry += 15.0;
-                if let Some(secs) = time_slider(
-                    ui,
-                    painter,
-                    right_x,
-                    ry,
-                    right_w,
-                    self.game.chess_len,
-                    &Palette {
-                        accent: chess_acc,
-                        ..pal
-                    },
-                    "chess_time",
-                    game::MIN_PHASE,
-                    game::MAX_PHASE,
-                ) {
-                    self.game.set_len(Phase::Chess, secs);
+                if phase_ok {
+                    if let Some(secs) = time_slider(
+                        ui,
+                        painter,
+                        right_x,
+                        ry,
+                        right_w,
+                        self.game.chess_len,
+                        &Palette {
+                            accent: chess_acc,
+                            ..pal
+                        },
+                        "chess_time",
+                        game::MIN_PHASE,
+                        game::MAX_PHASE,
+                    ) {
+                        self.game.set_len(Phase::Chess, secs);
+                    }
+                } else {
+                    rr(
+                        painter,
+                        Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 6.0)),
+                        3.0,
+                        alpha(Color32::WHITE, 0.05),
+                        Stroke::NONE,
+                    );
                 }
                 ry += 30.0;
 
@@ -8178,22 +8193,32 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     alpha(pal.text_dim, 0.75),
                 );
                 ry += 15.0;
-                if let Some(secs) = time_slider(
-                    ui,
-                    painter,
-                    right_x,
-                    ry,
-                    right_w,
-                    self.game.checkers_len,
-                    &Palette {
-                        accent: check_acc,
-                        ..pal
-                    },
-                    "checkers_time",
-                    game::MIN_PHASE,
-                    game::MAX_PHASE,
-                ) {
-                    self.game.set_len(Phase::Checkers, secs);
+                if phase_ok {
+                    if let Some(secs) = time_slider(
+                        ui,
+                        painter,
+                        right_x,
+                        ry,
+                        right_w,
+                        self.game.checkers_len,
+                        &Palette {
+                            accent: check_acc,
+                            ..pal
+                        },
+                        "checkers_time",
+                        game::MIN_PHASE,
+                        game::MAX_PHASE,
+                    ) {
+                        self.game.set_len(Phase::Checkers, secs);
+                    }
+                } else {
+                    rr(
+                        painter,
+                        Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 6.0)),
+                        3.0,
+                        alpha(Color32::WHITE, 0.05),
+                        Stroke::NONE,
+                    );
                 }
                 ry += 30.0;
             }

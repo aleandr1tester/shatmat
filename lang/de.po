@@ -1866,9 +1866,6 @@ msgstr "EFFEKTLAUTSTÄRKE"
 msgid "В плейлисте: {n}"
 msgstr "In der Wiedergabeliste: {n}"
 
-msgid "{line} · {name}"
-msgstr "{line} · {name}"
-
 
 msgid "Код правил партии: {code}\n"
 msgstr "Regelcode der Partie: {code}\n"
@@ -1933,3 +1930,4 @@ msgstr " · ohne Wechsel-Hinweis"
 
 msgid "Смена фазы по общему таймеру."
 msgstr "Phasenwechsel nach gemeinsamem Timer."
+

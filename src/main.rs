@@ -7354,21 +7354,32 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         // Плейлист: сколько треков и что играет сейчас.
         if music_avail {
             let n = music::track_count();
-            let mut line = i18n::trf("В плейлисте: {n}", &[("n", &n.to_string())]);
-            if music_on {
-                if let Some(name) = music::current_label() {
-                    line = i18n::trf("{line} · {name}", &[("line", &line), ("name", &name)]);
-                }
+            // Счётчик и разделитель стоят на месте — прокручивается только
+            // название трека, чтобы число треков всегда было видно.
+            let mut prefix = i18n::trf("В плейлисте: {n}", &[("n", &n.to_string())]);
+            let name = if music_on { music::current_label() } else { None };
+            if name.is_some() {
+                prefix.push_str(" · ");
             }
-            marquee_text(
-                ui,
-                painter,
-                Pos2::new(x, ly),
-                left_w,
-                &line,
-                10.5,
-                alpha(pal.text_dim, 0.9),
+            let color = alpha(pal.text_dim, 0.9);
+            let prefix_galley = painter.layout_no_wrap(
+                prefix.clone(),
+                FontId::proportional(10.5),
+                color,
             );
+            let prefix_w = prefix_galley.size().x;
+            painter.galley(Pos2::new(x, ly), prefix_galley, color);
+            if let Some(name) = name {
+                marquee_text(
+                    ui,
+                    painter,
+                    Pos2::new(x + prefix_w, ly),
+                    (left_w - prefix_w).max(1.0),
+                    &name,
+                    10.5,
+                    color,
+                );
+            }
             ly += 20.0;
         }
         text(

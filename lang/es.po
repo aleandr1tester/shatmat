@@ -1863,9 +1863,6 @@ msgstr "VOLUMEN DE SONIDOS"
 msgid "В плейлисте: {n}"
 msgstr "En la lista: {n}"
 
-msgid "{line} · {name}"
-msgstr "{line} · {name}"
-
 
 msgid "Код правил партии: {code}\n"
 msgstr "Código de reglas de la partida: {code}\n"
@@ -1930,3 +1927,4 @@ msgstr " · sin aviso de cambio"
 
 msgid "Смена фазы по общему таймеру."
 msgstr "Cambio de fase con temporizador común."
+

@@ -1863,9 +1863,6 @@ msgstr "VOLUME DES EFFETS"
 msgid "В плейлисте: {n}"
 msgstr "Dans la playlist : {n}"
 
-msgid "{line} · {name}"
-msgstr "{line} · {name}"
-
 
 msgid "Код правил партии: {code}\n"
 msgstr "Code des règles de la partie : {code}\n"
@@ -1930,3 +1927,4 @@ msgstr " · sans indice de changement"
 
 msgid "Смена фазы по общему таймеру."
 msgstr "Changement de phase sur un minuteur commun."
+

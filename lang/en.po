@@ -1863,9 +1863,6 @@ msgstr "SOUND VOLUME"
 msgid "В плейлисте: {n}"
 msgstr "In the playlist: {n}"
 
-msgid "{line} · {name}"
-msgstr "{line} · {name}"
-
 
 msgid "Код правил партии: {code}\n"
 msgstr "Rules code of the game: {code}\n"
@@ -1930,3 +1927,4 @@ msgstr " · no switch hint"
 
 msgid "Смена фазы по общему таймеру."
 msgstr "Phase change on a shared timer."
+

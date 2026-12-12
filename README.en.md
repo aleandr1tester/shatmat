@@ -195,6 +195,56 @@ a build with a different layout is rejected by the format version in the high bi
 Over the network the rules travel as **bytes**, not text: the channel is already
 encrypted and authenticated (Noise_XX), so there is no need to check integrity twice.
 
+### How the code works
+
+The rules code is 7 characters `XXXX-XXX`: Base32 without look-alike letters
+(`0-9A-Z` without `I`, `L`, `O`, `U`). Seven characters of 5 bits each are
+35 bits: **31 bits of payload** plus **4 bits of the format version** in the
+high bits, with no checksum.
+
+| bits | stored |
+|---|---|
+| 0 | phase change by moves (0 — by time) |
+| 1 | random auto-switch |
+| 2 | pawn promotion: choose a piece |
+| 3 | mandatory capture |
+| 4 | any piece crowns |
+| 5 | longest capture chain only |
+| 6–7 + 27 | chess phase length in full moves, 1–8 |
+| 8–11 | chess phase time, 5–60 s in steps of 5 |
+| 12–15 | checkers phase time, 5–60 s in steps of 5 |
+| 16–19 | auto-switch maximum, 10–60 s in steps of 5 |
+| 20–25 | move time, 10–180 s in steps of 5 |
+| 26 | the king under attack may escape capture |
+| 28–30 | checkers phase length in full moves, 1–8 |
+| 31–34 | format version: the nature and two checkers flags |
+
+The version encodes the nature (hybrid/chess/checkers) and two checkers flags
+("capture forward only", "no move — loss"). A code with another layout version
+is rejected.
+
+There are no free bits. The new **"Hide the switch hint"** rule
+(`hide_switch_hint`) uses spare value 15 in a field that is unused in that
+mode: the chess phase time in "by moves" and "random" modes, and the
+auto-switch maximum in fixed-time mode. Valid values there are 0..11 and
+0..10, so old codes never contain 15 and read as "hint shown".
+
+Input is normalised: upper case, `O`→`0`, `I`/`L`→`1`, dashes, pluses and
+spaces ignored. Over the network the rules travel as bytes (1 version byte +
+4 payload bytes): the channel is already encrypted and authenticated.
+
+**The invite code** (`XXXX-XXXX`) is the player ID, not the rules: 8 characters
+of the same alphabet, 40 random bits, no version and no checksum.
+
+### Capacity
+
+Formally the payload is 31 bits (about 2.15 billion values). But that is not
+"millions of rules": the game has **dozens** of meaningful rule sets — three
+natures, three phase-change modes and small option sets (promotion, capture,
+crowning, chain, king, capture direction, no-move outcome, switch hint). The
+code is not a combination space; it is a short string to copy, dictate and
+find in a log.
+
 ## Custom pieces and packs
 
 The standard set lives in the pack `packs/standard/pieces/` — that is the

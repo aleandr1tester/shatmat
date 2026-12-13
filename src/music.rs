@@ -48,6 +48,10 @@ mod imp {
     /// Когда MCI не смог открыть ни одного трека: не спамим его каждые 400 мс.
     static FAILED_AT: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
     /// Громкость музыки, проценты 0..100 (MCI ждёт 0..1000).
+/// Повторять один и тот же трек по кругу (кнопка «повтор» в настройках).
+static REPEAT_ONE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
     static VOLUME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(12);
     /// Имя текущего трека для подписи в настройках.
     static CURRENT: OnceLock<Mutex<Option<String>>> = OnceLock::new();
@@ -398,7 +402,13 @@ mod imp {
                             if let Some(i) = current {
                                 let mode = query("status shatmat_music mode");
                                 if mode == "stopped" || mode.is_empty() {
-                                    current = play_from(i + 1);
+                                    // «Повтор» включён — тот же трек с начала.
+                                    let next = if REPEAT_ONE.load(Ordering::Relaxed) {
+                                        i
+                                    } else {
+                                        i + 1
+                                    };
+                                    current = play_from(next);
                                 }
                             } else if let Some(slot) =
                                 FAILED_AT.get_or_init(|| Mutex::new(None)).lock().ok()
@@ -495,13 +505,17 @@ mod imp {
         queue(Job::Play(next));
     }
 
-    /// Начинает текущий трек заново с начала.
-    pub fn repeat() {
-        if track_count() == 0 {
-            return;
-        }
-        let cur = TRACK.load(Ordering::Relaxed);
-        queue(Job::Play(cur));
+    /// Включён ли повтор текущего трека.
+    pub fn is_repeat_one() -> bool {
+        REPEAT_ONE.load(Ordering::Relaxed)
+    }
+
+    /// Включает или выключает повтор текущего трека.
+    ///
+    /// Трек не перезапускается: он доигрывает и начинается заново, пока
+    /// повтор включён. Выключили — после него пойдёт следующий по плейлисту.
+    pub fn set_repeat_one(on: bool) {
+        REPEAT_ONE.store(on, Ordering::Relaxed);
     }
 
     /// Сколько треков в плейлисте (с кэшем: папку каждый кадр не сканируем).
@@ -576,7 +590,8 @@ mod imp {
 
 #[cfg(windows)]
 pub use imp::{
-    available, current_label, enabled, next, repeat, set_enabled, set_music_root, set_volume,
+    available, current_label, enabled, is_repeat_one, next, set_enabled, set_music_root,
+    set_repeat_one, set_volume,
     tick, track_count, volume,
 };
 
@@ -613,7 +628,13 @@ pub fn next() {}
 
 /// Заглушка для не-Windows.
 #[cfg(not(windows))]
-pub fn repeat() {}
+pub fn is_repeat_one() -> bool {
+    false
+}
+
+/// Заглушка для не-Windows.
+#[cfg(not(windows))]
+pub fn set_repeat_one(_on: bool) {}
 
 /// Заглушка для не-Windows.
 #[cfg(not(windows))]

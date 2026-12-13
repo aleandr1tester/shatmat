@@ -7351,9 +7351,18 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         if show_repeat {
             cursor -= repeat_btn_w;
             let repeat_btn = Rect::from_min_size(Pos2::new(cursor, ly), Vec2::new(repeat_btn_w, 28.0));
-            if button(ui, repeat_btn, "↻", false, &pal, 15.0) {
-                music::repeat();
+            let repeat_active = music::is_repeat_one();
+            if button(ui, repeat_btn, "", repeat_active, &pal, 0.0) {
+                music::set_repeat_one(!repeat_active);
             }
+            let icon_color = if repeat_active {
+                Color32::from_rgb(22, 18, 26)
+            } else {
+                // Неактивная кнопка приглушена, как в макете: видно, что
+                // повтор выключен, но кнопка доступна.
+                alpha(pal.text, 0.45)
+            };
+            repeat_one_icon(painter, repeat_btn, icon_color);
             cursor -= gap;
         }
         if show_next {
@@ -12013,6 +12022,43 @@ fn marquee_text(
     }
     ui.ctx()
         .request_repaint_after(std::time::Duration::from_millis(33));
+}
+
+/// Иконка «повтор одного трека»: круговая стрелка и цифра 1 внутри.
+///
+/// Рисуется вручную: в шрифте нет эмодзи-глифа 🔂, а юникодный «↻» читается
+/// как «обновить», а не «повторять этот трек».
+fn repeat_one_icon(painter: &egui::Painter, rect: Rect, color: Color32) {
+    let c = rect.center();
+    let r = rect.width().min(rect.height()) * 0.21;
+    let stroke = Stroke::new(1.7_f32, color);
+    // Дуга почти полного круга с разрывом справа сверху.
+    let start = -0.70_f32;
+    let end = std::f32::consts::TAU - 0.95;
+    let steps = 34;
+    let mut pts = Vec::with_capacity(steps + 1);
+    for i in 0..=steps {
+        let a = start + (end - start) * i as f32 / steps as f32;
+        pts.push(c + Vec2::new(a.cos(), a.sin()) * r);
+    }
+    painter.add(egui::Shape::line(pts, stroke));
+    // Наконечник стрелки на конце дуги (по касательной).
+    let p_end = c + Vec2::new(end.cos(), end.sin()) * r;
+    let tangent = Vec2::new(-end.sin(), end.cos());
+    let normal = Vec2::new(end.cos(), end.sin());
+    let arrow = r * 0.62;
+    let tip = p_end + tangent * arrow;
+    painter.line_segment([p_end, tip], stroke);
+    painter.line_segment([tip, tip - tangent * arrow + normal * arrow * 0.55], stroke);
+    painter.line_segment([tip, tip - tangent * arrow - normal * arrow * 0.55], stroke);
+    // Цифра 1 в центре.
+    painter.text(
+        c,
+        Align2::CENTER_CENTER,
+        "1",
+        FontId::proportional(r * 1.15),
+        color,
+    );
 }
 
 /// Высота текста при переносе по словам в заданную ширину (без отрисовки).

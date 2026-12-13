@@ -495,6 +495,15 @@ mod imp {
         queue(Job::Play(next));
     }
 
+    /// Начинает текущий трек заново с начала.
+    pub fn repeat() {
+        if track_count() == 0 {
+            return;
+        }
+        let cur = TRACK.load(Ordering::Relaxed);
+        queue(Job::Play(cur));
+    }
+
     /// Сколько треков в плейлисте (с кэшем: папку каждый кадр не сканируем).
     pub fn track_count() -> usize {
         let n = COUNT.load(Ordering::Relaxed);
@@ -567,7 +576,7 @@ mod imp {
 
 #[cfg(windows)]
 pub use imp::{
-    available, current_label, enabled, next, set_enabled, set_music_root, set_volume,
+    available, current_label, enabled, next, repeat, set_enabled, set_music_root, set_volume,
     tick, track_count, volume,
 };
 
@@ -601,6 +610,10 @@ pub fn set_volume(_percent: u32) {}
 /// Заглушка для не-Windows.
 #[cfg(not(windows))]
 pub fn next() {}
+
+/// Заглушка для не-Windows.
+#[cfg(not(windows))]
+pub fn repeat() {}
 
 /// Заглушка для не-Windows.
 #[cfg(not(windows))]

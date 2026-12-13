@@ -7334,18 +7334,31 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
             i18n::tr("Музыка: выключена")
         };
         let next_btn_w = 44.0;
+        let repeat_btn_w = 44.0;
+        let gap = 8.0;
         let show_next = music_avail && music_on && music::track_count() > 1;
-        if show_next {
-            music_btn.max.x = x + left_w - next_btn_w - 8.0;
+        let show_repeat = music_avail && music_on;
+        // Справа от кнопки музыки — «следующий трек», ещё правее «повтор».
+        let buttons_w = (if show_next { next_btn_w + gap } else { 0.0 })
+            + if show_repeat { repeat_btn_w + gap } else { 0.0 };
+        if buttons_w > 0.0 {
+            music_btn.max.x = x + left_w - buttons_w;
         }
         if button(ui, music_btn, label, music_on && music_avail, &pal,12.0) && music_avail {
             music::set_enabled(!music_on);
         }
+        let mut cursor = x + left_w;
+        if show_repeat {
+            cursor -= repeat_btn_w;
+            let repeat_btn = Rect::from_min_size(Pos2::new(cursor, ly), Vec2::new(repeat_btn_w, 28.0));
+            if button(ui, repeat_btn, "↻", false, &pal, 15.0) {
+                music::repeat();
+            }
+            cursor -= gap;
+        }
         if show_next {
-            let next_btn = Rect::from_min_size(
-                Pos2::new(x + left_w - next_btn_w, ly),
-                Vec2::new(next_btn_w, 28.0),
-            );
+            cursor -= next_btn_w;
+            let next_btn = Rect::from_min_size(Pos2::new(cursor, ly), Vec2::new(next_btn_w, 28.0));
             if button(ui, next_btn, "⏭", false, &pal, 14.0) {
                 music::next();
             }

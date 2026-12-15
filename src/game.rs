@@ -682,10 +682,14 @@ impl Game {
     }
 
     /// Мёртвый эндшпиль: у одной стороны только король, у другой —
-    /// король и ровно одна сильная фигура (ферзь, ладья, слон, конь,
-    /// дамка — но не простая пешка/шашка): такую позицию не доиграть.
-    /// Мёртвый эндшпиль: у одной стороны король, у другой — король
-    /// и не более одной сильной фигуры.
+    /// король и ровно одна сильная фигура, и больше ничего: такую позицию
+    /// не доиграть.
+    ///
+    /// Сила — по фазе: в шашках сильная фигура — дамка (корона), а
+    /// несокручённые ферзь или ладья там простые шашки; в шахматах —
+    /// любой не-пешечный вид, а пешка с короной (память о дамке) остаётся
+    /// пешкой. Лишние пешки и фигуры у сильной стороны условие не проходят:
+    /// «король и ферзь и пешка против короля» — не мёртвая позиция.
     ///
     /// Такую позицию нельзя довести до мата в одиночку, поэтому после
     /// `NO_CAPTURE_DRAW_PLIES` полуходов без взятий объявляется ничья.
@@ -702,11 +706,19 @@ impl Game {
         }
         let is_king = |p: &Piece| p.kind == Kind::King;
         let is_strong = |p: &Piece| {
-            !is_king(p) && (p.crowned || !matches!(p.kind, Kind::Pawn))
+            if is_king(p) {
+                return false;
+            }
+            if self.phase == Phase::Checkers {
+                p.crowned
+            } else {
+                !matches!(p.kind, Kind::Pawn)
+            }
         };
         let lone = |v: &Vec<Piece>| v.len() == 1 && is_king(&v[0]);
         let one_strong = |v: &Vec<Piece>| {
-            v.iter().filter(|p| is_king(p)).count() == 1
+            v.len() == 2
+                && v.iter().filter(|p| is_king(p)).count() == 1
                 && v.iter().filter(|p| is_strong(p)).count() == 1
         };
         (lone(&sides[0]) && one_strong(&sides[1]))
@@ -1456,16 +1468,25 @@ impl Game {
                 } else {
                     1
                 };
+                // Взять короля можно всегда: это победа, а не серия, —
+                // и «максимум» не должен запрещать такое взятие. Тихий уход
+                // короля — тоже не взятие: правило длины серии к нему не
+                // относится (иначе «Король уходит» ломался при «Цепочке:
+                // максимум»).
+                let takes_royal = |m: &Move| {
+                    m.captured
+                        .and_then(|c| board_at(&self.board, c))
+                        .map(|p| p.kind == Kind::King)
+                        .unwrap_or(false)
+                };
                 if self.max_chain && need > 1 {
-                    forced.retain(|m| 1 + run_after(&self.board, *m) == need);
+                    forced.retain(|m| {
+                        m.captured.is_none()
+                            || takes_royal(m)
+                            || 1 + run_after(&self.board, *m) == need
+                    });
                     for mv in kings {
-                        // Взять короля можно всегда: это победа, а не серия.
-                        let takes_royal = mv
-                            .captured
-                            .and_then(|c| board_at(&self.board, c))
-                            .map(|p| p.kind == Kind::King)
-                            .unwrap_or(false);
-                        if takes_royal || 1 + run_after(&self.board, mv) >= need {
+                        if takes_royal(&mv) || 1 + run_after(&self.board, mv) >= need {
                             forced.push(mv);
                         }
                     }
@@ -1714,10 +1735,17 @@ impl Game {
         self.passes = 0;
         if !free {
             self.turn = self.turn.other();
-        }
-        self.refresh_status();
-        if !free {
+            self.refresh_status();
             self.arm_move_twilight();
+        } else {
+            // Превращение после переворота — не ход, но именно теперь
+            // решается судьба очереди: если под шахом оказался только что
+            // ходивший король, ход передаётся ему (как и без отложенного
+            // выбора). Раньше проверка пропадала вместе с ожиданием выбора.
+            self.resolve_transition_check();
+            self.twilight_flip = true;
+            self.refresh_status();
+            self.twilight_flip = false;
         }
     }
 
@@ -2707,7 +2735,16 @@ impl Game {
             return caps;
         }
         caps.into_iter()
-            .filter(|m| 1 + run_after(&self.board, *m) == need)
+            .filter(|m| {
+                // Взятие чужого короля — победа, а не серия: его можно
+                // сделать и коротким путём.
+                let takes_royal = m
+                    .captured
+                    .and_then(|c| board_at(&self.board, c))
+                    .map(|p| p.kind == Kind::King)
+                    .unwrap_or(false);
+                takes_royal || 1 + run_after(&self.board, *m) == need
+            })
             .collect()
     }
 
@@ -4460,6 +4497,179 @@ mod tests {
         assert_eq!(g.piece_at((7, 7)).unwrap().kind, Kind::Queen);
     }
 
+    /// Правило передачи хода при перевороте не должно пропадать, если на
+    /// последнем ряду ждёт выбор превращения: чёрные только что сходили,
+    /// белая пешка a8 становится ферзём, и чёрный король e8 оказывается под
+    /// шахом — ход передаётся ему, чтобы он мог уйти.
+    #[test]
+    fn flip_promotion_check_passes_turn_to_checked_king() {
+        let mut g = test_game();
+        g.nature = Nature::Hybrid;
+        g.twilight_by_moves = false;
+        g.phase = Phase::Checkers;
+        g.board = [[None; 8]; 8];
+        g.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1
+        let mut a8 = Piece::new(Side::White, Kind::Pawn);
+        a8.crowned = true;
+        g.board[7][0] = Some(a8); // a8 — пешка-дамка на последнем ряду
+        g.board[7][4] = Some(Piece::new(Side::Black, Kind::King)); // e8
+        g.board[4][7] = Some(Piece::new(Side::Black, Kind::Pawn)); // h5
+        g.turn = Side::Black;
+        g.promotion_choice = true;
+        g.damka_pawn_queen = true;
+
+        // 55…h5-h4, затем переворот в шахматы.
+        g.apply(Move {
+            from: (7, 4),
+            to: (7, 3),
+            captured: None,
+        });
+        g.trans = 1.0;
+        g.settle_twilight();
+        assert_eq!(g.phase, Phase::Chess);
+        assert_eq!(g.turn, Side::White, "белые ходят первыми в шахматах");
+        assert_eq!(g.pending_promotion, Some((0, 7)), "пешка a8 ждёт выбора");
+
+        g.choose_promotion(Kind::Queen);
+        assert_eq!(g.piece_at((0, 7)).unwrap().kind, Kind::Queen);
+        assert_eq!(g.pending_promotion, None);
+        assert_eq!(
+            g.turn,
+            Side::Black,
+            "чёрный король под шахом — ход передаётся ему, как и без выбора"
+        );
+        assert!(
+            matches!(g.status, Status::Check(Side::Black)),
+            "чёрным шах: {:?}",
+            g.status
+        );
+    }
+
+    /// «Цепочка: максимум» не запрещает взять короля: это победа, а не
+    /// серия. Белая шашка c4 бьёт короля d5 прыжком на e6, а шашка a1 может
+    /// взять двух (b2, d4) — но взятие короля всё равно должно остаться.
+    #[test]
+    fn max_chain_allows_king_capture() {
+        let mut g = test_game();
+        g.nature = Nature::Checkers;
+        g.phase = Phase::Checkers;
+        g.board = [[None; 8]; 8];
+        g.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1
+        g.board[3][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c4
+        g.board[0][0] = Some(Piece::new(Side::White, Kind::Pawn)); // a1
+        g.board[4][3] = Some(Piece::new(Side::Black, Kind::King)); // d5
+        g.board[1][1] = Some(Piece::new(Side::Black, Kind::Pawn)); // b2
+        g.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4
+        g.turn = Side::White;
+        g.max_chain = true;
+        g.mandatory_capture = true;
+        g.king_escape = true;
+
+        let moves = g.all_moves();
+        let royal = moves
+            .iter()
+            .find(|m| m.from == (2, 3) && m.to == (4, 5))
+            .unwrap_or_else(|| panic!("взятие короля c4xe6 пропало: {:?}", moves));
+        assert_eq!(royal.captured, Some((3, 4)), "взят король на d5");
+        assert!(
+            g.king_capture_available(),
+            "движок должен видеть, что короля можно взять"
+        );
+        // Серия из двух взятий (a1xb2, затем d4) при этом тоже доступна.
+        assert!(
+            moves
+                .iter()
+                .any(|m| m.from == (0, 0) && m.to == (2, 2) && m.captured == Some((1, 1))),
+            "длинная серия a1xc3 тоже осталась"
+        );
+    }
+
+    /// «Король уходит» работает и при «Цепочке: максимум»: тихий уход
+    /// короля — не взятие, и правило длины серии его не отменяет.
+    #[test]
+    fn king_escape_survives_max_chain() {
+        let mut g = test_game();
+        g.nature = Nature::Checkers;
+        g.phase = Phase::Checkers;
+        g.board = [[None; 8]; 8];
+        g.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1 — под боем короля b4
+        g.board[0][0] = Some(Piece::new(Side::White, Kind::Pawn)); // a1
+        g.board[2][6] = Some(Piece::new(Side::White, Kind::Pawn)); // g4 — бьёт f5
+        g.board[1][3] = Some(Piece::new(Side::Black, Kind::King)); // b4 — бьёт короля e1
+        g.board[1][1] = Some(Piece::new(Side::Black, Kind::Pawn)); // b2
+        g.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4
+        g.board[4][5] = Some(Piece::new(Side::Black, Kind::Pawn)); // f5
+        g.turn = Side::White;
+        g.max_chain = true;
+        g.mandatory_capture = true;
+        g.king_escape = true;
+
+        let moves = g.all_moves();
+        let escapes: Vec<_> = moves
+            .iter()
+            .filter(|m| m.from == (4, 0) && m.captured.is_none())
+            .collect();
+        assert!(
+            !escapes.is_empty(),
+            "король под боем должен уметь уйти тихо и при «Цепочке: максимум»: {:?}",
+            moves
+        );
+        // Без «Король уходит» тихих ходов короля нет: он обязан участвовать
+        // в обязательном бое.
+        let mut strict = g.clone();
+        strict.king_escape = false;
+        assert!(
+            !strict
+                .all_moves()
+                .iter()
+                .any(|m| m.from == (4, 0) && m.captured.is_none()),
+            "с выключенным «Король уходит» тихий уход короля недоступен"
+        );
+    }
+
+    /// «Одинокий король против короля и одной сильной фигуры»: сильная
+    /// сторона должна иметь ровно короля и одну сильную фигуру, без лишних
+    /// пешек; сила зависит от фазы (в шашках — корона, в шахматах — не-пешка).
+    #[test]
+    fn lone_king_endgame_requires_exactly_one_strong_piece() {
+        let mut g = test_game();
+        g.board = [[None; 8]; 8];
+        // Шахматы: белый король e1, чёрный король e8 + ферзь d8.
+        g.phase = Phase::Chess;
+        g.board[0][4] = Some(Piece::new(Side::White, Kind::King));
+        g.board[7][4] = Some(Piece::new(Side::Black, Kind::King));
+        g.board[7][3] = Some(Piece::new(Side::Black, Kind::Queen));
+        assert!(g.lone_king_endgame(), "король и ферзь — мёртвая позиция");
+        // Лишняя пешка у сильной стороны — уже не мёртвая.
+        g.board[6][0] = Some(Piece::new(Side::Black, Kind::Pawn));
+        assert!(
+            !g.lone_king_endgame(),
+            "король, ферзь и пешка — не мёртвая позиция"
+        );
+        // Пешка с короной в шахматах — пешка, а не сильная фигура.
+        g.board[6][0] = None;
+        g.board[7][3] = None;
+        let mut p = Piece::new(Side::Black, Kind::Pawn);
+        p.crowned = true;
+        g.board[6][3] = Some(p);
+        assert!(
+            !g.lone_king_endgame(),
+            "коронованная пешка в шахматах не сильная фигура"
+        );
+        // Шашки: дамка (корона) — сильная, несокручённый ферзь — простая шашка.
+        g.phase = Phase::Checkers;
+        g.board[6][3] = None;
+        g.board[7][3] = Some(Piece::new(Side::Black, Kind::Queen)); // несокручённый ферзь
+        assert!(
+            !g.lone_king_endgame(),
+            "в шашках несокручённый ферзь — простая шашка"
+        );
+        let mut q = Piece::new(Side::Black, Kind::Queen);
+        q.crowned = true;
+        g.board[7][3] = Some(q);
+        assert!(g.lone_king_endgame(), "дамка в шашках — сильная фигура");
+    }
+
     #[test]
     fn flip_promotes_pawns_on_last_rank() {
         let mut g = test_game();
@@ -4467,7 +4677,10 @@ mod tests {
         g.board = [[None; 8]; 8];
         g.phase = Phase::Checkers;
         g.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1
-        g.board[0][7] = Some(Piece::new(Side::Black, Kind::King)); // a8
+        // Чёрный король — a5: после превращения ферзи e8/h8 его не бьют,
+        // поэтому очередь меняться не должна (правило передачи хода при
+        // перевороте — отдельное, см. тест ниже).
+        g.board[4][0] = Some(Piece::new(Side::Black, Kind::King)); // a5
         let mut e8 = Piece::new(Side::White, Kind::Pawn);
         e8.crowned = true;
         let mut h8 = Piece::new(Side::White, Kind::Pawn);

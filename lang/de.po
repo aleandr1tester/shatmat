@@ -1,4 +1,4 @@
-﻿msgid "ShatMat — режимный сдвиг: биполярность"
+msgid "ShatMat — режимный сдвиг: биполярность"
 msgstr "ShatMat — Moduswechsel: Bipolarität"
 
 msgid "победа {side} — {reason}"
@@ -236,11 +236,11 @@ msgstr "Eigene .ttf/.otf in den Ordner fonts neben dem Spiel legen."
 msgid "ПРЕВРАЩЕНИЕ"
 msgstr "VERWANDLUNG"
 
-msgid "Всегда ферзь"
-msgstr "Immer Dame"
+msgid "Пешка → Всегда ферзь"
+msgstr "Bauer → Immer Dame"
 
-msgid "Выбор фигуры"
-msgstr "Figurenwahl"
+msgid "Пешка → Выбор фигуры"
+msgstr "Bauer → Figurenwahl"
 
 msgid "По времени"
 msgstr "Nach Zeit"
@@ -421,9 +421,6 @@ msgstr "Die Zeit für Schach und Damespiel wird getrennt in den Einstellungen fe
 
 msgid "Смена фаз: по времени или по полным ходам — по ходу на каждого."
 msgstr "Phasenwechsel: nach Zeit oder vollen Zügen — je ein Zug."
-
-msgid "Последние 5 секунд таймер ждёт, пока вы держите фигуру: ход успевает завершиться до смены игры."
-msgstr "In den letzten 5 Sekunden wartet der Timer, solange du eine Figur hältst, damit der Zug vor dem Spielwechsel endet."
 
 msgid "Компьютер думает 2–3 с и подсвечивает, какую фигуру берёт."
 msgstr "Der Computer denkt 2–3 s und hebt hervor, welche Figur er schlägt."
@@ -1012,8 +1009,8 @@ msgstr "Wechsel in {n} Zügen"
 msgid "«Цепочка: максимум» — брать разрешено только самую длинную серию взятий."
 msgstr "„Kette: Maximum“ — nur die längste Schlagfolge ist erlaubt."
 
-msgid "Обязательный бой действует для всех шашек, кроме короля: он бьёт только по желанию."
-msgstr "Schlagzwang gilt für alle Steine außer dem König: er schlägt nur freiwillig."
+msgid "Обязательный бой действует для всех шашек, кроме короля: он бьёт только по желанию. Если бьёт только король, тихие ходы тоже доступны."
+msgstr "Schlagzwang gilt für alle Steine außer dem König: Er schlägt nur, wenn er will. Kann nur der König schlagen, sind auch stille Züge erlaubt."
 
 msgid "НАБОР ФИГУР"
 msgstr "FIGURENSATZ"
@@ -1069,11 +1066,11 @@ msgstr "König darf fliehen: an"
 msgid "Король уходит: нет"
 msgstr "König darf fliehen: aus"
 
-msgid "Король под боем может уйти вместо обязательного взятия."
-msgstr "Ein bedrohter König darf statt des Pflichtschlags fliehen."
+msgid "Король под боем может уйти тихим ходом, даже когда есть обязательное взятие другой шашкой."
+msgstr "Ein König unter Angriff darf mit einem stillen Zug ausweichen, auch wenn ein anderer Stein schlagen muss."
 
-msgid "Под боем король бьёт наравне со всеми — без исключений."
-msgstr "Ein bedrohter König schlägt wie jede andere Figur — ohne Ausnahme."
+msgid "Если бьёт другая шашка, король под боем обязан участвовать в общем бою (но сам бить не обязан)."
+msgstr "Kann ein anderer Stein schlagen, muss der König unter Angriff am gemeinsamen Schlagen teilnehmen (muss aber selbst nicht schlagen)."
 
 msgid "Король уходит от боя: {value}\n"
 msgstr "König darf dem Schlag ausweichen: {value}\n"
@@ -1099,23 +1096,23 @@ msgstr "Remis nach {n} Halbzügen ohne Schlag (einsamer König)\n"
 msgid "Король в шашках выглядит как шашка с меткой, но ходит и бьёт как дамка. Его можно съесть — это сразу поражение."
 msgstr "In Damen sieht der König wie ein markierter Stein aus, zieht und schlägt aber wie eine Dame. Er kann geschlagen werden — das ist sofortige Niederlage."
 
-msgid "Король под боем может уйти вместо обязательного взятия — настройка «Король уходит»."
-msgstr "Ein bedrohter König darf statt des Pflichtschlags fliehen — Einstellung „König darf fliehen“."
+msgid "Король под боем может уйти тихим ходом, даже когда есть обязательное взятие другой шашкой, — настройка «Король уходит». Без неё он обязан участвовать в общем бою."
+msgstr "Ein König unter Angriff darf mit einem stillen Zug ausweichen, auch wenn ein anderer Stein schlagen muss — die Einstellung „König weicht aus“. Ohne sie muss er am gemeinsamen Schlagen teilnehmen."
 
 msgid "Сумерки — это смена игрового режима: игра идёт по правилам шашек, природа фигур и правила меняются вместе с ними."
 msgstr "Die ModeShift ist ein Wechsel des Spielmodus: Es wird nach Damenregeln gespielt, und die Natur der Figuren und die Regeln ändern sich mit ihnen."
 
-msgid "Смена фаз не начинается, пока в текущем режиме не решена ясная ситуация: в шашках — если можно съесть короля, в шахматах — если не отыгран шах. Сумерки ждут следующий ход."
-msgstr "Der Phasenwechsel beginnt nicht, solange im aktuellen Modus eine klare Situation offen ist: in Damen — wenn ein König geschlagen werden kann, in Schach — wenn ein Schach nicht beantwortet ist. Die ModeShift wartet auf den nächsten Zug."
+msgid "Смена фаз не начинается, пока в шашках не решена ясная ситуация: если сторона, чей ход, может съесть короля или короли стоят вплотную, сумерки ждут следующий ход — но не дольше 4 секунд. В шахматах смена шаха не ждёт: если после переворота под шахом оказался только что ходивший король, ход передаётся ему."
+msgstr "Der Phasenwechsel beginnt nicht, solange im Damespiel eine entscheidende Lage offen ist: Kann die Seite am Zug den König schlagen oder stehen die Könige nebeneinander, wartet die Dämmerung auf den nächsten Zug — aber höchstens 4 Sekunden. Im Schach wartet der Wechsel nicht auf ein Schach: Steht nach dem Wechsel der König, der gerade gezogen hat, im Schach, bekommt er den Zug zurück."
 
 msgid "НИЧЬИ"
 msgstr "REMIS"
 
-msgid "Король против короля: после пустого полухода каждого — ничья."
-msgstr "König gegen König: nach einem leeren Halbzug beider Seiten — Remis."
+msgid "Король против короля: после пустого полухода каждого — ничья (если короли не могут взять друг друга)."
+msgstr "König gegen König: nach je einem leeren Halbzug — Remis (sofern die Könige einander nicht schlagen können)."
 
-msgid "Одинокий король против короля и одной сильной фигуры: после 20 полуходов без взятий — ничья, позицию не доиграть."
-msgstr "Ein einsamer König gegen König und eine starke Figur: nach 20 Halbzügen ohne Schlag — Remis, die Stellung ist nicht zu gewinnen."
+msgid "Одинокий король против короля и ровно одной сильной фигуры (ферзь, ладья, слон, конь; в шашках — дамка) и больше ничего: после 20 полуходов без взятий — ничья, позицию не доиграть."
+msgstr "Ein einzelner König gegen einen König und genau eine starke Figur (Dame, Turm, Läufer, Springer; im Damespiel eine Dame) und sonst nichts: nach 20 Halbzügen ohne Schlag — Remis, die Stellung ist nicht zu gewinnen."
 
 msgid "Держать сумерки дольше двух ходов подряд нельзя: если смена фаз всё-таки наступила, а короли стоят вплотную, тот, чей ход, забирает чужого короля."
 msgstr "Die ModeShift lässt sich nicht länger als zwei Züge hintereinander aufhalten: Kommt der Phasenwechsel trotzdem zustande, während die Könige nebeneinander stehen, nimmt der Zugberechtigte den gegnerischen König."
@@ -1204,8 +1201,8 @@ msgstr "Eine Partie läuft in zwei Naturen: Schach und Damespiel. Die Leiste zei
 msgid "Серия взятий"
 msgstr "Schlagserie"
 
-msgid "В шашках взятие обязательно, если оно есть. Бить нужно самую длинную серию: красным пульсирует шашка, у которой серия длиннее. Она бьёт одну фигуру, остаётся на новом поле и продолжает — пока есть цель."
-msgstr "Im Damespiel ist Schlagen Pflicht, wenn es möglich ist. Man muss die längste Serie nehmen: der Stein mit der längeren Serie pulsiert rot. Er schlägt einen Stein, landet auf einem neuen Feld und macht weiter — solange ein Ziel da ist."
+msgid "В шашках взятие обязательно, если оно есть. При «Цепочке: максимум» бить нужно самую длинную серию: красным пульсирует шашка, у которой серия длиннее. Она бьёт одну фигуру, остаётся на новом поле и продолжает — пока есть цель."
+msgstr "Im Damespiel ist Schlagen Pflicht, wenn möglich. Bei „Kette: Maximum“ muss die längste Serie geschlagen werden: Der Stein mit der längeren Serie pulsiert rot. Er schlägt eine Figur, bleibt auf dem neuen Feld und macht weiter, solange es ein Ziel gibt."
 
 msgid "В шахматах короля не берут — ему ставят мат. В шашках король ходит и бьёт как дамка, но его можно взять, и это сразу поражение. Три способа взять короля — ниже."
 msgstr "Im Schach wird der König nicht geschlagen — er wird matt gesetzt. Im Damespiel zieht und schlägt der König wie eine Damka, aber er kann geschlagen werden, und das ist sofort eine Niederlage. Drei Arten, den König zu schlagen, finden Sie unten."
@@ -1231,8 +1228,8 @@ msgstr "Hinter dem König steht auf der Diagonale eine Figur: Das Landefeld ist 
 msgid "Коронация"
 msgstr "Krönung"
 
-msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка: ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда."
-msgstr "Ein Stein zieht und schlägt diagonal, und auf der letzten Reihe wird er zur Damka: Sie fliegt über die ganze Diagonale. Die Krone bleibt in den folgenden Damespiel-Phasen. Beim Wechsel zu Schach wird ein Bauer, der Damka wurde, zur Schachdame — wo er auch steht (Chip „Gekrönter Bauer: Dame“). Beim Wechsel zu Damespiel werden alle Figuren auf der letzten Reihe zu Damkas — Einstellung „Damen: alle“; Bauern immer."
+msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка → ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда."
+msgstr "Ein Stein zieht und schlägt diagonal, und auf der letzten Reihe wird er zur Damka: Sie fliegt über die ganze Diagonale. Die Krone bleibt in den folgenden Damespiel-Phasen. Beim Wechsel zu Schach wird ein Bauer, der Damka wurde, zur Schachdame — wo er auch steht (Chip „Gekrönter Bauer → Dame“). Beim Wechsel zu Damespiel werden alle Figuren auf der letzten Reihe zu Damkas — Einstellung „Damen: alle“; Bauern immer."
 
 msgid "Победа и ничья"
 msgstr "Sieg und Remis"
@@ -1249,8 +1246,8 @@ msgstr "LOG-ANSICHT"
 msgid "Простая шашка берёт короля только прыжком через него — как любую шашку."
 msgstr "Ein einfacher Stein schlägt den König nur im Sprung über ihn — wie jeden Stein."
 
-msgid "Дамка и король берут короля наступлением на его клетку. Это единственный способ, когда король стоит на крайней линии: поля приземления за ним нет."
-msgstr "Eine Damka und der König schlagen den König, indem sie auf sein Feld treten. Das ist der einzige Weg, wenn der König auf der Randlinie steht: Hinter ihm gibt es kein Landefeld."
+msgid "Дамка и король берут короля наступлением на его клетку — всегда, а не только на краю, — и могут взять его прыжком, если за королём есть свободное поле. Простая шашка берёт короля только прыжком, поэтому король на краю, за которым нет поля, для неё недосягаем."
+msgstr "Dame und König nehmen den Königsstein, indem sie auf sein Feld treten — immer, nicht nur am Rand —, und können ihn auch überspringen, wenn hinter ihm ein freies Feld ist. Ein einfacher Stein nimmt den Königsstein nur durch Springen; steht er am Rand ohne Feld dahinter, ist er für ihn unerreichbar."
 
 msgid "Если за королём по диагонали стоит фигура, простая шашка взять его не может: поле приземления занято, а наступить ей нельзя — король под защитой."
 msgstr "Steht hinter dem König auf der Diagonale eine Figur, kann ein einfacher Stein ihn nicht schlagen: Das Landefeld ist besetzt, und auf ihn treten kann er nicht — der König ist geschützt."
@@ -1258,8 +1255,8 @@ msgstr "Steht hinter dem König auf der Diagonale eine Figur, kann ein einfacher
 msgid "Пешка-король с кружком: выглядит как шашка, но ходит как дамка — по диагонали на любое расстояние, пока путь свободен. Потеря короля — сразу поражение, следите за ним особенно внимательно."
 msgstr "Der gekrönte Stein: sieht aus wie ein Stein, zieht aber wie eine Damka — diagonal beliebig weit, solange der Weg frei ist. Der Verlust des Königs ist sofortige Niederlage — gut aufpassen."
 
-msgid "Бьёт как дамка: сбивает фигуру на диагонали и встаёт за ней на любое свободное поле. Короля соперника, стоящего на краю, может взять касанием — прыгать некуда."
-msgstr "Schlägt wie eine Damka: nimmt eine Figur auf der Diagonale und landet auf einem freien Feld dahinter. Ein gegnerischer König am Rand kann durch Berührung geschlagen werden."
+msgid "Бьёт как дамка: сбивает фигуру на диагонали и встаёт за ней на любое свободное поле. Короля соперника берёт наступлением на его клетку — всегда, не только на краю, — или прыжком, если за королём есть свободное поле."
+msgstr "Schlägt wie eine Dame: nimmt eine Figur auf der Diagonale und landet auf einem freien Feld dahinter. Den gegnerischen König nimmt sie, indem sie auf sein Feld tritt — immer, nicht nur am Rand —, oder durch Springen, wenn dahinter ein freies Feld ist."
 
 msgid "Интерактивный гид"
 msgstr "Interaktiver Leitfaden"
@@ -1819,8 +1816,8 @@ msgstr "Text passt nicht: „{s}“"
 msgid "Король в шашечной фазе — шашка с короной, которая ходит как дамка: по всей диагонали на любое расстояние. Это его главная опасность и главное преимущество."
 msgstr "In der Dame-Phase ist der König ein gekrönter Stein, der wie eine Dame zieht: über die ganze Diagonale. Das ist seine größte Gefahr und sein größter Vorteil."
 
-msgid "Бьёт как дамка — через фигуру на любое свободное поле за ней. Его самого можно взять: прыжком или касанием, если он на краю — это сразу поражение."
-msgstr "Er schlägt wie eine Dame — über eine Figur auf jedes freie Feld dahinter. Er selbst kann geschlagen werden: im Sprung oder durch Kontakt am Rand — sofortige Niederlage."
+msgid "Бьёт как дамка — через фигуру на любое свободное поле за ней. Его самого можно взять прыжком или наступлением на его клетку (дамка и король могут так всегда) — это сразу поражение."
+msgstr "Schlägt wie eine Dame — über eine Figur auf ein freies Feld dahinter. Er selbst kann durch Springen oder durch Treten auf sein Feld genommen werden (Dame und König können das immer) — das ist sofortige Niederlage."
 
 msgid "демо: иконки шашек"
 msgstr "Demo: Dame-Symbole"
@@ -1931,11 +1928,11 @@ msgstr " · ohne Wechsel-Hinweis"
 msgid "Смена фазы по общему таймеру."
 msgstr "Phasenwechsel nach gemeinsamem Timer."
 
-msgid "Пешка-дамка: ферзь"
-msgstr "Gekrönter Bauer: Dame"
+msgid "Пешка-дамка → ферзь"
+msgstr "Gekrönter Bauer → Dame"
 
-msgid "Пешка-дамка: пешка"
-msgstr "Gekrönter Bauer: Bauer"
+msgid "Пешка-дамка → пешка"
+msgstr "Gekrönter Bauer → Bauer"
 
 msgid "Пешка, ставшая дамкой, при переходе в шахматы становится ферзём."
 msgstr "Ein Bauer, der Damka wurde, wird beim Wechsel zu Schach zur Schachdame."
@@ -1943,14 +1940,27 @@ msgstr "Ein Bauer, der Damka wurde, wird beim Wechsel zu Schach zur Schachdame."
 msgid "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
 msgstr "Ein gekrönter Bauer wird wieder zum Bauern; zur Dame wird er nur auf der letzten Reihe."
 
-msgid "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка: ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду."
-msgstr "Ein Bauer, der in der Damespiel-Phase Damka wurde, wird beim Wechsel zu Schach zur Schachdame, auch wenn er die letzte Reihe verlassen hat. Das ist der Chip „Gekrönter Bauer: Dame“; ausgeschaltet macht er den Bauern wieder zum Bauern — dann wird nur ein Bauer auf der letzten Reihe zur Dame."
+msgid "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка → ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду."
+msgstr "Ein Bauer, der in der Damespiel-Phase Damka wurde, wird beim Wechsel zu Schach zur Schachdame, auch wenn er die letzte Reihe verlassen hat. Das ist der Chip „Gekrönter Bauer → Dame“; ausgeschaltet macht er den Bauern wieder zum Bauern — dann wird nur ein Bauer auf der letzten Reihe zur Dame."
 
 msgid "Дамка сохраняет корону и в следующих шашечных фазах: фигура, ставшая дамкой, остаётся ею, даже если отошла с последнего ряда."
 msgstr "Eine Damka behält ihre Krone in den folgenden Damespiel-Phasen: Eine Figur, die Damka wurde, bleibt es, auch wenn sie die letzte Reihe verlassen hat."
 
-msgid "Пешка-дамка: ферзь\n"
-msgstr "Gekrönter Bauer: Dame\n"
+msgid "Пешка-дамка → ферзь\n"
+msgstr "Gekrönter Bauer → Dame\n"
 
-msgid "Пешка-дамка: пешка\n"
-msgstr "Gekrönter Bauer: Bauer\n"
+msgid "Пешка-дамка → пешка\n"
+msgstr "Gekrönter Bauer → Bauer\n"
+
+msgid "ТАЙМЕР ХОДА"
+msgstr "ZUGTIMER"
+
+msgid "15 полных ходов (30 полуходов) только дамками без взятий — ничья."
+msgstr "15 volle Züge (30 Halbzüge) nur mit Damen ohne Schlag — Remis."
+
+msgid "Три дамки против одной и дамка против дамки: после 15 полных ходов без взятий — ничья."
+msgstr "Drei Damen gegen eine und eine Dame gegen eine Dame: nach 15 vollen Zügen ohne Schlag — Remis."
+
+msgid "Троекратное повторение позиции — ничья."
+msgstr "Dreimalige Wiederholung der Stellung — Remis."
+

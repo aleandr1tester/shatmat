@@ -233,11 +233,11 @@ msgstr "Kendi .ttf/.otf dosyalarınız — oyunun yanındaki fonts klasöründe.
 msgid "ПРЕВРАЩЕНИЕ"
 msgstr "DÖNÜŞÜM"
 
-msgid "Всегда ферзь"
-msgstr "Her zaman vezir"
+msgid "Пешка → Всегда ферзь"
+msgstr "Piyon → Her zaman vezir"
 
-msgid "Выбор фигуры"
-msgstr "Taş seçimi"
+msgid "Пешка → Выбор фигуры"
+msgstr "Piyon → Taş seçimi"
 
 msgid "По времени"
 msgstr "Süreye göre"
@@ -418,9 +418,6 @@ msgstr "Satranç ve dama süreleri ayarlarda ayrı ayrı belirlenir."
 
 msgid "Смена фаз: по времени или по полным ходам — по ходу на каждого."
 msgstr "Faz değişimi: süreye veya tam hamlelere göre — herkese bir hamle."
-
-msgid "Последние 5 секунд таймер ждёт, пока вы держите фигуру: ход успевает завершиться до смены игры."
-msgstr "Son 5 saniyede bir taşı tuttuğunuz sürece sayaç bekler; böylece hamle oyun değişmeden tamamlanır."
 
 msgid "Компьютер думает 2–3 с и подсвечивает, какую фигуру берёт."
 msgstr "Bilgisayar 2–3 s düşünür ve hangi taşı alacağını vurgular."
@@ -1009,8 +1006,8 @@ msgstr "değişim {n} hamlede"
 msgid "«Цепочка: максимум» — брать разрешено только самую длинную серию взятий."
 msgstr "“Zincir: en uzun” — yalnızca en uzun vuruş dizisine izin verilir."
 
-msgid "Обязательный бой действует для всех шашек, кроме короля: он бьёт только по желанию."
-msgstr "Zorunlu vuruş şah hariç tüm pullar için geçerlidir: şah yalnızca isterse vurur."
+msgid "Обязательный бой действует для всех шашек, кроме короля: он бьёт только по желанию. Если бьёт только король, тихие ходы тоже доступны."
+msgstr "Zorunlu alma şah dışındaki tüm pullar için geçerlidir: şah yalnızca isterse vurur. Yalnızca şah vurabiliyorsa sessiz hamleler de yapılabilir."
 
 msgid "НАБОР ФИГУР"
 msgstr "TAŞ SETİ"
@@ -1066,11 +1063,11 @@ msgstr "Şah kaçabilir: açık"
 msgid "Король уходит: нет"
 msgstr "Şah kaçabilir: kapalı"
 
-msgid "Король под боем может уйти вместо обязательного взятия."
-msgstr "Tehdit altındaki şah zorunlu vuruş yerine kaçabilir."
+msgid "Король под боем может уйти тихим ходом, даже когда есть обязательное взятие другой шашкой."
+msgstr "Saldırı altındaki şah, başka bir pul almak zorundayken bile sessiz hamleyle kaçabilir."
 
-msgid "Под боем король бьёт наравне со всеми — без исключений."
-msgstr "Tehdit altındaki şah herkes gibi vurur — istisnasız."
+msgid "Если бьёт другая шашка, король под боем обязан участвовать в общем бою (но сам бить не обязан)."
+msgstr "Başka bir pul alabiliyorsa saldırı altındaki şah ortak almaya katılmak zorundadır (ama kendisi almak zorunda değildir)."
 
 msgid "Король уходит от боя: {value}\n"
 msgstr "Şah vuruştan kaçabilir: {value}\n"
@@ -1096,23 +1093,23 @@ msgstr "{n} yarım hamle vuruş olmadan berabere (yalnız şah)\n"
 msgid "Король в шашках выглядит как шашка с меткой, но ходит и бьёт как дамка. Его можно съесть — это сразу поражение."
 msgstr "Damada şah işaretli bir taş gibi görünür ama dama gibi hareket eder ve vurur. Yenilebilir — bu anında yenilgidir."
 
-msgid "Король под боем может уйти вместо обязательного взятия — настройка «Король уходит»."
-msgstr "Tehdit altındaki şah zorunlu vuruş yerine kaçabilir — «Şah kaçabilir» ayarı."
+msgid "Король под боем может уйти тихим ходом, даже когда есть обязательное взятие другой шашкой, — настройка «Король уходит». Без неё он обязан участвовать в общем бою."
+msgstr "Saldırı altındaki şah, başka bir pul almak zorundayken bile sessiz hamleyle kaçabilir — «Şah kaçar» ayarı. Bu ayar olmadan şah ortak almaya katılmak zorundadır."
 
 msgid "Сумерки — это смена игрового режима: игра идёт по правилам шашек, природа фигур и правила меняются вместе с ними."
 msgstr "ModeShift bir oyun modu değişimidir: dama kurallarıyla oynanır; taşların doğası ve kurallar birlikte değişir."
 
-msgid "Смена фаз не начинается, пока в текущем режиме не решена ясная ситуация: в шашках — если можно съесть короля, в шахматах — если не отыгран шах. Сумерки ждут следующий ход."
-msgstr "Mevcut modda net bir durum çözülmeden faz değişmez: damada — şah yenilebiliyorsa, satrançta — şah çekilmişse. ModeShift bir sonraki hamleyi bekler."
+msgid "Смена фаз не начинается, пока в шашках не решена ясная ситуация: если сторона, чей ход, может съесть короля или короли стоят вплотную, сумерки ждут следующий ход — но не дольше 4 секунд. В шахматах смена шаха не ждёт: если после переворота под шахом оказался только что ходивший король, ход передаётся ему."
+msgstr "Damada belirleyici bir durum çözülmeden doğa değişimi başlamaz: sırası olan taraf şahı alabiliyorsa ya da şahlar yan yanaysa alacakaranlık bir sonraki hamleyi bekler — ama en fazla 4 saniye. Satrançta değişim şahı beklemez: değişimden sonra az önce hamle yapan şah şahta kaldıysa hamle ona geri verilir."
 
 msgid "НИЧЬИ"
 msgstr "BERABERE"
 
-msgid "Король против короля: после пустого полухода каждого — ничья."
-msgstr "Şah şaha karşı: her iki taraf bir boş yarım hamle yapınca — berabere."
+msgid "Король против короля: после пустого полухода каждого — ничья (если короли не могут взять друг друга)."
+msgstr "Şah şaha karşı: her biri bir boş yarım hamle yaptıktan sonra beraberlik (şahlar birbirini alabiliyorsa değil)."
 
-msgid "Одинокий король против короля и одной сильной фигуры: после 20 полуходов без взятий — ничья, позицию не доиграть."
-msgstr "Yalnız şah, şah ve bir güçlü taşa karşı: vuruşsuz 20 yarım hamleden sonra — berabere, pozisyon bitirilemez."
+msgid "Одинокий король против короля и ровно одной сильной фигуры (ферзь, ладья, слон, конь; в шашках — дамка) и больше ничего: после 20 полуходов без взятий — ничья, позицию не доиграть."
+msgstr "Yalnız bir şah, bir şah ve tam olarak bir güçlü taşa (vezir, kale, fil, at; damada bir dama) karşı ve başka hiçbir şey yoksa: 20 almasız yarım hamleden sonra beraberlik — konum kazanılamaz."
 
 msgid "Держать сумерки дольше двух ходов подряд нельзя: если смена фаз всё-таки наступила, а короли стоят вплотную, тот, чей ход, забирает чужого короля."
 msgstr "ModeShift iki hamleden fazla tutulamaz: faz değişimi yine de şahlar yan yanayken gerçekleşirse, sıra kimdeyse rakibin şahını alır."
@@ -1201,8 +1198,8 @@ msgstr "Oyun iki doğada geçer: satranç ve dama. Panelde değişime kaç hamle
 msgid "Серия взятий"
 msgstr "Vuruş serisi"
 
-msgid "В шашках взятие обязательно, если оно есть. Бить нужно самую длинную серию: красным пульсирует шашка, у которой серия длиннее. Она бьёт одну фигуру, остаётся на новом поле и продолжает — пока есть цель."
-msgstr "Damada vuruş varsa zorunludur. En uzun seriyi almak gerekir: serisi daha uzun olan taş kırmızı yanıp söner. Bir taşı alır, yeni kareye konar ve devam eder — hedef oldukça."
+msgid "В шашках взятие обязательно, если оно есть. При «Цепочке: максимум» бить нужно самую длинную серию: красным пульсирует шашка, у которой серия длиннее. Она бьёт одну фигуру, остаётся на новом поле и продолжает — пока есть цель."
+msgstr "Damada alma varsa zorunludur. «Zincir: en uzun» ayarında en uzun seriyi almak gerekir: serisi daha uzun olan pul kırmızı yanıp söner. Bir taşı alır, yeni karede kalır ve hedef oldukça devam eder."
 
 msgid "В шахматах короля не берут — ему ставят мат. В шашках король ходит и бьёт как дамка, но его можно взять, и это сразу поражение. Три способа взять короля — ниже."
 msgstr "Satrançta şah alınmaz — mat edilir. Damada şah damka gibi hareket eder ve vurur, ama alınabilir ve bu hemen yenilgidir. Şahı almanın üç yolu aşağıda."
@@ -1228,8 +1225,8 @@ msgstr "Şahın arkasında çaprazda bir taş var: iniş karesi dolu, atlayış 
 msgid "Коронация"
 msgstr "Taçlanma"
 
-msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка: ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда."
-msgstr "Taş çapraz hareket eder ve vurur; son sıraya varınca dama olur: tüm çaprazda uçar. Taç sonraki dama fazlarında da kalır. Doğa satranca dönünce dama olan piyon, nerede olursa olsun vezir olur («Taçlı piyon: vezir» çipi). Doğa damaya dönünce son sıradaki tüm taşlar dama olur — «Dama: hepsi» ayarı; piyonlar her zaman."
+msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка → ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда."
+msgstr "Taş çapraz hareket eder ve vurur; son sıraya varınca dama olur: tüm çaprazda uçar. Taç sonraki dama fazlarında da kalır. Doğa satranca dönünce dama olan piyon, nerede olursa olsun vezir olur («Taçlı piyon → vezir» çipi). Doğa damaya dönünce son sıradaki tüm taşlar dama olur — «Dama: hepsi» ayarı; piyonlar her zaman."
 
 msgid "Победа и ничья"
 msgstr "Zafer ve beraberlik"
@@ -1246,8 +1243,8 @@ msgstr "GÜNLÜK İNCELEMESİ"
 msgid "Простая шашка берёт короля только прыжком через него — как любую шашку."
 msgstr "Basit taş şahı yalnızca üzerinden atlayarak alır — diğer taşlar gibi."
 
-msgid "Дамка и король берут короля наступлением на его клетку. Это единственный способ, когда король стоит на крайней линии: поля приземления за ним нет."
-msgstr "Damka ve şah, şahı onun karesine basarak alır. Şah kenar sıradaysa tek yol budur: arkasında iniş karesi yoktur."
+msgid "Дамка и король берут короля наступлением на его клетку — всегда, а не только на краю, — и могут взять его прыжком, если за королём есть свободное поле. Простая шашка берёт короля только прыжком, поэтому король на краю, за которым нет поля, для неё недосягаем."
+msgstr "Dama ve şah, rakip şahı her zaman — yalnızca kenarda değil — üzerine basarak alır ve arkasında boş kare varsa üzerinden atlayabilir. Sıradan bir pul rakip şahı yalnızca atlayarak alır; bu yüzden arkasında kare olmayan kenardaki şah ona ulaşılmazdır."
 
 msgid "Если за королём по диагонали стоит фигура, простая шашка взять его не может: поле приземления занято, а наступить ей нельзя — король под защитой."
 msgstr "Şahın arkasında çaprazda taş varsa basit taş onu alamaz: iniş karesi dolu ve üzerine basamaz — şah korunuyor."
@@ -1255,8 +1252,8 @@ msgstr "Şahın arkasında çaprazda taş varsa basit taş onu alamaz: iniş kar
 msgid "Пешка-король с кружком: выглядит как шашка, но ходит как дамка — по диагонали на любое расстояние, пока путь свободен. Потеря короля — сразу поражение, следите за ним особенно внимательно."
 msgstr "Taçlı taş: dama taşına benzer ama damka gibi hareket eder — yol açıkken çaprazda her mesafe. Şahın kaybı anında yenilgidir, dikkat edin."
 
-msgid "Бьёт как дамка: сбивает фигуру на диагонали и встаёт за ней на любое свободное поле. Короля соперника, стоящего на краю, может взять касанием — прыгать некуда."
-msgstr "Damka gibi vurur: çaprazda bir taşı alır ve arkasındaki boş kareye konar. Kenardaki rakip şahı dokunarak alabilir — atlayacak yer yok."
+msgid "Бьёт как дамка: сбивает фигуру на диагонали и встаёт за ней на любое свободное поле. Короля соперника берёт наступлением на его клетку — всегда, не только на краю, — или прыжком, если за королём есть свободное поле."
+msgstr "Dama gibi vurur: çaprazdaki taşı alıp arkasındaki boş kareye konar. Rakip şahı her zaman — yalnızca kenarda değil — üzerine basarak ya da arkasında boş kare varsa atlayarak alır."
 
 msgid "Интерактивный гид"
 msgstr "Etkileşimli rehber"
@@ -1813,8 +1810,8 @@ msgstr "metin sığmıyor: «{s}»"
 msgid "Король в шашечной фазе — шашка с короной, которая ходит как дамка: по всей диагонали на любое расстояние. Это его главная опасность и главное преимущество."
 msgstr "Dama fazında şah, dama gibi giden taçlı bir taştır: tüm çapraz boyunca. Bu onun en büyük tehlikesi ve en büyük avantajıdır."
 
-msgid "Бьёт как дамка — через фигуру на любое свободное поле за ней. Его самого можно взять: прыжком или касанием, если он на краю — это сразу поражение."
-msgstr "Dama gibi alır — bir taşın üzerinden arkasındaki boş kutuya. Kendisi de alınabilir: atlayarak ya da kenardaysa temasla — hemen yenilgi."
+msgid "Бьёт как дамка — через фигуру на любое свободное поле за ней. Его самого можно взять прыжком или наступлением на его клетку (дамка и король могут так всегда) — это сразу поражение."
+msgstr "Dama gibi vurur — bir taşın üzerinden arkasındaki herhangi bir boş kareye. Kendisi atlayarak ya da üzerine basılarak alınabilir (dama ve şah bunu her zaman yapabilir) — bu hemen yenilgidir."
 
 msgid "демо: иконки шашек"
 msgstr "demo: dama simgeleri"
@@ -1928,11 +1925,11 @@ msgstr " · değişim ipucu yok"
 msgid "Смена фазы по общему таймеру."
 msgstr "Faz değişimi ortak zamanlayıcıyla."
 
-msgid "Пешка-дамка: ферзь"
-msgstr "Taçlı piyon: vezir"
+msgid "Пешка-дамка → ферзь"
+msgstr "Taçlı piyon → vezir"
 
-msgid "Пешка-дамка: пешка"
-msgstr "Taçlı piyon: piyon"
+msgid "Пешка-дамка → пешка"
+msgstr "Taçlı piyon → piyon"
 
 msgid "Пешка, ставшая дамкой, при переходе в шахматы становится ферзём."
 msgstr "Dama olan piyon, doğa satranca dönünce vezir olur."
@@ -1940,14 +1937,27 @@ msgstr "Dama olan piyon, doğa satranca dönünce vezir olur."
 msgid "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
 msgstr "Taçlı piyon yeniden piyona döner; yalnızca son sırada vezir olur."
 
-msgid "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка: ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду."
-msgstr "Dama fazında dama olan piyon, son sıradan ayrılmış olsa bile doğa satranca dönünce vezir olur. Bu «Taçlı piyon: vezir» çipidir; kapatıldığında piyonu yeniden piyona çevirir — o zaman yalnızca son sıradaki piyon vezir olur."
+msgid "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка → ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду."
+msgstr "Dama fazında dama olan piyon, son sıradan ayrılmış olsa bile doğa satranca dönünce vezir olur. Bu «Taçlı piyon → vezir» çipidir; kapatıldığında piyonu yeniden piyona çevirir — o zaman yalnızca son sıradaki piyon vezir olur."
 
 msgid "Дамка сохраняет корону и в следующих шашечных фазах: фигура, ставшая дамкой, остаётся ею, даже если отошла с последнего ряда."
 msgstr "Dama, sonraki dama fazlarında da tacını korur: dama olan taş, son sıradan ayrılmış olsa bile dama kalır."
 
-msgid "Пешка-дамка: ферзь\n"
-msgstr "Taçlı piyon: vezir\n"
+msgid "Пешка-дамка → ферзь\n"
+msgstr "Taçlı piyon → vezir\n"
 
-msgid "Пешка-дамка: пешка\n"
-msgstr "Taçlı piyon: piyon\n"
+msgid "Пешка-дамка → пешка\n"
+msgstr "Taçlı piyon → piyon\n"
+
+msgid "ТАЙМЕР ХОДА"
+msgstr "HAMLE SÜRESİ"
+
+msgid "15 полных ходов (30 полуходов) только дамками без взятий — ничья."
+msgstr "Yalnızca damalarla 15 tam hamle (30 yarım hamle) ve almasız — beraberlik."
+
+msgid "Три дамки против одной и дамка против дамки: после 15 полных ходов без взятий — ничья."
+msgstr "Üç dama bire karşı ve dama damaya karşı: 15 almasız tam hamleden sonra — beraberlik."
+
+msgid "Троекратное повторение позиции — ничья."
+msgstr "Konumun üç kez tekrarlanması — beraberlik."
+

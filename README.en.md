@@ -53,8 +53,9 @@ The **Settings** button in the panel:
   then user `.wav`/`.mp3` ordered by the number in the name (`1.…`, `2.…`) on a separate
   channel and is not interrupted by move sounds. When the track ends it starts
   again automatically;
-- pawn promotion: **Choose piece** (default) or **Always queen**;
-- pawn-damka: **Crowned pawn: queen** (default) or **Crowned pawn: pawn** — what a
+- pawn promotion: cycler **Pawn → Choose piece** (default) or **Pawn → Always
+  queen**;
+- pawn-damka: **Crowned pawn → queen** (default) or **Crowned pawn → pawn** — what a
   pawn that became a checker king in checkers turns into when the nature shifts
   to chess: a queen wherever it stands, or a pawn again (then only a pawn on the
   last rank becomes a queen);
@@ -63,8 +64,9 @@ The **Settings** button in the panel:
     **Random** — then each change lasts a random interval from 10 s to the
     chosen maximum (up to 60 s), and the next interval differs from the
     previous one;
-  - **By moves**: within one move there is always one game; after a move the
-    phase may stay or change at random. Each move has a time of 10–180 s;
+  - **By moves**: within one move there is always one game; the phase changes
+    by the count of full moves — after the chosen number of moves by each side.
+    Both sides know how many moves are left. Each move has a time of 10–180 s;
     when it runs out, the move passes to the opponent. The large panel timer
     shows the remaining time, and the caption below it reads "the move will
     pass to the opponent";
@@ -78,7 +80,9 @@ The **Settings** button in the panel:
   on by default;
 - interface font: Noto Sans by default (Cyrillic + Latin, including Turkish
   letters); the **Font** button cycles the built-in Noto Sans and custom fonts
-  from the `fonts` folder;
+  from the `fonts` folder; arrows `→ ← ↑ ↓` and other rare symbols missing from
+  the main font come from the built-in fallback Noto Sans Symbols (trimmed to
+  arrows, ~3 KB);
 - captured pieces in columns beside the board (black on the left, white on
   the right by default), heaviest first, at most eight per column, shown as
   checkers in the checkers phase; the **Captured** switch cycles the layout
@@ -132,13 +136,14 @@ The mode is chosen in Settings, right column — "Game mode", three buttons:
 - **ModeShift (hybrid)** — the main mode, on by default: the nature of the pieces
   changes during the game, the king can be captured, all ShatMat rules apply.
 - **Simplified 15th-century chess** — 8×8 chess without nature changes; win by
-  mate or stalemate, pawn promotion with a piece choice (default). No castling
-  and no en passant — see below.
-- **Classic Russian checkers 8×8** — its own 12×12 setup on dark squares. Men
-  move forward only, capture in any direction, kings fly, capturing is
-  compulsory, "Chain: any" by default. Promotion during a capture ends the move,
-  and having no move means a loss. Draws: 15 moves without captures, threefold
-  repetition, three kings against one and one king against one.
+  mate (stalemate is a draw), pawn promotion with a piece choice (default). No
+  castling and no en passant — see below.
+- **Classic Russian checkers 8×8** — its own setup: 12 checkers per side on dark
+  squares. Men move forward only, capture in any direction, kings fly, capturing
+  is compulsory, "Chain: any" by default. Promotion during a capture ends the
+  move, and having no move means a loss. Draws: 15 full moves (30 half-moves)
+  with kings only and no captures, threefold repetition, three kings against one
+  and one king against one — also after 15 full moves without captures.
 
 Settings that mean nothing in the chosen mode are shown greyed out and cannot be
 clicked. Their values are not reset: switch back to hybrid and everything is as
@@ -177,7 +182,11 @@ more honest. So there is no 50-move rule, no threefold repetition and no
 There is one rules code, and it is complete: **7 characters** like `S3HW-5RT`
 (31 bits of data plus four bits of the format version, 5 bits per character). It
 restores the settings bit for bit — no rounding and no "field missing in this mode".
-With the **Crowned pawn: queen** chip on, the code becomes **9 characters** —
+Two personal settings stay outside the code — **Touch-move** and the **Move timer**
+switch (the move time limit itself is in the code); Touch-move and **Promotion
+during a capture ends the move** travel over the network as separate flags, so in
+a network game both sides have the same values.
+With the **Crowned pawn → queen** chip on, the code becomes **9 characters** —
 `S3HW-5RTAB`: 10 extension bits (an extension version and the new flag) are
 added to the old 35 bits.
 
@@ -187,7 +196,7 @@ added to the old 35 bits.
 > characters with the format version — and an old string is honestly rejected ("Invalid
 > code"). In a network game both sides must be on this version.
 >
-> **Since 0.25.0**, with the **Crowned pawn: queen** chip on, the code is 9 characters
+> **Since 0.25.0**, with the **Crowned pawn → queen** chip on, the code is 9 characters
 > with 10 extension bits. 7-character codes read as "chip off", and with the chip off
 > the game still emits the 7-character code — so old and new builds understand each
 > other as long as the new chip is not enabled. Old builds reject the 9-character
@@ -212,7 +221,7 @@ encrypted and authenticated (Noise_XX), so there is no need to check integrity t
 ### How the code works
 
 The rules code is 7 characters `XXXX-XXX`, or 9 characters `XXXX-XXXXX` with
-the **Crowned pawn: queen** chip on: Base32 without look-alike letters
+the **Crowned pawn → queen** chip on: Base32 without look-alike letters
 (`0-9A-Z` without `I`, `L`, `O`, `U`). Seven characters of 5 bits each are
 35 bits: **31 bits of payload** plus **4 bits of the format version** in the
 high bits, with no checksum. In the 9-character code the low 35 bits are
@@ -235,14 +244,14 @@ exactly the old code, and the high 10 bits are the extension.
 | 28–30 | checkers phase length in full moves, 1–8 |
 | 31–34 | format version: the nature and two checkers flags |
 | 35–37 | extension version (9-character code only): 1 |
-| 38 | the **Crowned pawn: queen** chip (9-character code only) |
+| 38 | the **Crowned pawn → queen** chip (9-character code only) |
 | 39–44 | reserved for future rules, zero |
 
 The version encodes the nature (hybrid/chess/checkers) and two checkers flags
 ("capture forward only", "no move — loss"). A code with another layout version
 is rejected.
 
-**The extension — 9 characters.** With the **Crowned pawn: queen** chip on, the
+**The extension — 9 characters.** With the **Crowned pawn → queen** chip on, the
 code becomes 9 characters: the low 35 bits are exactly the old code (format
 version + payload), the high 10 bits are the extension. The extension version
 (bits 35–37) rejects a foreign layout of the high bits, bit 38 is the chip
@@ -361,7 +370,14 @@ can be disabled in the **Mate · trajectories** setting.
   highly. Difficulty is chosen there as well: **easy** (moves almost
   randomly), **medium** (looks two half-moves ahead) and **hard** (three, with
   pruning). The computer respects all phase rules, including mandatory
-  captures and jump chains.
+  captures and jump chains. Its search sees the phase switch both by moves and
+  by timer: in the timed mode it runs the phase clock (about 3 seconds per
+  opponent half-move; the clock is paused while the computer thinks, as in the
+  game), so the flip happens inside the variation — the computer sees in
+  advance that a piece will become a checker or a checker king and does not
+  give it away, and does not leave its king under attack after the flip. The
+  exact time cannot be predicted, so in the timed mode this is a pace estimate,
+  not a second-by-second calculation.
 - **Over the network** — hidden until **Network game** is enabled in the
   settings. The game itself becomes the server: port 47771 opens
   automatically, nothing to configure. Players in the same local network find
@@ -407,11 +423,11 @@ The game starts from the classic setup: 16 pieces each — 8 pawns and 8 pieces
 
 - Classic moves: pawn, knight, bishop, rook, queen, king.
 - No castling and no en passant.
-- A pawn on the last rank becomes a queen. Choosing the piece (queen, rook,
-  bishop, knight) is enabled in the settings and is on by default; **Always
-  queen** turns the choice off.
+- A pawn on the last rank becomes a queen. The settings have a cycler **Pawn →
+  Always queen / Pawn → Choose piece** (the default is **Choose piece**: queen,
+  rook, bishop or knight).
 - A pawn that became a checker king in the checkers phase becomes a queen when
-  the nature shifts to chess — wherever it stands: this is the **Crowned pawn:
+  the nature shifts to chess — wherever it stands: this is the **Crowned pawn →
   queen** chip (on by default). With the chip off it returns to being a pawn;
   then only a pawn on the last rank becomes a queen. If several pawns end up on
   the last rank at the transition, the choice is offered for one of them (of
@@ -440,9 +456,20 @@ The game starts from the classic setup: 16 pieces each — 8 pawns and 8 pieces
 - The king in the checkers phase is a checker with a crown: it moves and
   captures like a checker king, but it can be told apart, captured and
   defeated (losing the king means defeat).
+- How the king is captured: a checker king and the king itself capture it by
+  stepping onto its square (always, even if there is a square behind it) or by
+  jumping over it; a simple checker only by jumping, so a king at the edge with
+  no square behind is out of its reach. If the landing square behind the king is
+  occupied, a simple checker cannot take it — the king is protected.
+- Mandatory capture applies to all checkers except the king: the king captures
+  only when it wants to. If only the king can capture, quiet moves are also
+  available. With **King escapes capture** on, a king under attack may leave by
+  a quiet move even when another checker must capture; with it off the king must
+  take part in the common capture.
 - Capturing is mandatory; a capture chain continues while there is a target.
   A checker that reaches the last rank during a chain becomes a queen and
-  continues the chain as a queen.
+  continues the chain as a queen (in classic checkers promotion during a
+  capture ends the move).
 - Mandatory capture can be disabled in the settings: then you can move without
   capturing, and a started chain can be finished with the **Finish** button.
 - If, with mandatory capture on, the only move is a capture, the checker that
@@ -467,16 +494,19 @@ The game starts from the classic setup: 16 pieces each — 8 pawns and 8 pieces
   centre to the edges, and pieces flow into each other. Twilight does not start
   while a move animation, a capture chain or the computer's move is in
   progress: the move finishes first, then the phase changes.
-- **By moves**: within one move the game does not change; after a move the
-  phase may stay the same or change — at random. Each move has a time of
-  10–180 s; when it runs out, the move passes to the opponent.
-- In the last 5 seconds before the change, the timer waits while you hold a
-  piece: the move finishes and shows its result before the game changes.
+- **By moves**: within one move the game does not change; after the chosen
+  number of full moves (a move by each side) the phase changes — both sides know
+  the sequence. Each move has a time of 10–180 s; when it runs out, the move
+  passes to the opponent.
 - After a move twilight appears with a 2-second pause, so the move result is
   visible before the game changes. If you already hold a piece, the pause
   waits for the move to finish and starts counting again. After twilight the
   computer waits at least 3 seconds before its move.
 - The transition waits until the player finishes the capture chain.
+- In checkers the transition is delayed while a situation is unresolved: if the
+  side to move can capture the king or the kings stand next to each other — but
+  no longer than 4 seconds. In chess a check does not delay the change: if after
+  the flip only the king that just moved is in check, the move is passed to it.
 - If both are stuck in the checkers phase, the transition starts immediately —
   this is a temporary exit to chess; after it the normal cycle continues.
 - If the kings stand next to each other (horizontally, vertically or
@@ -486,6 +516,28 @@ The game starts from the classic setup: 16 pieces each — 8 pawns and 8 pieces
   kings capture diagonally only, so standing side by side horizontally is
   allowed — but dangerous before the nature shifts.
 - Victory: mate, a captured king, or the opponent has no pieces left.
+
+### Draws and "no move"
+
+- **King against king.** If both sides have only kings left, a draw is declared
+  after an empty half-move by each. Exception: if the kings stand on one
+  diagonal and can capture each other, the game goes on.
+- **A lone king against a king and one strong piece.** If one side has only a
+  king and the other has a king and exactly one strong piece (queen, rook,
+  bishop, knight; in checkers a checker king) and nothing else, a draw is
+  declared after 20 half-moves without captures: such a position cannot be won.
+  An extra pawn or a second piece on the strong side means it is no longer a
+  dead position.
+- **Classic checkers:** 15 full moves (30 half-moves) with checker kings only and
+  no captures — a draw; three checker kings against one and a checker king
+  against a checker king — also after 15 full moves without captures; threefold
+  repetition of the position.
+- **Classic chess:** stalemate is a draw. Other draws are as in the hybrid (king
+  against king, lone king).
+- **No move.** In classic checkers a side with no moves loses — or gets a draw
+  if the **No moves: loss/draw** setting says so. In twilight and in classic
+  chess "no move" is not a loss: in checkers the turn simply passes, and in
+  chess it is stalemate (in the hybrid stalemate starts twilight).
 
 ## Download
 

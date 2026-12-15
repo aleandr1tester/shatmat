@@ -68,7 +68,7 @@ pub fn load() -> Vec<FontFace> {
                 .unwrap_or("font")
                 .to_string();
             // Встроенные шрифты не дублируем, даже если файл лежит в папке.
-            if stem.eq_ignore_ascii_case("noto_sans") {
+            if stem.eq_ignore_ascii_case("noto_sans") || stem.eq_ignore_ascii_case("noto_arrows") {
                 continue;
             }
             if let Ok(bytes) = std::fs::read(&path) {
@@ -105,12 +105,28 @@ pub fn apply(ctx: &egui::Context, faces: &[FontFace], selected: usize) {
             Arc::new(egui::FontData::from_owned(face.bytes.clone())),
         );
     }
+    // Запасной шрифт-стрелка: в Noto Sans нет глифов «→ ← ↑ ↓» (и прочих
+    // стрелок), а они нужны в подписях вроде «Пешка → Всегда ферзь». Это
+    // Noto Sans Symbols, урезанный до стрелок (SIL OFL 1.1, см.
+    // `fonts/LICENSE-Noto-Symbols.txt`), поэтому он ничего не весит.
+    defs.font_data.insert(
+        ARROWS_FONT.to_string(),
+        Arc::new(egui::FontData::from_owned(
+            include_bytes!("../fonts/noto_arrows.ttf").to_vec(),
+        )),
+    );
     for family in [
         egui::FontFamily::Proportional,
         egui::FontFamily::Monospace,
     ] {
         let list = defs.families.entry(family).or_default();
         list.insert(0, selected_face.name.clone());
+        // Стрелки — сразу после выбранного шрифта и до системных запасных,
+        // иначе на «→» в подписях получился бы пустой квадратик.
+        list.insert(1, ARROWS_FONT.to_string());
     }
     ctx.set_fonts(defs);
 }
+
+/// Имя встроенного запасного шрифта со стрелками.
+const ARROWS_FONT: &str = "Noto Sans Symbols (arrows)";

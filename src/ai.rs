@@ -8,6 +8,9 @@
 //! Устройство:
 //! - `best_move` — точка входа: отбор безопасных ходов, затем negamax
 //!   с альфа-бета-отсечением;
+//! - смена фаз видна поиску и по ходам, и по времени: в таймерном режиме
+//!   перебор ведёт часы фазы (`TIME_PLY_SECS` за полуход), поэтому
+//!   переворот случается внутри варианта, а не застаёт врасплох;
 //! - `negamax` — сам поиск: оценка всегда со стороны того, кто ходит,
 //!   поэтому знак переворачивается при смене стороны;
 //! - `eval_white` — статическая оценка: материал, проход пешек, безопасность
@@ -80,6 +83,28 @@ const MATE: f32 = 100_000.0;
 /// Граница «бесконечности» для начальных значений оценки и альфы.
 const INF: f32 = 1_000_000.0;
 
+/// Сколько секунд в среднем «стоит» один полуход при смене фаз по времени.
+///
+/// Перебор не идёт по реальному времени: он клонирует позиции и делает ходы
+/// мгновенно, а часы фазы в игре тикают по секундам. Чтобы поиск видел
+/// таймерный переворот, часам нужна оценка темпа. Ориентир — партия с
+/// компьютером: человек думает в среднем 2–4 с, компьютер — 2–3 с, но его
+/// ходы часы фазы не тратят (`phase_hold`). Ошибка в пару секунд сдвигает
+/// переворот на один полуход — это всё равно лучше, чем не видеть его вовсе.
+const TIME_PLY_SECS: f32 = 3.0;
+
+/// Часы фазы для перебора.
+///
+/// В режиме «по времени» смена фаз наступает по секундам, а не по счётчику
+/// ходов, поэтому перебору нужно знать темп. `hold` повторяет `phase_hold`
+/// из игры: пока думает компьютер, часы фазы стоят; `root` — сторона,
+/// которая ходит в корне, чтобы отличить её полуходы от полуходов соперника.
+#[derive(Clone, Copy)]
+struct Clock {
+    hold: bool,
+    root: Side,
+}
+
 /// Лучший ход для стороны, которая сейчас ходит.
 ///
 /// Порядок работы:
@@ -91,6 +116,9 @@ const INF: f32 = 1_000_000.0;
 /// 2. «Легко» — случайный безопасный ход, без перебора.
 /// 3. Иначе — negamax с альфа-бета-отсечением. В шашках глубина на один
 ///    полуход больше: ветвление там меньше, а серии взятий длиннее.
+///    Смена фаз по ходам и по времени доигрывается внутри перебора: при
+///    таймерной смене часы фазы идут в ход человека, а в ход компьютера
+///    стоят — как `phase_hold` в игре.
 ///
 /// Одинаковые по оценке ходы иногда заменяются (шанс 1 из 3): иначе ИИ
 /// играл бы одну и ту же партию от одного и того же сида без вариативности.
@@ -125,6 +153,12 @@ pub fn best_move(g: &Game, difficulty: Difficulty, seed: &mut u64) -> Option<Mov
         (_, Phase::Checkers) => difficulty.depth() + 1,
         _ => difficulty.depth(),
     };
+    // Часы фазы: в режиме «по времени» переворот наступает по секундам, и
+    // без этой модели поиск играл бы в шахматы «как будто они навсегда».
+    let clock = Clock {
+        hold: g.phase_hold,
+        root: g.turn,
+    };
     let mut best = moves[0];
     let mut best_score = -INF;
     let mut alpha = -INF;
@@ -132,14 +166,14 @@ pub fn best_move(g: &Game, difficulty: Difficulty, seed: &mut u64) -> Option<Mov
         let mut child = g.clone();
         child.trim_for_search();
         apply_auto(&mut child, mv);
-        child.settle_twilight();
+        finish_after_move(&mut child, clock);
         child.trim_for_search();
         // Серия взятий: ход остался у того же игрока. Знак не переворачиваем,
         // иначе цепочка соперника выглядит как наш выигрыш.
         let score = if child.turn == g.turn {
-            negamax(&child, depth, -INF, INF, 1)
+            negamax(&child, depth, -INF, INF, 1, clock)
         } else {
-            -negamax(&child, depth.saturating_sub(1), -INF, -alpha, 1)
+            -negamax(&child, depth.saturating_sub(1), -INF, -alpha, 1, clock)
         };
         if score > best_score + 0.001 {
             best_score = score;
@@ -162,7 +196,7 @@ pub fn best_move(g: &Game, difficulty: Difficulty, seed: &mut u64) -> Option<Mov
 /// Терминальные состояния проверяются до глубины: мат ценится почти
 /// бесконечно, ничья — ровно ноль. Из мата вычитается `ply`, поэтому
 /// быстрая победа предпочтительнее медленной.
-fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8) -> f32 {
+fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8, clock: Clock) -> f32 {
     match &g.status {
         Status::Win { side, .. } => {
             return if *side == g.turn {
@@ -180,7 +214,7 @@ fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8) -> f32 {
         // можно бить, — значит «не видеть» серию. Особенно больно это в шашках,
         // где цепочка доходит до короля. Доигрываем только взятия, не больше
         // трёх полуходов, чтобы время оставалось разумным.
-        return quiesce(g, alpha, beta, 3);
+        return quiesce(g, alpha, beta, 3, clock);
     }
     let moves = g.all_moves();
     if moves.is_empty() {
@@ -192,15 +226,15 @@ fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8) -> f32 {
         let mut child = g.clone();
         child.trim_for_search();
         apply_auto(&mut child, mv);
-        // Смена фаз доигрывается внутри перебора: предсказуемый переворот
-        // должен просчитываться, а не заставать врасплох.
-        child.settle_twilight();
+        // Смена фаз доигрывается внутри перебора: и предсказуемая (по ходам),
+        // и по часам — переворот не должен заставать врасплох.
+        finish_after_move(&mut child, clock);
         // Серия взятий идёт без смены стороны: глубина не тратится,
         // знак не меняется.
         let score = if child.turn == g.turn {
-            negamax(&child, depth, alpha, beta, ply + 1)
+            negamax(&child, depth, alpha, beta, ply + 1, clock)
         } else {
-            -negamax(&child, depth - 1, -beta, -alpha, ply + 1)
+            -negamax(&child, depth - 1, -beta, -alpha, ply + 1, clock)
         };
         if score > best {
             best = score;
@@ -221,7 +255,7 @@ fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8) -> f32 {
 /// ветвление маленькое. Оценка берётся и по текущей позиции — если бить
 /// невыгодно, лучше просто остановиться. Сторона, продолжающая цепочку
 /// (серия не передаёт ход), сохраняет глубину `q`.
-fn quiesce(g: &Game, mut alpha: f32, beta: f32, q: u8) -> f32 {
+fn quiesce(g: &Game, mut alpha: f32, beta: f32, q: u8, clock: Clock) -> f32 {
     let stand = match &g.status {
         Status::Win { side, .. } => {
             return if *side == g.turn { MATE } else { -MATE };
@@ -245,11 +279,11 @@ fn quiesce(g: &Game, mut alpha: f32, beta: f32, q: u8) -> f32 {
         let mut child = g.clone();
         child.trim_for_search();
         apply_auto(&mut child, mv);
-        child.settle_twilight();
+        finish_after_move(&mut child, clock);
         let score = if child.turn == g.turn {
-            quiesce(&child, alpha, beta, q)
+            quiesce(&child, alpha, beta, q, clock)
         } else {
-            -quiesce(&child, -beta, -alpha, q - 1)
+            -quiesce(&child, -beta, -alpha, q - 1, clock)
         };
         if score > best {
             best = score;
@@ -274,6 +308,62 @@ fn apply_auto(g: &mut Game, mv: Move) {
     if g.pending_promotion.is_some() {
         g.choose_promotion(Kind::Queen);
     }
+}
+
+/// Доигрывает всё, что случилось после хода в переборе: часы фазы (режим
+/// «по времени»), отложенную смену фаз и превращение после переворота.
+///
+/// В игре после переворота пешка на последнем ряду (и пешка-дамка по чипу
+/// «Пешка-дамка → ферзь») ждёт выбора игрока; компьютер всегда берёт ферзя.
+/// Без этого поиск считал бы такую позицию листом и не видел бы, что пешка
+/// превратилась.
+fn finish_after_move(g: &mut Game, clock: Clock) {
+    tick_clock(g, clock);
+    let was = g.phase;
+    g.settle_twilight();
+    if g.pending_promotion.is_some() {
+        g.choose_promotion(Kind::Queen);
+    }
+    // Новая фаза по времени: длину берём ожидаемую, а не случайную из
+    // генератора — иначе оценка одного и того же узла зависела бы от того,
+    // сколько случайных чисел потянули соседние ветки.
+    if g.twilight_on() && !g.twilight_by_moves && g.phase != was {
+        let secs = if g.auto_phase {
+            (crate::game::MIN_AUTO_SECS + g.auto_max) * 0.5
+        } else if g.phase == Phase::Chess {
+            g.chess_len
+        } else {
+            g.checkers_len
+        };
+        g.phase_left = secs;
+        g.phase_total = secs;
+    }
+}
+
+/// Досчитывает часы фазы в переборе и, если они дотикали, назначает смену
+/// фаз до хода соперника — ровно как в игре, где таймер истекает в его ход.
+///
+/// Темп — `TIME_PLY_SECS` за полуход; в игре с компьютером часы стоят, пока
+/// думает компьютер (`hold`), поэтому его полуходы время не тратят. В шашках
+/// смена ждёт решающей ситуации (`twilight_should_wait`): если короля можно
+/// съесть, переворот откладывается на ход — иначе поиск «отнял» бы у
+/// ходящего уже готовое взятие короля.
+fn tick_clock(g: &mut Game, clock: Clock) {
+    if !g.twilight_on() || g.twilight_by_moves || g.is_over() {
+        return;
+    }
+    if clock.hold && g.turn == clock.root {
+        return;
+    }
+    g.phase_left -= TIME_PLY_SECS;
+    if g.phase_left > 0.0 {
+        return;
+    }
+    g.phase_left = 0.0;
+    if g.phase == Phase::Checkers && g.king_capture_available() {
+        return;
+    }
+    g.move_twilight_pending = true;
 }
 
 /// Оценка, развёрнутая к ходящей стороне: белым плюс, чёрным минус.
@@ -301,7 +391,8 @@ fn eval_for_turn(g: &Game) -> f32 {
 ///
 /// В шахматной фазе король неуязвим, но смена фаз сделает его обычной
 /// шашкой. Поэтому перед переворотом добавляется риск: чем ближе смена,
-/// тем дороже стоять королём в центре чужой половины.
+/// тем дороже стоять королём в центре чужой половины. Близость считается
+/// и по ходам, и по остатку часов фазы (см. `king_risk_weight`).
 fn eval_white(g: &Game) -> f32 {
     let mut chess = 0.0;
     let mut checkers = 0.0;
@@ -385,12 +476,21 @@ fn eval_white(g: &Game) -> f32 {
 
 /// Насколько близка смена фаз для шахматной фазы: 0 — далеко, 1 — вот-вот.
 ///
-/// Возвращает 0, если смена идёт по времени: предсказать момент нельзя,
-/// и штрафовать короля за неизвестность было бы нечестно по отношению
-/// к оценке.
+/// По ходам — по счётчику `full_moves_to_switch`. По времени — по остатку
+/// часов фазы: в игре с компьютером они тикают в ход человека (пока думает
+/// компьютер — стоят), поэтому ходов до смены примерно столько, сколько
+/// секунд осталось, делённых на темп одного хода. Оценка грубая, но лучше,
+/// чем считать, что смены не будет вовсе.
 fn king_risk_weight(g: &Game) -> f32 {
     if !g.twilight_by_moves {
-        return 0.0;
+        let turns = g.phase_left / TIME_PLY_SECS;
+        return if turns <= 1.0 {
+            1.0
+        } else if turns <= 2.0 {
+            0.5
+        } else {
+            0.25
+        };
     }
     match g.full_moves_to_switch() {
         0 | 1 => 1.0,
@@ -401,7 +501,16 @@ fn king_risk_weight(g: &Game) -> f32 {
 
 /// Окажется ли король под боем сразу после смены фаз, если сделать этот ход.
 pub(crate) fn exposes_king_after_flip(g: &Game, mv: Move) -> bool {
-    if g.phase != Phase::Chess || g.twilight_by_moves && g.full_moves_to_switch() > 1 {
+    if g.phase != Phase::Chess || g.is_over() {
+        return false;
+    }
+    if g.twilight_by_moves {
+        if g.full_moves_to_switch() > 1 {
+            return false;
+        }
+    } else if g.phase_left > TIME_PLY_SECS {
+        // По времени: переворот случится в ход соперника, только если часы
+        // фазы дотикают за это время. Раньше — успеем увести короля.
         return false;
     }
     let mut child = g.clone();
@@ -506,53 +615,16 @@ fn inb(x: i32, y: i32) -> bool {
     (0..8).contains(&x) && (0..8).contains(&y)
 }
 
-/// Атакован ли король в шашечной фазе: вражеская шашка или дамка
+/// Атакован ли король в шашечной фазе: вражеская шашка, дамка или король
 /// может съесть его следующим ходом.
 ///
-/// Дамка проверяется полётом по диагонали: идём до первой фигуры, и если
-/// это цель, смотрим, свободна ли клетка за ней. Обычная шашка — только
-/// соседняя диагональ и свободное поле за целью. Именно из-за этой разницы
-/// король опасен тем больше, чем больше дамок у соперника.
+/// Вопрос ровно тот же, что у `king_capturers`, поэтому и правила должны быть
+/// те же — `can_capture_at` из движка. Раньше здесь была своя копия правил
+/// взятия, и она отставала: дамка (и король) могут взять короля наступлением
+/// на его клетку, даже когда поля приземления за ним нет (король на краю) или
+/// оно занято, а копия этого не знала.
 fn checker_attacked(b: &Board, target: (usize, usize), by: Side) -> bool {
-    for r in 0..8 {
-        for f in 0..8 {
-            let Some(p) = b[r][f] else { continue };
-            if p.side != by {
-                continue;
-            }
-            let (xf, yr) = (f as i32, r as i32);
-            if p.is_damka() {
-                for (dx, dy) in DIAG {
-                    let (mut x, mut y) = (xf + dx, yr + dy);
-                    while inb(x, y) {
-                        if let Some(_) = b[y as usize][x as usize] {
-                            if (x as usize, y as usize) == target {
-                                let (lx, ly) = (x + dx, y + dy);
-                                if inb(lx, ly) && b[ly as usize][lx as usize].is_none() {
-                                    return true;
-                                }
-                            }
-                            break;
-                        }
-                        x += dx;
-                        y += dy;
-                    }
-                }
-            } else {
-                for (dx, dy) in DIAG {
-                    let (tx, ty) = (xf + dx, yr + dy);
-                    if (tx as usize, ty as usize) != target {
-                        continue;
-                    }
-                    let (lx, ly) = (tx + dx, ty + dy);
-                    if inb(lx, ly) && b[ly as usize][lx as usize].is_none() {
-                        return true;
-                    }
-                }
-            }
-        }
-    }
-    false
+    king_capturers(b, target, by) > 0
 }
 
 /// Останется ли король ходящей стороны под ударом после этого хода.
@@ -854,19 +926,18 @@ mod tests {
         format!("{}{}", (b'a' + sq.0 as u8) as char, sq.1 + 1)
     }
 
-    /// Собирает гибридную шашечную позицию для чёрных по списку
-    /// «клетка → фигура»: `Q*` — дамка, `k*` — король-дамка; регистр
-    /// задаёт сторону, как в шахматной записи.
+    /// Собирает гибридную позицию по списку «клетка → фигура»: `Q*` — дамка,
+    /// `k*` — король-дамка; регистр задаёт сторону, как в шахматной записи.
     ///
-    /// Остальные правила — по умолчанию (`Game::new`): обязательное
-    /// взятие, «дамки: все», король уходит от боя, серия любая.
-    fn checkers_position(pieces: &[(&str, &str)]) -> Game {
+    /// Остальные правила — по умолчанию (`Game::new`): обязательное взятие,
+    /// «дамки: все», король уходит от боя, серия любая. Смена фаз — по
+    /// времени, как в партии 15.12.
+    fn hybrid_position(phase: Phase, turn: Side, pieces: &[(&str, &str)]) -> Game {
         let mut g = Game::new(20.0);
         g.board = [[None; 8]; 8];
         g.nature = crate::game::Nature::Hybrid;
-        g.phase = Phase::Checkers;
-        g.turn = Side::Black;
-        // Смена фаз по времени, как в партии 15.12.
+        g.phase = phase;
+        g.turn = turn;
         g.twilight_by_moves = false;
         for (name, code) in pieces {
             let b = code.as_bytes();
@@ -890,6 +961,42 @@ mod tests {
             g.board[r][f] = Some(p);
         }
         g
+    }
+
+    /// Гибридная шашечная позиция для чёрных (как в партии 15.12).
+    fn checkers_position(pieces: &[(&str, &str)]) -> Game {
+        hybrid_position(Phase::Checkers, Side::Black, pieces)
+    }
+
+    /// Корневые оценки всех ходов так же, как их считает `best_move`
+    /// (средняя сложность, полное окно): нужны, чтобы проверить не только
+    /// выбранный ход, но и то, что поиск видит его последствия.
+    fn root_scores(g: &Game) -> Vec<(Move, f32)> {
+        let clock = Clock {
+            hold: g.phase_hold,
+            root: g.turn,
+        };
+        let depth = match g.phase {
+            Phase::Checkers => Difficulty::Medium.depth() + 2,
+            _ => Difficulty::Medium.depth(),
+        };
+        let mut out = Vec::new();
+        let mut alpha = -INF;
+        for mv in order(g, g.all_moves()) {
+            let mut child = g.clone();
+            child.trim_for_search();
+            apply_auto(&mut child, mv);
+            finish_after_move(&mut child, clock);
+            child.trim_for_search();
+            let score = if child.turn == g.turn {
+                negamax(&child, depth, -INF, INF, 1, clock)
+            } else {
+                -negamax(&child, depth.saturating_sub(1), -INF, -alpha, 1, clock)
+            };
+            alpha = alpha.max(score);
+            out.push((mv, score));
+        }
+        out
     }
 
     fn move_between(g: &Game, from: &str, to: &str) -> Move {
@@ -1200,6 +1307,194 @@ mod tests {
         }
     }
 
+
+    /// Позиция перед 53… в партии 15.12 (после 52 h3-h4): шахматы, ход
+    /// чёрных, часы фазы на исходе. 53…f8-b4+ — шах, но переворот случается
+    /// в ход белых: слон на b4 становится простой шашкой и теряется —
+    /// 54 b2-a3, 56 a3xc5 (прыжок через b4). Раньше поиск не видел
+    /// таймерного переворота и считал 53…f8-b4+ лучшим ходом.
+    #[test]
+    fn hybrid_ai_sees_timer_flip_before_move_53() {
+        let mut g = hybrid_position(
+            Phase::Chess,
+            Side::Black,
+            &[
+                ("a1", "R"),
+                ("b1", "N"),
+                ("c1", "B"),
+                ("d1", "Q"),
+                ("e1", "K"),
+                ("a2", "P"),
+                ("b2", "P"),
+                ("c2", "P"),
+                ("e3", "P"),
+                ("h4", "P"),
+                ("f6", "P*"),
+                ("a6", "n"),
+                ("b5", "p"),
+                ("b6", "p"),
+                ("c6", "k"),
+                ("d5", "p"),
+                ("d7", "r"),
+                ("f8", "b"),
+            ],
+        );
+        // Партия 0.24.5: чипа «Пешка-дамка → ферзь» ещё не было, выбор
+        // превращения был выключен, а часы фазы стоят на ходу компьютера.
+        g.damka_pawn_queen = false;
+        g.promotion_choice = false;
+        g.phase_hold = true;
+        g.auto_phase = true;
+        g.auto_max = 15.0;
+        g.phase_left = 2.0;
+        g.phase_total = 15.0;
+
+        let scores = root_scores(&g);
+        let best = scores
+            .iter()
+            .map(|(_, s)| *s)
+            .fold(-INF, f32::max);
+        let blunder = scores
+            .iter()
+            .find(|(m, _)| (m.from, m.to) == (sqn("f8"), sqn("b4")))
+            .expect("f8-b4 есть среди ходов");
+        assert!(
+            blunder.1 < best - 5.0,
+            "53…f8-b4+ теряет слона после переворота: {:.2} против лучшего {:.2}",
+            blunder.1,
+            best
+        );
+        for sd in [seed(), 1, 2, 3] {
+            let mut s = sd;
+            let mv = best_move(&g, Difficulty::Medium, &mut s).expect("ходы есть");
+            assert_ne!(
+                (mv.from, mv.to),
+                (sqn("f8"), sqn("b4")),
+                "ИИ не должен играть 53…f8-b4+, когда часы фазы на исходе"
+            );
+        }
+    }
+
+    /// В режиме «по времени» перебор ведёт часы фазы: если они дотикали
+    /// в ход соперника, переворот случается прямо в варианте. Часы стоят
+    /// на ходу компьютера (`phase_hold`), поэтому его полуход время не тратит.
+    #[test]
+    fn time_mode_flips_inside_search() {
+        let mut g = hybrid_position(
+            Phase::Chess,
+            Side::Black,
+            &[("e1", "K"), ("e8", "k"), ("a1", "R"), ("h8", "r")],
+        );
+        g.phase_hold = true;
+        let clock = Clock {
+            hold: g.phase_hold,
+            root: g.turn,
+        };
+        let mv = move_between(&g, "h8", "h7");
+        // Часы на исходе: после хода чёрных часы белых дотикают — шашки.
+        let mut near = g.clone();
+        near.phase_left = 2.0;
+        let mut child = near.clone();
+        apply_auto(&mut child, mv);
+        finish_after_move(&mut child, clock);
+        assert_eq!(
+            child.phase,
+            Phase::Checkers,
+            "часы дотикали — переворот в ход белых"
+        );
+        // Часов ещё много: фаза остаётся шахматной.
+        let mut far = g.clone();
+        far.phase_left = 20.0;
+        let mut child = far.clone();
+        apply_auto(&mut child, mv);
+        finish_after_move(&mut child, clock);
+        assert_eq!(child.phase, Phase::Chess, "часов ещё много — фаза та же");
+        // На ходу компьютера часы стоят: в его собственный полуход тика нет.
+        let mut own = g.clone();
+        own.phase_left = 0.5;
+        let mut child = own.clone();
+        child.turn = Side::Black; // снова ход чёрных (root = чёрные, hold)
+        finish_after_move(&mut child, clock);
+        assert_eq!(child.phase, Phase::Chess, "в ход компьютера часы стоят");
+        assert_eq!(child.phase_left, 0.5, "часы не тронуты");
+    }
+
+    /// По времени риск короля в шахматной фазе растёт по мере того, как
+    /// тают часы фазы; по ходам — как раньше, по счётчику.
+    #[test]
+    fn time_mode_king_risk_grows_near_flip() {
+        let mut g = hybrid_position(Phase::Chess, Side::Black, &[("e1", "K"), ("e8", "k")]);
+        g.phase_left = 30.0;
+        assert_eq!(king_risk_weight(&g), 0.25, "далеко до смены");
+        g.phase_left = 6.0;
+        assert_eq!(king_risk_weight(&g), 0.5, "пара ходов до смены");
+        g.phase_left = 2.0;
+        assert_eq!(king_risk_weight(&g), 1.0, "смена на носу");
+        let mut m = g.clone();
+        m.twilight_by_moves = true;
+        m.set_phase_len(Phase::Chess, 1);
+        assert_eq!(king_risk_weight(&m), 1.0, "по ходам — по счётчику");
+    }
+
+    /// `exposes_king_after_flip` в режиме «по времени» срабатывает только
+    /// когда часы действительно дотикают в ход соперника: иначе король
+    /// успеет уйти, и запрещать ход незачем.
+    #[test]
+    fn exposes_king_after_flip_only_when_timer_near() {
+        // Белые: король e1, ладья a1; чёрные: король e8 и пешка-дамка b4.
+        // В шахматах это просто чёрная пешка (шаха нет), а после переворота
+        // дамка b4 бьёт короля e1 наступлением по диагонали b4-c3-d2-e1.
+        let mut g = hybrid_position(
+            Phase::Chess,
+            Side::White,
+            &[("e1", "K"), ("a1", "R"), ("e8", "k"), ("b4", "p*")],
+        );
+        g.phase_hold = true;
+        let mv = move_between(&g, "a1", "a2");
+        g.phase_left = 2.0;
+        assert!(
+            exposes_king_after_flip(&g, mv),
+            "часы на исходе: после хода белых переворот и удар по королю"
+        );
+        g.phase_left = 30.0;
+        assert!(
+            !exposes_king_after_flip(&g, mv),
+            "часов ещё много: переворота в ход чёрных не будет"
+        );
+    }
+
+    /// Переворот внутри перебора превращает пешку-дамку в ферзя (чип по
+    /// умолчанию включён): компьютер выбирает ферзя сам, и поиск не должен
+    /// останавливаться на «ждём выбора». Раньше после `settle_twilight`
+    /// в узле оставался `pending_promotion`, и поиск считал позицию листом.
+    #[test]
+    fn time_mode_flip_promotes_pawn_for_search() {
+        let mut g = hybrid_position(
+            Phase::Checkers,
+            Side::Black,
+            &[("e1", "K"), ("f6", "P*"), ("h5", "k"), ("c4", "p")],
+        );
+        g.phase_hold = true;
+        g.phase_left = 2.0;
+        g.promotion_choice = true;
+        g.damka_pawn_queen = true;
+        let clock = Clock {
+            hold: g.phase_hold,
+            root: g.turn,
+        };
+        let mv = move_between(&g, "c4", "b3");
+        let mut child = g.clone();
+        apply_auto(&mut child, mv);
+        finish_after_move(&mut child, clock);
+        assert_eq!(child.phase, Phase::Chess, "часы дотикали — шахматы");
+        assert!(
+            child.pending_promotion.is_none(),
+            "поиск сам выбирает ферзя: ожидания выбора не остаётся"
+        );
+        let f6 = child.board[5][5].expect("пешка на f6");
+        assert_eq!(f6.kind, Kind::Queen, "пешка-дамка стала ферзём");
+    }
+
 }
 
     #[test]
@@ -1217,3 +1512,4 @@ mod tests {
             assert!(ms < limit, "{name} слишком долго: {ms} ms");
         }
     }
+

@@ -1274,7 +1274,7 @@ const RULE_DEMOS: &[RuleDemo] = &[
     RuleDemo {
         title: "Серия взятий",
         section: 3,
-        text: "В шашках взятие обязательно, если оно есть. Бить нужно самую длинную серию: красным пульсирует шашка, у которой серия длиннее. Она бьёт одну фигуру, остаётся на новом поле и продолжает — пока есть цель.",
+        text: "В шашках взятие обязательно, если оно есть. При «Цепочке: максимум» бить нужно самую длинную серию: красным пульсирует шашка, у которой серия длиннее. Она бьёт одну фигуру, остаётся на новом поле и продолжает — пока есть цель.",
         pieces: &[
             ((2, 2), Side::White, Kind::Pawn, false, true),
             ((5, 2), Side::White, Kind::Pawn, false, true),
@@ -1367,7 +1367,7 @@ const RULE_DEMOS: &[RuleDemo] = &[
     RuleDemo {
         title: "Коронация",
         section: 3,
-        text: "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка: ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда.",
+        text: "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка → ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда.",
         pieces: &[
             ((1, 6), Side::White, Kind::Pawn, false, true),
             ((6, 1), Side::Black, Kind::Pawn, false, true),
@@ -1484,12 +1484,12 @@ fn report_form_body(
 }
 
 /// Текст правил (LayoutJob), общий для окна правил и раздела гида.
-fn rules_job(width: f32) -> egui::text::LayoutJob {
+fn rules_job(width: f32, game: &Game) -> egui::text::LayoutJob {
     let chess_rules = [
         "Ходы классические: пешка, конь, слон, ладья, ферзь, король.",
         "Без рокировки и взятия на проходе — только чистые ходы.",
         "Пешка на последнем ряду становится ферзём; в настройках включается выбор фигуры (по умолчанию он включён).",
-        "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка: ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду.",
+        "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка → ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду.",
         "Шах и мат работают: короля нельзя оставить под боем.",
         "Пат не ничья: сумерки сразу продолжают бой.",
     ];
@@ -1499,7 +1499,7 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
         "Можно подставляться под удар, если обязательного взятия нет.",
         "Король в шашках выглядит как шашка с меткой, но ходит и бьёт как дамка. Его можно съесть — это сразу поражение.",
         "Простая шашка берёт короля только прыжком через него — как любую шашку.",
-        "Дамка и король берут короля наступлением на его клетку. Это единственный способ, когда король стоит на крайней линии: поля приземления за ним нет.",
+        "Дамка и король берут короля наступлением на его клетку — всегда, а не только на краю, — и могут взять его прыжком, если за королём есть свободное поле. Простая шашка берёт короля только прыжком, поэтому король на краю, за которым нет поля, для неё недосягаем.",
         "Если за королём по диагонали стоит фигура, простая шашка взять его не может: поле приземления занято, а наступить ей нельзя — король под защитой.",
         "Дамки летят по диагонали на любое расстояние.",
         "Бить обязательно; серия взятий продолжается, пока есть цель.",
@@ -1509,15 +1509,15 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
         "Дамка сохраняет корону и в следующих шашечных фазах: фигура, ставшая дамкой, остаётся ею, даже если отошла с последнего ряда.",
         "Шашка на последнем ряду становится дамкой и продолжает серию как дамка.",
         "Короля можно съесть и победить.",
-        "Обязательный бой действует для всех шашек, кроме короля: он бьёт только по желанию.",
-        "Король под боем может уйти вместо обязательного взятия — настройка «Король уходит».",
+        "Обязательный бой действует для всех шашек, кроме короля: он бьёт только по желанию. Если бьёт только король, тихие ходы тоже доступны.",
+        "Король под боем может уйти тихим ходом, даже когда есть обязательное взятие другой шашкой, — настройка «Король уходит». Без неё он обязан участвовать в общем бою.",
         "Если застряли оба — сумерки сразу выводят в шахматы.",
     ];
     let shared = [
         "Сумерки — это смена игрового режима: игра идёт по правилам шашек, природа фигур и правила меняются вместе с ними.",
         "Сумерки длятся 1,7 секунды: ходы замирают, фигуры перетекают.",
         "Переход ждёт, пока игрок завершит серию взятий.",
-        "Смена фаз не начинается, пока в текущем режиме не решена ясная ситуация: в шашках — если можно съесть короля, в шахматах — если не отыгран шах. Сумерки ждут следующий ход.",
+        "Смена фаз не начинается, пока в шашках не решена ясная ситуация: если сторона, чей ход, может съесть короля или короли стоят вплотную, сумерки ждут следующий ход — но не дольше 4 секунд. В шахматах смена шаха не ждёт: если после переворота под шахом оказался только что ходивший король, ход передаётся ему.",
         "Держать сумерки дольше двух ходов подряд нельзя: если смена фаз всё-таки наступила, а короли стоят вплотную, тот, чей ход, забирает чужого короля.",
         "Победа: мат, съеденный король или истребление фигур.",
         "Время шахмат и шашек задаётся отдельно в настройках.",
@@ -1526,7 +1526,6 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
         "В режиме по ходам у каждого хода есть время 10–180 с; по истечении ход переходит противнику.",
         "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы.",
         "«Цепочка: максимум» — брать разрешено только самую длинную серию взятий.",
-        "Последние 5 секунд таймер ждёт, пока вы держите фигуру: ход успевает завершиться до смены игры.",
         "Компьютер думает 2–3 с и подсвечивает, какую фигуру берёт.",
         "После партии «Просмотр» показывает ходы по шагам с анимацией.",
         "При мате видны красные линии атак на короля, жёлтые линии фигур, перекрывающих выходы, и список матующих фигур.",
@@ -1534,8 +1533,8 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
     ];
 
     let draw_rules = [
-        "Король против короля: после пустого полухода каждого — ничья.",
-        "Одинокий король против короля и одной сильной фигуры: после 20 полуходов без взятий — ничья, позицию не доиграть.",
+        "Король против короля: после пустого полухода каждого — ничья (если короли не могут взять друг друга).",
+        "Одинокий король против короля и ровно одной сильной фигуры (ферзь, ладья, слон, конь; в шашках — дамка) и больше ничего: после 20 полуходов без взятий — ничья, позицию не доиграть.",
     ];
 
     let chess_col = Color32::from_rgb(232, 179, 106);
@@ -1546,6 +1545,7 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
 
     let mut job = egui::text::LayoutJob::default();
     job.wrap.max_width = width.max(200.0);
+    let classic_rules = game.nature != Nature::Hybrid;
     /// Дописывает строку в LayoutJob с увеличенным межстрочным интервалом.
     ///
     /// Так текст длинных правил дышит и читается легче, чем плотный блок.
@@ -1562,6 +1562,97 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
                 ..Default::default()
             },
         );
+    }
+    if classic_rules {
+        // Классические режимы: гибридные разделы про сумерки к ним не
+        // относятся, поэтому показываем правила выбранного режима — те же
+        // строки, что в карточке «Правила партии», с учётом настроек.
+        let (heading, col, lines, draw_lines): (&str, Color32, Vec<String>, Vec<String>) =
+            if game.nature == Nature::Chess {
+                (
+                    "КОГДА ФИГУРЫ — ШАХМАТЫ",
+                    chess_col,
+                    vec![
+                        "Мат завершает партию, пат — ничья.".to_string(),
+                        if game.promotion_choice {
+                            "Превращение пешки: игрок сам выбирает фигуру.".to_string()
+                        } else {
+                            "Превращение пешки: всегда в ферзя.".to_string()
+                        },
+                        "Рокировки и взятия на проходе нет — это упрощённые правила XV века."
+                            .to_string(),
+                        "Ничьих по ФИДЕ нет: только мёртвые позиции.".to_string(),
+                    ],
+                    draw_rules.iter().map(|s| s.to_string()).collect(),
+                )
+            } else {
+                (
+                    "КОГДА ФИГУРЫ — ШАШКИ",
+                    check_col,
+                    vec![
+                        if game.capture_forward_only {
+                            "Простые шашки идут только вперёд и бьют только вперёд.".to_string()
+                        } else {
+                            "Простые шашки идут только вперёд, бьют в любую сторону.".to_string()
+                        },
+                        match (game.mandatory_capture, game.max_chain) {
+                            (true, true) => {
+                                "Взятие обязательно; брать можно только самую длинную серию."
+                                    .to_string()
+                            }
+                            (true, false) => {
+                                "Взятие обязательно; достаточно любой серии.".to_string()
+                            }
+                            (false, _) => "Взятие не обязательно.".to_string(),
+                        },
+                        "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
+                            .to_string(),
+                        if game.no_move_loss {
+                            "Нет хода — поражение; остальные ничьи — по каноническим правилам."
+                        } else {
+                            "Нет хода — ничья; остальные ничьи — по каноническим правилам."
+                        }
+                        .to_string(),
+                    ],
+                    vec![
+                        "15 полных ходов (30 полуходов) только дамками без взятий — ничья."
+                            .to_string(),
+                        "Три дамки против одной и дамка против дамки: после 15 полных ходов без взятий — ничья."
+                            .to_string(),
+                        "Троекратное повторение позиции — ничья.".to_string(),
+                    ],
+                )
+            };
+        push_line(
+            &mut job,
+            &format!("{}\n", i18n::tr_owned(heading.to_string())),
+            14.5,
+            col,
+        );
+        for line in &lines {
+            push_line(
+                &mut job,
+                &format!("• {}\n", i18n::tr_owned(line.clone())),
+                13.5,
+                body,
+            );
+        }
+        push_line(&mut job, "\n\n", 13.5, body);
+        push_line(
+            &mut job,
+            &format!("{}\n", i18n::tr_owned("НИЧЬИ".to_string())),
+            14.5,
+            draw_col,
+        );
+        for line in &draw_lines {
+            push_line(
+                &mut job,
+                &format!("• {}\n", i18n::tr_owned(line.clone())),
+                13.5,
+                body,
+            );
+        }
+        return job;
     }
     push_line(
         &mut job,
@@ -2646,6 +2737,12 @@ impl App {
         let mandatory_capture = self.game.mandatory_capture;
         let crown_non_pawns = self.game.crown_non_pawns;
         let damka_pawn_queen = self.game.damka_pawn_queen;
+        let max_chain = self.game.max_chain;
+        let king_escape = self.game.king_escape;
+        let capture_forward_only = self.game.capture_forward_only;
+        let no_move_loss = self.game.no_move_loss;
+        let promotion_ends_chain = self.game.promotion_ends_chain;
+        let touch_move = self.game.touch_move;
         let nature = self.game.nature;
         let hide_switch_hint = self.game.hide_switch_hint;
         self.game = Game::new_nature(chess_len, nature);
@@ -2660,6 +2757,17 @@ impl App {
         self.game.mandatory_capture = mandatory_capture;
         self.game.crown_non_pawns = crown_non_pawns;
         self.game.damka_pawn_queen = damka_pawn_queen;
+        // Остальные правила тоже переживают «Новую партию»: раньше они
+        // молча сбрасывались к заводским (и «Тронул — ходи», и «Цепочка:
+        // максимум», и «Король уходит», и «Бить только вперёд», и «Нет хода»,
+        // и «Превращение завершает ход»). README обещает, что настройки не
+        // сбрасываются.
+        self.game.max_chain = max_chain;
+        self.game.king_escape = king_escape;
+        self.game.capture_forward_only = capture_forward_only;
+        self.game.no_move_loss = no_move_loss;
+        self.game.promotion_ends_chain = promotion_ends_chain;
+        self.game.touch_move = touch_move;
         self.game.seed_rng(random_seed());
         self.game.refresh_phase_timer();
         self.game.move_anim_secs = smooth;
@@ -6413,9 +6521,9 @@ impl App {
                     "Дамками становятся только пешки."
                 },
                 if g.king_escape {
-                    "Король под боем может уйти вместо обязательного взятия."
+                    "Король под боем может уйти тихим ходом, даже когда есть обязательное взятие другой шашкой."
                 } else {
-                    "Под боем король бьёт наравне со всеми — без исключений."
+                    "Если бьёт другая шашка, король под боем обязан участвовать в общем бою (но сам бить не обязан)."
                 },
                 if g.capture_forward_only {
                     "Простые шашки бьют только вперёд."
@@ -7369,7 +7477,7 @@ net_host_black={}
             let painter = &ui.painter().clone();
             let mut ly = top - off;
 group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
-        ly += 17.0;
+        ly += 21.0;
         let sound_on = sound::enabled();
         let sound_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         if button(
@@ -7680,7 +7788,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
 group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
         // Пульсация — такой же компактной галкой, как «Взятие: да»
         // и прочие переключатели в правой колонке.
-        ly += 20.0;
+        ly += 23.0;
         let pulse_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         if chip(
             ui,
@@ -7792,7 +7900,7 @@ group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
         divider(painter, x, ly, left_w, pal.text_dim);
         ly += 16.0;
 group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
-        ly += 16.0;
+        ly += 20.0;
         text(
             painter,
             Pos2::new(x, ly),
@@ -7942,7 +8050,7 @@ group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
         // Режим игры: гибрид (сумерки) или одна классическая игра.
         // Три кнопки в один ряд — переключение одним нажатием.
 group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
-        ry += 17.0;
+        ry += 21.0;
         let nature_w = (right_w - 2.0 * 6.0) / 3.0;
         for (i, nature) in [Nature::Hybrid, Nature::Chess, Nature::Checkers]
             .iter()
@@ -8005,7 +8113,7 @@ group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
         }
         ry += 36.0;
 group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.accent);
-        ry += 17.0;
+        ry += 21.0;
         // Что применимо в выбранном режиме: превращение — шахматам, правила
         // шашек — шашкам, смена фаз — только гибриду.
         let nature = self.game.nature;
@@ -8024,38 +8132,39 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             alpha(pal.text_dim, 0.75),
         );
         ry += 15.0;
-        // Три чипа в ряд: «Всегда ферзь», «Выбор фигуры» и «Пешка-дамка →
-        // ферзь». Первые два — про шахматное превращение (золотые), третий —
-        // про переход шашки → шахматы, поэтому в шашечных тонах (бирюзовый).
+        // Два чипа в ряд: циклер «Пешка → Всегда ферзь / Пешка → Выбор
+        // фигуры» и «Пешка-дамка → ферзь». Первый — про шахматное
+        // превращение (золотой), второй — про переход шашки → шахматы,
+        // поэтому в шашечных тонах (бирюзовый).
         let promo_gap = 8.0;
-        let promo_w = (right_w - promo_gap * 2.0) * 0.29;
-        let always = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(promo_w, 28.0));
-        let choose = Rect::from_min_size(
-            Pos2::new(right_x + promo_w + promo_gap, ry),
-            Vec2::new(promo_w, 28.0),
-        );
-        let damka_w = right_w - (promo_w + promo_gap) * 2.0;
+        let promo_w = (right_w - promo_gap) * 0.535;
+        let promo_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(promo_w, 28.0));
+        let promo_label = if self.game.promotion_choice {
+            i18n::tr("Пешка → Выбор фигуры")
+        } else {
+            i18n::tr("Пешка → Всегда ферзь")
+        };
+        let damka_w = right_w - promo_w - promo_gap;
         let damka_chip = Rect::from_min_size(
-            Pos2::new(right_x + (promo_w + promo_gap) * 2.0, ry),
+            Pos2::new(right_x + promo_w + promo_gap, ry),
             Vec2::new(damka_w, 28.0),
         );
         let mut check_pal = pal;
         check_pal.accent = check_acc;
         let damka_label = if self.game.damka_pawn_queen {
-            i18n::tr("Пешка-дамка: ферзь")
+            i18n::tr("Пешка-дамка → ферзь")
         } else {
-            i18n::tr("Пешка-дамка: пешка")
+            i18n::tr("Пешка-дамка → пешка")
         };
+        // Циклер превращения: клик переключает «Всегда ферзь» ↔ «Выбор
+        // фигуры»; подсвечен, когда включён выбор фигуры, — как остальные
+        // циклеры-чипы («Цепочка: …», «Дамки: …»).
         if chess_ok {
-            if chip(ui, always, i18n::tr("Всегда ферзь"), !self.game.promotion_choice, &pal) {
-                self.game.promotion_choice = false;
-            }
-            if chip(ui, choose, i18n::tr("Выбор фигуры"), self.game.promotion_choice, &pal) {
-                self.game.promotion_choice = true;
+            if chip(ui, promo_chip, promo_label, self.game.promotion_choice, &pal) {
+                self.game.promotion_choice = !self.game.promotion_choice;
             }
         } else {
-            chip_off(painter, always, i18n::tr("Всегда ферзь"), &pal);
-            chip_off(painter, choose, i18n::tr("Выбор фигуры"), &pal);
+            chip_off(painter, promo_chip, promo_label, &pal);
         }
         // Чип действует только в сумерках: в одной игре переворота нет.
         if phase_ok {
@@ -8074,11 +8183,75 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             painter,
             Pos2::new(right_x, ry),
             Align2::LEFT_TOP,
-            i18n::tr("СМЕНА ФАЗ"),
+            if phase_ok {
+                i18n::tr("СМЕНА ФАЗ")
+            } else {
+                i18n::tr("ТАЙМЕР ХОДА")
+            },
             9.0,
             alpha(pal.text_dim, 0.75),
         );
         ry += 15.0;
+        // Классические режимы: смены фаз нет, но таймер хода есть — и он
+        // не должен зависеть от того, стоит ли гибрид «по времени» или
+        // «по ходам» (раньше чип прятался внутри ветки «по ходам»).
+        if !phase_ok {
+            let timer_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+            let timer_label = if self.game.move_timer {
+                i18n::tr("Таймер хода: да")
+            } else {
+                i18n::tr("Таймер хода: нет")
+            };
+            if chip(ui, timer_chip, timer_label, self.game.move_timer, &pal) {
+                self.game.move_timer = !self.game.move_timer;
+                self.game.move_left = self.game.move_time_limit;
+            }
+            ry += 36.0;
+            text(
+                painter,
+                Pos2::new(right_x, ry),
+                Align2::LEFT_TOP,
+                i18n::tr("ВРЕМЯ ХОДА"),
+                9.0,
+                alpha(pal.text_dim, 0.75),
+            );
+            ry += 15.0;
+            if self.game.move_timer {
+                if let Some(secs) = time_slider(
+                    ui,
+                    painter,
+                    right_x,
+                    ry,
+                    right_w,
+                    self.game.move_time_limit,
+                    &pal,
+                    "move_time",
+                    game::MIN_MOVE_SECS,
+                    game::MAX_MOVE_SECS,
+                ) {
+                    self.game.set_move_time_limit(secs);
+                }
+            } else {
+                rr(
+                    painter,
+                    Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 6.0)),
+                    3.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::NONE,
+                );
+            }
+            ry += 30.0;
+            text_fit(
+                painter,
+                Pos2::new(right_x, ry),
+                i18n::tr("По истечении ход переходит противнику."),
+                right_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 24.0;
+        }
+        if phase_ok {
         let mode_w = (right_w - 8.0) * 0.5;
         let by_time_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(mode_w, 28.0));
         let by_moves_chip = Rect::from_min_size(
@@ -8362,6 +8535,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 ry += 30.0;
             }
         }
+        }
 
         // Правило сумерек: скрывать время и число ходов до смены природы.
         if self.game.nature == Nature::Hybrid {
@@ -8551,7 +8725,9 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         } else {
             i18n::tr("Нет хода: ничья")
         };
-        if checkers_ok {
+        // «Нет хода — поражение/ничья» — правило классических шашек: в
+        // сумерках нечем ходить — это пропуск хода, а не поражение.
+        if self.game.nature == Nature::Checkers {
             if chip(
                 ui,
                 nomove_chip,
@@ -8594,19 +8770,21 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 alpha(pal.text_dim, 0.95),
             );
             ry += 15.0;
-            text_fit(
-                painter,
-                Pos2::new(right_x, ry),
-                if self.game.no_move_loss {
-                    i18n::tr("Нет хода — поражение.")
-                } else {
-                    i18n::tr("Нет хода — ничья.")
-                },
-                right_w,
-                11.0,
-                alpha(pal.text_dim, 0.95),
-            );
-            ry += 15.0;
+            if self.game.nature == Nature::Checkers {
+                text_fit(
+                    painter,
+                    Pos2::new(right_x, ry),
+                    if self.game.no_move_loss {
+                        i18n::tr("Нет хода — поражение.")
+                    } else {
+                        i18n::tr("Нет хода — ничья.")
+                    },
+                    right_w,
+                    11.0,
+                    alpha(pal.text_dim, 0.95),
+                );
+                ry += 15.0;
+            }
             if phase_ok {
                 text_fit(
                     painter,
@@ -8627,9 +8805,9 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     painter,
                     Pos2::new(right_x, ry),
                     if self.game.king_escape {
-                        "Король под боем может уйти вместо обязательного взятия."
+                        "Король под боем может уйти тихим ходом, даже когда есть обязательное взятие другой шашкой."
                     } else {
-                        "Под боем король бьёт наравне со всеми — без исключений."
+                        "Если бьёт другая шашка, король под боем обязан участвовать в общем бою (но сам бить не обязан)."
                     },
                     right_w,
                     11.0,
@@ -8699,9 +8877,9 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             pal.accent = shared_acc;
         }
         group_title(painter, right_x, ry, "Код правил партии", pal.accent);
-        ry += 18.0;
+        ry += 22.0;
         // Код правил один и полный: 7 символов `XXXX-XXX`, а с чипом
-        // «Пешка-дамка: ферзь» — 9 символов `XXXX-XXXXX`. Тот же код едет
+        // «Пешка-дамка → ферзь» — 9 символов `XXXX-XXXXX`. Тот же код едет
         // в приглашении и пишется в логи, поэтому настройки восстанавливаются
         // бит в бит.
         let code = rulecode::encode(&rulecode::Rules::from_game(&self.game));
@@ -8832,7 +9010,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         divider(painter, right_x, ry, right_w, pal.text_dim);
         ry += 16.0;
 group_title(painter, right_x, ry, "Сеть", pal.accent);
-        ry += 18.0;
+        ry += 22.0;
         let net_btn = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
         let net_label = if self.net_enabled {
             "Сетевая игра: включена"
@@ -9952,7 +10130,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         }
         y = card.top() + 132.0;
 
-        let job = rules_job((card.right() - pad - x).max(200.0));
+        let job = rules_job((card.right() - pad - x).max(200.0), &self.game);
 
         let text_rect = Rect::from_min_max(
             Pos2::new(x, y),
@@ -10872,7 +11050,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             Pos2::new(card.left() + pad, card.top() + 92.0),
             Pos2::new(card.right() - pad, card.bottom() - pad),
         );
-        let job = rules_job(text_rect.width());
+        let job = rules_job(text_rect.width(), &self.game);
         let _ = painter;
         let _ = ui.scope_builder(egui::UiBuilder::new().max_rect(text_rect), |ui| {
             egui::ScrollArea::vertical()
@@ -12306,7 +12484,7 @@ fn guide_checkers_text(kind: Kind, damka: bool) -> (&'static str, &'static str) 
     if kind == Kind::King {
         return (
             "Пешка-король с кружком: выглядит как шашка, но ходит как дамка — по диагонали на любое расстояние, пока путь свободен. Потеря короля — сразу поражение, следите за ним особенно внимательно.",
-            "Бьёт как дамка: сбивает фигуру на диагонали и встаёт за ней на любое свободное поле. Короля соперника, стоящего на краю, может взять касанием — прыгать некуда.",
+            "Бьёт как дамка: сбивает фигуру на диагонали и встаёт за ней на любое свободное поле. Короля соперника берёт наступлением на его клетку — всегда, не только на краю, — или прыжком, если за королём есть свободное поле.",
         );
     }
     (
@@ -12325,7 +12503,7 @@ fn guide_text(kind: Kind, checkers: bool) -> (&'static str, &'static str) {
             ),
             Kind::King => (
                 "Король в шашечной фазе — шашка с короной, которая ходит как дамка: по всей диагонали на любое расстояние. Это его главная опасность и главное преимущество.",
-                "Бьёт как дамка — через фигуру на любое свободное поле за ней. Его самого можно взять: прыжком или касанием, если он на краю — это сразу поражение.",
+                "Бьёт как дамка — через фигуру на любое свободное поле за ней. Его самого можно взять прыжком или наступлением на его клетку (дамка и король могут так всегда) — это сразу поражение.",
             ),
             _ => (
                 "Иконка показывает вид фигуры, но правила шашечные: по диагонали на одну клетку вперёд и назад. Дамка летит по диагонали на любое расстояние.",
@@ -12752,15 +12930,17 @@ fn radial(painter: &egui::Painter, center: Pos2, radius: f32, color: Color32, st
     }
 }
 
-/// Мелкий заголовок группы настроек: разрядка и приглушённый акцент.
+/// Заголовок группы настроек: крупнее подзаголовков («ПРЕВРАЩЕНИЕ» и
+/// прочие — 9 px), прописными и акцентным цветом. Разрядка не нужна:
+/// верхний регистр и кегль 11,5 уже отличают группу от подзаголовка.
 fn group_title(painter: &egui::Painter, x: f32, y: f32, text: &str, c: Color32) {
     let s = crate::i18n::tr_owned(text.to_string()).to_uppercase();
     painter.text(
         Pos2::new(x, y),
         Align2::LEFT_TOP,
         s,
-        FontId::proportional(8.5),
-        alpha(c, 0.62),
+        FontId::proportional(11.5),
+        alpha(c, 0.9),
     );
 }
 

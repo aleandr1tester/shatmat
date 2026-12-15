@@ -1961,3 +1961,5 @@ msgstr "Trois dames contre une et dame contre dame : après 15 coups complets sa
 msgid "Троекратное повторение позиции — ничья."
 msgstr "Triple répétition de la position — nulle."
 
+msgid "Неверный код. Обновите версию"
+msgstr "Code invalide. Mettez à jour la version."

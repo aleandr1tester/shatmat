@@ -8988,7 +8988,13 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     self.rules_code_msg = rules.summary();
                 }
                 None => {
-                    self.rules_code_msg = i18n::tr("Неверный код").to_string();
+                    // Старый 7-символьный код (до 0.25.0) или код прежней
+                    // сборки 0.25.0: подсказываем обновить версию.
+                    self.rules_code_msg = if rulecode::is_old_format(&self.rules_code_input) {
+                        i18n::tr("Неверный код. Обновите версию").to_string()
+                    } else {
+                        i18n::tr("Неверный код").to_string()
+                    };
                 }
             }
         }

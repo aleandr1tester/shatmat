@@ -1961,3 +1961,5 @@ msgstr "Three checker kings against one and a checker king against a checker kin
 msgid "Троекратное повторение позиции — ничья."
 msgstr "Threefold repetition of the position — a draw."
 
+msgid "Неверный код. Обновите версию"
+msgstr "Invalid code. Update the version."

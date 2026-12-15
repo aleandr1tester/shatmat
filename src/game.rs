@@ -833,7 +833,13 @@ impl Game {
                 if p.side != side.other() {
                     continue;
                 }
-                if can_capture_at(&self.board, (f as i32, r as i32), p, king) {
+                if can_capture_at(
+                    &self.board,
+                    (f as i32, r as i32),
+                    p,
+                    king,
+                    self.capture_forward_only,
+                ) {
                     return true;
                 }
             }
@@ -866,7 +872,13 @@ impl Game {
                 if p.side != side.other() {
                     continue;
                 }
-                if can_capture_at(&self.board, (f as i32, r as i32), p, king) {
+                if can_capture_at(
+                    &self.board,
+                    (f as i32, r as i32),
+                    p,
+                    king,
+                    self.capture_forward_only,
+                ) {
                     return true;
                 }
             }
@@ -1479,14 +1491,17 @@ impl Game {
                         .map(|p| p.kind == Kind::King)
                         .unwrap_or(false)
                 };
+                let policy = ChainPolicy::of(self);
                 if self.max_chain && need > 1 {
                     forced.retain(|m| {
                         m.captured.is_none()
                             || takes_royal(m)
-                            || 1 + run_after(&self.board, *m) == need
+                            || 1 + run_after(&self.board, *m, &policy) == need
                     });
                     for mv in kings {
-                        if takes_royal(&mv) || 1 + run_after(&self.board, mv) >= need {
+                        if takes_royal(&mv)
+                            || 1 + run_after(&self.board, mv, &policy) >= need
+                        {
                             forced.push(mv);
                         }
                     }
@@ -2707,12 +2722,13 @@ impl Game {
     /// Король исключён намеренно: правило максимальной цепочки на него
     /// не распространяется, он бьёт по желанию.
     fn longest_run_from_any(&self) -> usize {
+        let policy = ChainPolicy::of(self);
         let mut best = 0;
         for r in 0..8 {
             for f in 0..8 {
                 if let Some(p) = self.board[r][f] {
                     if p.side == self.turn && p.kind != Kind::King {
-                        let run = max_capture_run(&self.board, (f, r), 0);
+                        let run = max_capture_run(&self.board, (f, r), 0, &policy);
                         if run > best {
                             best = run;
                         }
@@ -2730,7 +2746,8 @@ impl Game {
     /// несколько, все они остаются допустимыми — правило требует максимум
     /// длины, а не конкретный путь.
     fn only_longest(&self, caps: Vec<Move>, from: Square) -> Vec<Move> {
-        let need = max_capture_run(&self.board, from, 0);
+        let policy = ChainPolicy::of(self);
+        let need = max_capture_run(&self.board, from, 0, &policy);
         if need <= 1 {
             return caps;
         }
@@ -2743,7 +2760,7 @@ impl Game {
                     .and_then(|c| board_at(&self.board, c))
                     .map(|p| p.kind == Kind::King)
                     .unwrap_or(false);
-                takes_royal || 1 + run_after(&self.board, *m) == need
+                takes_royal || 1 + run_after(&self.board, *m, &policy) == need
             })
             .collect()
     }
@@ -3030,11 +3047,16 @@ fn attacked(b: &Board, sq: Square, by: Side) -> bool {
 /// Может ли фигура `p` с клетки `from` взять фигуру на `target` (шашки).
 /// Дамка и король бьют с любого расстояния по свободной диагонали,
 /// простая шашка — только через соседнюю клетку.
+///
+/// `forward_only` — правило «бить только вперёд»: простая шашка бьёт лишь в
+/// сторону своего хода (дама и король — как обычно). Тот же флаг передаётся
+/// из `Game`, поэтому угрозы королю, оценка ИИ и генерация ходов не расходятся.
 pub(crate) fn can_capture_at(
     b: &Board,
     from: (i32, i32),
     p: Piece,
     target: Square,
+    forward_only: bool,
 ) -> bool {
     let (tf, tr) = (target.0 as i32, target.1 as i32);
     let (df, dr) = (tf - from.0, tr - from.1);
@@ -3043,6 +3065,10 @@ pub(crate) fn can_capture_at(
     }
     let (sx, sy) = (df.signum(), dr.signum());
     let flyer = p.is_damka() || p.kind == Kind::King;
+    // «Бить только вперёд»: простая шашка назад не бьёт.
+    if forward_only && !flyer && sy != p.side.forward() {
+        return false;
+    }
     // Дамка и король бьют короля и наступлением на его клетку: на краю
     // доски поля приземления за ним нет, а взять его всё равно нужно.
     let step_on_king = flyer
@@ -3092,9 +3118,33 @@ fn inb_b(f: i32, r: i32) -> bool {
 /// Все взятия фигуры на клетке — для подсчёта максимальной цепочки.
 ///
 /// Дублирует логику `checker_captures_from`, но работает по «голой» доске
+/// Что влияет на длину серии взятий при расчёте по «голой» доске:
+/// «бить только вперёд» (простая шашка назад не бьёт), «дамки: все»
+/// (коронация не-пешки) и «превращение в бою завершает ход» в классических
+/// шашках (дальше серия не продолжается). Всё это — правила игры, поэтому
+/// расчёт серии обязан брать их оттуда же, откуда и генерация ходов.
+#[derive(Clone, Copy)]
+struct ChainPolicy {
+    forward_only: bool,
+    crown_non_pawns: bool,
+    stop_on_promo: bool,
+}
+
+impl ChainPolicy {
+    fn of(g: &Game) -> Self {
+        Self {
+            forward_only: g.capture_forward_only,
+            crown_non_pawns: g.crown_non_pawns,
+            // В сумерках превращение в бою серию не останавливает; в
+            // классических шашках — останавливает (если так настроено).
+            stop_on_promo: g.nature == Nature::Checkers && g.promotion_ends_chain,
+        }
+    }
+}
+
 /// `Board`, без `Game`: так считается длина серии на гипотетической доске
 /// после хода, где уже нет очереди хода и флагов партии.
-fn captures_on(b: &Board, sq: Square) -> Vec<Move> {
+fn captures_on(b: &Board, sq: Square, policy: &ChainPolicy) -> Vec<Move> {
     let Some(p) = board_at(b, sq) else {
         return Vec::new();
     };
@@ -3127,6 +3177,10 @@ fn captures_on(b: &Board, sq: Square) -> Vec<Move> {
         }
     } else {
         for (dx, dy) in DIAG {
+            // «Бить только вперёд»: простая шашка назад не бьёт.
+            if policy.forward_only && dy != p.side.forward() {
+                continue;
+            }
             let (vx, vy) = (f + dx, r + dy);
             let (lx, ly) = (f + 2 * dx, r + 2 * dy);
             if !inb_b(lx, ly) {
@@ -3142,8 +3196,17 @@ fn captures_on(b: &Board, sq: Square) -> Vec<Move> {
     out
 }
 
+/// Коронуется ли фигура этим взятием: последний ряд и «дамки: все» либо пешка.
+fn crowns_on_move(b: &Board, mv: Move, crown_non_pawns: bool) -> bool {
+    let Some(p) = board_at(b, mv.from) else {
+        return false;
+    };
+    let last = if p.side == Side::White { 7 } else { 0 };
+    mv.to.1 as usize == last && (crown_non_pawns || p.kind == Kind::Pawn)
+}
+
 /// Доска после взятия этим ходом (с коронацией на последнем ряду).
-fn board_after_capture(b: &Board, mv: Move) -> Board {
+fn board_after_capture(b: &Board, mv: Move, policy: &ChainPolicy) -> Board {
     let mut out = *b;
     let Some(mut p) = out[mv.from.1][mv.from.0].take() else {
         return out;
@@ -3151,8 +3214,7 @@ fn board_after_capture(b: &Board, mv: Move) -> Board {
     if let Some(cap) = mv.captured {
         out[cap.1][cap.0] = None;
     }
-    let last = if p.side == Side::White { 7 } else { 0 };
-    if mv.to.1 as usize == last {
+    if crowns_on_move(b, mv, policy.crown_non_pawns) {
         p.crowned = true;
     }
     out[mv.to.1][mv.to.0] = Some(p);
@@ -3160,9 +3222,15 @@ fn board_after_capture(b: &Board, mv: Move) -> Board {
 }
 
 /// Сколько ещё взятий даёт ход (без учёта самого этого взятия).
-fn run_after(b: &Board, mv: Move) -> usize {
-    let after = board_after_capture(b, mv);
-    max_capture_run(&after, mv.to, 0)
+///
+/// В классических шашках превращение в бою завершает ход — дальше серия не
+/// идёт, поэтому и считать её продолжение после короны нельзя.
+fn run_after(b: &Board, mv: Move, policy: &ChainPolicy) -> usize {
+    if policy.stop_on_promo && crowns_on_move(b, mv, policy.crown_non_pawns) {
+        return 0;
+    }
+    let after = board_after_capture(b, mv, policy);
+    max_capture_run(&after, mv.to, 0, policy)
 }
 
 /// Максимальная длина серии взятий из клетки: число взятых фигур.
@@ -3172,14 +3240,14 @@ fn run_after(b: &Board, mv: Move) -> usize {
 /// этого (на доске 32 фигуры, но каждая съедает минимум одну, а путь
 /// ограничен диагоналями). Ограничение защищает от зацикливания на битой
 /// доске, которую можно получить при разборе чужого лога.
-fn max_capture_run(b: &Board, sq: Square, depth: u8) -> usize {
+fn max_capture_run(b: &Board, sq: Square, depth: u8, policy: &ChainPolicy) -> usize {
     if depth > 12 {
         return 0;
     }
-    let caps = captures_on(b, sq);
+    let caps = captures_on(b, sq, policy);
     let mut best = 0;
     for mv in caps {
-        let run = 1 + run_after(b, mv);
+        let run = 1 + run_after(b, mv, policy);
         if run > best {
             best = run;
         }
@@ -4495,6 +4563,145 @@ mod tests {
         assert_eq!(g.pending_promotion, None, "по умолчанию без диалога");
         assert_eq!(g.piece_at((4, 7)).unwrap().kind, Kind::Queen);
         assert_eq!(g.piece_at((7, 7)).unwrap().kind, Kind::Queen);
+    }
+
+    /// «Бить только вперёд» учитывается и в генерации ходов, и в длине серии:
+    /// белая шашка c3 может взять вперёд (d4 → e5) и назад (d2 → e1 → g3).
+    /// С «Бить только вперёд» + «Цепочка: максимум» доступно только переднее
+    /// взятие; раньше расчёт серии видел и обратную цепочку из двух взятий и
+    /// отбрасывал единственный законный ход — ходов не оставалось вовсе.
+    #[test]
+    fn forward_only_respected_by_chain_length_and_moves() {
+        let mut g = test_game();
+        g.nature = Nature::Hybrid;
+        g.phase = Phase::Checkers;
+        g.board = [[None; 8]; 8];
+        g.board[0][7] = Some(Piece::new(Side::White, Kind::King)); // h1
+        g.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c3
+        g.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
+        g.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4 — вперёд
+        g.board[1][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d2 — назад
+        g.board[1][5] = Some(Piece::new(Side::Black, Kind::Pawn)); // f2 — назад
+        g.turn = Side::White;
+        g.mandatory_capture = true;
+        g.max_chain = true;
+        g.king_escape = false;
+        g.capture_forward_only = true;
+
+        let moves = g.all_moves();
+        assert_eq!(
+            moves.len(),
+            1,
+            "доступно только взятие вперёд, а не пустой список: {:?}",
+            moves
+        );
+        assert_eq!((moves[0].from, moves[0].to), ((2, 2), (4, 4)), "c3xe5 через d4");
+        assert_eq!(g.longest_run_from_any(), 1, "обратная серия из двух не в счёт");
+
+        // Без «бить только вперёд» максимум — цепочка из двух взятий назад.
+        g.capture_forward_only = false;
+        let moves = g.all_moves();
+        assert_eq!(moves.len(), 1, "по «Цепочке: максимум» остаётся длинная серия: {:?}", moves);
+        assert_eq!(
+            (moves[0].from, moves[0].to),
+            ((2, 2), (4, 0)),
+            "c3xe1 через d2 — начало серии из двух"
+        );
+        assert_eq!(g.longest_run_from_any(), 2);
+    }
+
+    /// Угрозы королю считаются с учётом «бить только вперёд»: чёрная шашка e3
+    /// может взять белого короля d4 только назад — при включённом правиле это
+    /// не угроза, и подсказка «король под ударом» не должна гореть.
+    #[test]
+    fn forward_only_respected_by_king_attack() {
+        let pos = || {
+            let mut g = test_game();
+            g.nature = Nature::Hybrid;
+            g.phase = Phase::Checkers;
+            g.board = [[None; 8]; 8];
+            g.board[3][3] = Some(Piece::new(Side::White, Kind::King)); // d4
+            g.board[7][0] = Some(Piece::new(Side::Black, Kind::King)); // a8
+            g.board[2][4] = Some(Piece::new(Side::Black, Kind::Pawn)); // e3
+            g.turn = Side::White;
+            g
+        };
+        let mut g = pos();
+        g.capture_forward_only = false;
+        assert!(g.king_under_attack(Side::White), "без правила удар назад есть");
+        g.capture_forward_only = true;
+        assert!(
+            !g.king_under_attack(Side::White),
+            "с «бить только вперёд» обратный удар — не угроза"
+        );
+
+        // То же для шахматной фазы перед переворотом.
+        let mut c = pos();
+        c.phase = Phase::Chess;
+        c.twilight_by_moves = true;
+        c.set_phase_len(Phase::Chess, 1);
+        c.capture_forward_only = false;
+        assert!(c.king_danger_after_flip(Side::White));
+        c.capture_forward_only = true;
+        assert!(!c.king_danger_after_flip(Side::White));
+    }
+
+    /// Расчёт серии в классических шашках останавливается на превращении
+    /// (как и ход в игре), а «Дамки: пешки» не коронует не-пешку.
+    #[test]
+    fn chain_length_respects_promotion_rules() {
+        // Классические шашки: белая b6 бьёт c7 и встаёт на d8 (дамка).
+        // Дальше дамка могла бы взять e7 → f6, но превращение в бою
+        // завершает ход — серия из одного взятия.
+        let mut g = test_game();
+        g.nature = Nature::Checkers;
+        g.phase = Phase::Checkers;
+        g.board = [[None; 8]; 8];
+        g.board[5][1] = Some(Piece::new(Side::White, Kind::Pawn)); // b6
+        g.board[6][2] = Some(Piece::new(Side::Black, Kind::Pawn)); // c7
+        g.board[6][4] = Some(Piece::new(Side::Black, Kind::Pawn)); // e7
+        g.turn = Side::White;
+        g.promotion_ends_chain = true;
+        assert_eq!(
+            max_capture_run(&g.board, (1, 5), 0, &ChainPolicy::of(&g)),
+            1,
+            "классика: превращение завершает серию"
+        );
+        g.promotion_ends_chain = false;
+        assert_eq!(
+            max_capture_run(&g.board, (1, 5), 0, &ChainPolicy::of(&g)),
+            2,
+            "без остановки дамка бьёт дальше"
+        );
+        g.nature = Nature::Hybrid;
+        assert_eq!(
+            max_capture_run(&g.board, (1, 5), 0, &ChainPolicy::of(&g)),
+            2,
+            "в сумерках серия продолжается"
+        );
+
+        // «Дамки: пешки»: конь (не пешка) на последнем ряду не коронуётся
+        // и дальше бьёт только как простая шашка — серия короче.
+        let mut h = test_game();
+        h.nature = Nature::Hybrid;
+        h.phase = Phase::Checkers;
+        h.board = [[None; 8]; 8];
+        h.board[5][1] = Some(Piece::new(Side::White, Kind::Knight)); // b6 — не пешка
+        h.board[6][2] = Some(Piece::new(Side::Black, Kind::Pawn)); // c7
+        h.board[5][5] = Some(Piece::new(Side::Black, Kind::Pawn)); // f6 — далеко
+        h.turn = Side::White;
+        h.crown_non_pawns = false;
+        assert_eq!(
+            max_capture_run(&h.board, (1, 5), 0, &ChainPolicy::of(&h)),
+            1,
+            "без короны конь на d8 не достаёт f6"
+        );
+        h.crown_non_pawns = true;
+        assert_eq!(
+            max_capture_run(&h.board, (1, 5), 0, &ChainPolicy::of(&h)),
+            2,
+            "дамка с d8 достаёт f6"
+        );
     }
 
     /// Правило передачи хода при перевороте не должно пропадать, если на

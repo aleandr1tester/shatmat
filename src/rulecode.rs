@@ -361,6 +361,43 @@ pub fn decode(input: &str) -> Option<Rules> {
     rules_from_bits(bits)
 }
 
+/// Похож ли введённый текст на код старого формата: 7 символов (до 0.25.0)
+/// или 9-символьный код прежней раскладки 0.25.0 (версия формата 4..15 и
+/// старое расширение: биты 35–37 = 1, биты 39–44 = 0). Нужно только для
+/// подсказки «Обновите версию»: разбор такие коды не принимает.
+pub fn is_old_format(input: &str) -> bool {
+    let mut chars = Vec::new();
+    for ch in input.chars() {
+        let up = ch.to_ascii_uppercase();
+        let up = match up {
+            'O' => '0',
+            'I' | 'L' => '1',
+            other => other,
+        };
+        match up {
+            '-' | '+' | ' ' => continue,
+            '0'..='9' | 'A'..='Z' => chars.push(up as u8),
+            _ => return false,
+        }
+    }
+    match chars.len() {
+        7 => true,
+        9 => {
+            let mut bits: u64 = 0;
+            for (i, c) in chars.iter().enumerate() {
+                let Some(pos) = ALPHABET.iter().position(|a| a == c) else {
+                    return false;
+                };
+                bits |= (pos as u64) << (i * 5);
+            }
+            let version = ((bits >> 31) & 0xF) as u8;
+            let old_ext = ((bits >> 35) & 0x7) == 1 && ((bits >> 39) & 0x3F) == 0;
+            version >= 4 && old_ext
+        }
+        _ => false,
+    }
+}
+
 /// Кодирует произвольные байты в base32 (Crockford-алфавит, без паддинга).
 ///
 /// Потоковый вариант: биты накапливаются в `u64`, как только их набирается
@@ -689,6 +726,25 @@ mod tests {
             s.push(ALPHABET[((bits >> (i * 5)) & 0x1F) as usize] as char);
         }
         s
+    }
+
+    /// Старые коды узнаются и получают подсказку «Обновите версию»:
+    /// 7 символов (до 0.25.0) и 9-символьный код прежней сборки 0.25.0.
+    #[test]
+    fn old_formats_are_recognised() {
+        // 7-символьный код старого формата.
+        assert!(is_old_format("S3HW-5RT"), "старый 7-символьный");
+        assert!(is_old_format("s3hw-5rt"), "регистр не важен");
+        // 9-символьный код предыдущей сборки 0.25.0 (из прошлого релиза):
+        // версия формата 10, расширение старого вида.
+        assert!(is_old_format("YTE3-AYM90"), "код прежней раскладки");
+        assert!(decode("YTE3-AYM90").is_none(), "и он больше не декодируется");
+        // Нынешний код — не старый.
+        let now = encode(&default_rules());
+        assert!(!is_old_format(&now), "нынешний код не старый: {now}");
+        // 8 символов — это ID игрока, не код правил.
+        assert!(!is_old_format("ABCD-1234"), "ID игрока — не старый код");
+        assert!(!is_old_format(""), "пусто");
     }
 
     /// Старый 7-символьный код — просто неверный код: другой длины,

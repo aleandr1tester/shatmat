@@ -426,7 +426,8 @@ fn eval_white(g: &Game) -> f32 {
         // это реальная защита от прыжка.
         for side in [Side::White, Side::Black] {
             if let Some(k) = g.king_sq(side) {
-                let threats = king_capturers(&g.board, k, side.other());
+                let threats =
+                    king_capturers(&g.board, k, side.other(), g.capture_forward_only);
                 let cover = blocked_landings(&g.board, k, side);
                 // Прикрытие только уменьшает штраф за реальные угрозы.
                 // Без угроз бонуса за фигуры у короля быть не должно:
@@ -462,7 +463,7 @@ fn eval_white(g: &Game) -> f32 {
         for side in [Side::White, Side::Black] {
             if let Some(k) = g.king_sq(side) {
                 let mut pen = 0.0;
-                if checker_attacked(&g.board, k, side.other()) {
+                if checker_attacked(&g.board, k, side.other(), g.capture_forward_only) {
                     pen += 12.0;
                 }
                 let back = if side == Side::White { 0.0 } else { 7.0 };
@@ -516,7 +517,12 @@ pub(crate) fn exposes_king_after_flip(g: &Game, mv: Move) -> bool {
     let mut child = g.clone();
     apply_auto(&mut child, mv);
     match child.king_sq(g.turn) {
-        Some(k) => checker_attacked(&child.board, k, g.turn.other()),
+        Some(k) => checker_attacked(
+            &child.board,
+            k,
+            g.turn.other(),
+            g.capture_forward_only,
+        ),
         None => false,
     }
 }
@@ -525,8 +531,9 @@ pub(crate) fn exposes_king_after_flip(g: &Game, mv: Move) -> bool {
 ///
 /// Перебираются все фигуры соперника и проверяется `can_capture_at` —
 /// та же функция, что использует движок правил, поэтому оценка не может
-/// разойтись с реальными правилами взятия.
-fn king_capturers(b: &Board, target: Square, by: Side) -> usize {
+/// разойтись с реальными правилами взятия. `forward_only` — правило «бить
+/// только вперёд»: без него ИИ считал бы угрозой и запрещённый обратный удар.
+fn king_capturers(b: &Board, target: Square, by: Side, forward_only: bool) -> usize {
     let mut n = 0;
     for r in 0..8 {
         for f in 0..8 {
@@ -534,7 +541,7 @@ fn king_capturers(b: &Board, target: Square, by: Side) -> usize {
             if p.side != by {
                 continue;
             }
-            if crate::game::can_capture_at(b, (f as i32, r as i32), p, target) {
+            if crate::game::can_capture_at(b, (f as i32, r as i32), p, target, forward_only) {
                 n += 1;
             }
         }
@@ -623,8 +630,13 @@ fn inb(x: i32, y: i32) -> bool {
 /// взятия, и она отставала: дамка (и король) могут взять короля наступлением
 /// на его клетку, даже когда поля приземления за ним нет (король на краю) или
 /// оно занято, а копия этого не знала.
-fn checker_attacked(b: &Board, target: (usize, usize), by: Side) -> bool {
-    king_capturers(b, target, by) > 0
+fn checker_attacked(
+    b: &Board,
+    target: (usize, usize),
+    by: Side,
+    forward_only: bool,
+) -> bool {
+    king_capturers(b, target, by, forward_only) > 0
 }
 
 /// Останется ли король ходящей стороны под ударом после этого хода.
@@ -659,7 +671,7 @@ fn move_leaves_king_attacked(g: &Game, mv: Move) -> bool {
     }
     b[mv.to.1][mv.to.0] = Some(piece);
     let king_after = if mv.from == king { mv.to } else { king };
-    checker_attacked(&b, king_after, g.turn.other())
+    checker_attacked(&b, king_after, g.turn.other(), g.capture_forward_only)
 }
 
 /// Окажутся ли короли вплотную после этого хода в гибридных шашках.
@@ -1307,6 +1319,43 @@ mod tests {
         }
     }
 
+
+    /// «Бить только вперёд» учитывается в оценке угроз королю: чёрная шашка
+    /// e3 может взять белого короля d4 только назад, и ИИ не должен считать
+    /// это угрозой (иначе он зря боится и занижает оценку).
+    #[test]
+    fn forward_only_is_respected_by_king_attacks() {
+        let mut g = hybrid_position(
+            Phase::Checkers,
+            Side::White,
+            &[("d4", "K"), ("a8", "k"), ("e3", "p"), ("a1", "P")],
+        );
+        g.capture_forward_only = true;
+        assert_eq!(
+            king_capturers(&g.board, (3, 3), Side::Black, true),
+            0,
+            "обратный удар не считается угрозой"
+        );
+        assert_eq!(
+            king_capturers(&g.board, (3, 3), Side::Black, false),
+            1,
+            "без правила угроза есть"
+        );
+        assert!(!checker_attacked(&g.board, (3, 3), Side::Black, true));
+        assert!(checker_attacked(&g.board, (3, 3), Side::Black, false));
+
+        // Ход в стороне от короля: с правилом король не «под ударом».
+        let mv = move_between(&g, "a1", "b2");
+        assert!(
+            !move_leaves_king_attacked(&g, mv),
+            "с «бить только вперёд» обратный удар не угрожает"
+        );
+        g.capture_forward_only = false;
+        assert!(
+            move_leaves_king_attacked(&g, mv),
+            "без правила король под ударом"
+        );
+    }
 
     /// Позиция перед 53… в партии 15.12 (после 52 h3-h4): шахматы, ход
     /// чёрных, часы фазы на исходе. 53…f8-b4+ — шах, но переворот случается

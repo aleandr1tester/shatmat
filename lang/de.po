@@ -1964,3 +1964,5 @@ msgstr "Drei Damen gegen eine und eine Dame gegen eine Dame: nach 15 vollen Züg
 msgid "Троекратное повторение позиции — ничья."
 msgstr "Dreimalige Wiederholung der Stellung — Remis."
 
+msgid "Неверный код. Обновите версию"
+msgstr "Ungültiger Code. Aktualisiere die Version."

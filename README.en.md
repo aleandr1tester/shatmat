@@ -285,12 +285,29 @@ are not accepted.
 
 ### Capacity
 
-Formally the payload is 31 bits (about 2.15 billion values). But that is not
-"millions of rules": the game has **dozens** of meaningful rule sets — three
-natures, three phase-change modes and small option sets (promotion, capture,
-crowning, chain, king, capture direction, no-move outcome, switch hint, the
-crowned-pawn chip). The code is not a combination space; it is a short string to
-copy, dictate and find in a log.
+The code carries **18 parameters** right now:
+- the nature — 3 values (twilight, chess, checkers);
+- 11 two-value flags: phase change by moves, random phase duration, choose a
+  piece on promotion, mandatory capture, all-pieces crowning, longest-chain-only,
+  king escapes capture, capture forward only, no move — loss, the **Crowned pawn
+  → queen** chip, hide the switch hint;
+- 6 numeric fields: phase lengths in moves (8 × 8), phase times (12 × 12),
+  auto-switch maximum (11), move time limit (35).
+
+How many combinations the code holds:
+- **valid codes** (pass every check) — **21 799 895 040** ≈ 21.8 billion
+  (3 natures × 2¹¹ flags × 8 × 8 × 12 × 12 × 11 × 35);
+- **actually different rule sets are fewer**: some fields do not apply in the
+  chosen mode. In twilight — **613 120** sets (by moves: 8 × 8 × 35 × 2⁸; fixed
+  time: 12 × 12 × 2⁸; random time: 11 × 2⁸), in classic chess — 2 (piece choice
+  on promotion), in classic checkers — 16 (mandatory capture, chain, capture
+  forward only, no move); about **613 thousand** meaningful sets in total;
+- the format itself is 45 bits = **35 184 372 088 832** values (≈ 35.2 trillion).
+  Four bits of the format version and four bits of reserve are fixed, leaving 37
+  bits of data (2³⁷ ≈ 137.4 billion if the fields had no value limits);
+- the free reserve is **4 bits** (bits 41–44): up to 4 new flags or 16 values
+  without changing the code length. When the reserve runs out — a new format
+  version and/or 10 characters (50 bits; 8 characters are the player ID).
 
 ## Custom pieces and packs
 

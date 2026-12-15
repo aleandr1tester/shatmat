@@ -1961,3 +1961,5 @@ msgstr "Üç dama bire karşı ve dama damaya karşı: 15 almasız tam hamleden 
 msgid "Троекратное повторение позиции — ничья."
 msgstr "Konumun üç kez tekrarlanması — beraberlik."
 
+msgid "Неверный код. Обновите версию"
+msgstr "Geçersiz kod. Sürümü güncelleyin."

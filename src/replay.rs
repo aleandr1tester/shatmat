@@ -673,6 +673,34 @@ fn parse_sq(s: &str) -> Option<(usize, usize)> {
 mod tests {
     use super::*;
 
+    /// Чип «Пешка-дамка: ферзь» читается из шапки лога; старый лог без
+    /// строки — «чип выключен» (тогда партия игралась по прежнему правилу).
+    #[test]
+    fn load_game_reads_damka_pawn_queen_from_header() {
+        let make = |chip_line: &str| {
+            format!(
+                "Партия «ShatMat»\n\
+                 Версия: 0.25.0\n\
+                 Режим: с компьютером (средне)\n\
+                 Время фаз: шахматы 20 с, шашки 10 с\n\
+                 Обязательное взятие: вкл\n\
+                 {chip_line}\n\
+                 Результат: победа белые — король взят\n\
+                 \n\
+                 1\tБелые\tПешка\ta2-a4\t—\tшахматы\n\
+                 2\tЧёрные\tПешка\td7-d5\t—\tшахматы\n"
+            )
+        };
+        let path = std::env::temp_dir().join("shatmat_damka_chip_log_test.txt");
+        for (line, want) in [("Пешка-дамка: ферзь", true), ("Пешка-дамка: пешка", false), ("", false)] {
+            std::fs::write(&path, make(line)).expect("временный лог");
+            let loaded = load_game(&path);
+            let _ = std::fs::remove_file(&path);
+            let game = loaded.expect("лог открывается");
+            assert_eq!(game.damka_pawn_queen, want, "строка {line:?}");
+        }
+    }
+
     /// Лог партии «по времени» тоже должен открываться в просмотре:
     /// длин фаз в ходах там нет, но фазы каждого хода записаны.
     #[test]

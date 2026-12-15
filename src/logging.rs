@@ -498,6 +498,26 @@ mod tests {
     use super::*;
     use crate::game::{Move, Phase};
 
+    /// Чип «Пешка-дамка: ферзь» попадает в шапку лога в сумерках — в обоих
+    /// состояниях; в классических режимах строки нет: правило там не действует.
+    #[test]
+    fn log_header_carries_damka_pawn_queen() {
+        let mut g = Game::new(25.0);
+        g.nature = crate::game::Nature::Hybrid;
+        g.damka_pawn_queen = true;
+        let text = format_game_log(&g, "s", "e", "с компьютером", "не завершена", 1);
+        assert!(text.contains("Пешка-дамка: ферзь\n"), "вкл: {text}");
+        g.damka_pawn_queen = false;
+        let text = format_game_log(&g, "s", "e", "с компьютером", "не завершена", 1);
+        assert!(text.contains("Пешка-дамка: пешка\n"), "выкл: {text}");
+        g.nature = crate::game::Nature::Checkers;
+        let text = format_game_log(&g, "s", "e", "с компьютером", "не завершена", 1);
+        assert!(
+            !text.contains("Пешка-дамка"),
+            "в классических шашках строки нет: {text}"
+        );
+    }
+
     #[test]
     fn log_has_times_mode_counts_and_coordinates() {
         let mut g = Game::new(25.0);

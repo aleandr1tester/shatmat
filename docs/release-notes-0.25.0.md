@@ -59,8 +59,8 @@
   Thru the Mournful Remains`.
 
 ### Проверки
-- `cargo test --release --offline`: 147 passed (2 ignored).
+- `cargo test --release --offline`: 149 passed (2 ignored).
 - `tools/check_all.py`: 0 ошибок.
 - Скриншоты и анимация сайта пересняты; UI-аудит (378 прогонов) пройден.
 
-**sha256** `D1DE715BA8E901BB9C3913D950700C7395D370A08F7C23A4F681016148B1C7F6`
+**sha256** `83CDDF190622EC9B33CBA0B5C015740654BA426A37F4792750FCE930ADDEC4FF`

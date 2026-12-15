@@ -7613,7 +7613,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
             9.0,
             alpha(pal.text_dim, 0.75),
         );
-        ly += 26.0;
+        ly += 18.0;
         if let Some(v) = volume_slider(
             ui,
             painter,
@@ -7635,7 +7635,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
             9.0,
             alpha(pal.text_dim, 0.75),
         );
-        ly += 26.0;
+        ly += 18.0;
         if let Some(v) = volume_slider(
             ui,
             painter,
@@ -7909,9 +7909,9 @@ group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
             9.0,
             alpha(pal.text_dim, 0.75),
         );
-        // Заголовок — на 26 px выше дорожки: значение встанет на его строку
+        // Заголовок — на 18 px выше дорожки: значение встанет на его строку
         // справа, а кружок ползунка не накроет ни заголовок, ни число.
-        ly += 26.0;
+        ly += 18.0;
         let label = |f: f32| {
             i18n::trf("{n} с", &[("n", &format!("{:.2}", 0.05 + f * 0.85))])
         };
@@ -8202,7 +8202,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 9.0,
                 alpha(pal.text_dim, 0.75),
             );
-            ry += 26.0;
+            ry += 18.0;
             if self.game.move_timer {
                 if let Some(secs) = time_slider(
                     ui,
@@ -8304,9 +8304,12 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 );
                 let fw = (right_w - 6.0 * 6.0) / 7.0;
                 let current = self.game.phase_len(phase);
+                // Подпись фазы отодвинута от своего ряда чисел, как заголовок
+                // «СМЕНЫ ФАЗ» от кнопок: 19 px вместо 15 — подпись не липнет
+                // к кнопкам, а между блоками «шахматы»/«шашки» остаётся воздух.
                 for (k, n) in [2u8, 3, 4, 5, 6, 7, 8].iter().enumerate() {
                     let chip_rect = Rect::from_min_size(
-                        Pos2::new(right_x + (fw + 6.0) * k as f32, ry + 15.0),
+                        Pos2::new(right_x + (fw + 6.0) * k as f32, ry + 19.0),
                         Vec2::new(fw, 28.0),
                     );
                     let label = format!("{n}");
@@ -8318,7 +8321,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                         chip_off(painter, chip_rect, &label, &pal);
                     }
                 }
-                ry += 15.0 + 26.0 + 8.0;
+                ry += 19.0 + 26.0 + 10.0;
             }
             if self.game.nature == Nature::Hybrid {
                 pal.accent = shared_acc;
@@ -8346,7 +8349,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 9.0,
                 alpha(pal.text_dim, 0.75),
             );
-            ry += 26.0;
+            ry += 18.0;
             // Время хода: в сумерках по ходам или в классических режимах с таймером.
             if phase_ok || self.game.move_timer {
                 if let Some(secs) = time_slider(
@@ -8420,7 +8423,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     9.0,
                     alpha(pal.text_dim, 0.75),
                 );
-                ry += 26.0;
+                ry += 18.0;
                 if let Some(secs) = time_slider(
                     ui,
                     painter,
@@ -8453,7 +8456,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     9.0,
                     alpha(pal.text_dim, 0.75),
                 );
-                ry += 26.0;
+                ry += 18.0;
                 if phase_ok {
                     if let Some(secs) = time_slider(
                         ui,
@@ -8491,7 +8494,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     9.0,
                     alpha(pal.text_dim, 0.75),
                 );
-                ry += 26.0;
+                ry += 18.0;
                 if phase_ok {
                     if let Some(secs) = time_slider(
                         ui,
@@ -13158,7 +13161,7 @@ fn button_gear(
 /// радиус кружка, чтобы кружок в крайних положениях не вылезал за колонку),
 /// а значение — справа на строке заголовка, над дорожкой: так кружок на
 /// правом конце не может накрыть текст. Заголовок вызывающий код рисует на
-/// 26 px выше дорожки (`y - 26.0` — та же строка).
+/// 18 px выше дорожки (`y - 18.0` — та же строка).
 ///
 /// Возвращает долю 0..1, если игрок потянул или кликнул ползунок.
 fn draw_slider(
@@ -13210,7 +13213,7 @@ fn draw_slider(
     // текст, поэтому накрыть его не может.
     text(
         painter,
-        Pos2::new(x + w, y - 26.0),
+        Pos2::new(x + w, y - 18.0),
         Align2::RIGHT_TOP,
         label(frac),
         11.5,

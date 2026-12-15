@@ -1537,9 +1537,6 @@ msgstr "in jede Richtung schlagen"
 msgid " · тронул — ходи"
 msgstr " · Berühren heißt Ziehen"
 
-msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
-msgstr "Kein Zug — Niederlage. Im Schach und in der ModeShift gilt das nicht."
-
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Dame-Regeln gelten nur im Modus Dame, nicht im Schach."
 
@@ -1898,9 +1895,6 @@ msgstr "Keine Züge — Niederlage; übrige Remis nach kanonischen Regeln."
 msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
 msgstr "Keine Züge — Remis; übrige Remis nach kanonischen Regeln."
 
-msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
-msgstr "Keine Züge — Remis. Gilt nicht im Schach oder ModeShift."
-
 
 msgid "{n} с"
 msgstr "{n} s"
@@ -1966,3 +1960,9 @@ msgstr "Dreimalige Wiederholung der Stellung — Remis."
 
 msgid "Неверный код. Обновите версию"
 msgstr "Ungültiger Code. Aktualisiere die Version."
+
+msgid "В сумерках нечем ходить — пропуск хода; застряли оба — сумерки сразу выводят в шахматы. «Нет хода — поражение» действует только в классических шашках."
+msgstr "In der Dämmerung gibt eine Seite ohne Züge den Zug weiter; stehen beide fest, bringt die Dämmerung sofort Schach. „Kein Zug — Niederlage“ gilt nur im klassischen Damespiel."
+
+msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
+msgstr "Im Schach ist kein Zug möglich — Patt (Remis), keine Niederlage."

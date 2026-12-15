@@ -8743,130 +8743,133 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         ry += 138.0;
         // Пояснения показываем только там, где опции действуют: в шахматах
         // серые переключатели шашек не должны объяснять сами себя.
+        let dim = alpha(pal.text_dim, 0.95);
         if checkers_ok {
-            text_fit(
+            // Длинные пояснения переносятся по словам и сдвигают курсор на
+            // свою высоту: раньше они рисовались одной строкой, шрифт жался
+            // до 8 px, а конец строки обрезался о край колонки.
+            wrapped_note(
                 painter,
-                Pos2::new(right_x, ry),
+                right_x,
+                &mut ry,
+                right_w,
                 if mandatory {
                     i18n::tr("Бить обязательно; серию нужно продолжать.")
                 } else {
                     i18n::tr("Можно без взятия; серию можно закончить.")
                 },
-                right_w,
-                11.0,
-                alpha(pal.text_dim, 0.95),
+                dim,
             );
-            ry += 15.0;
-            text_fit(
+            wrapped_note(
                 painter,
-                Pos2::new(right_x, ry),
+                right_x,
+                &mut ry,
+                right_w,
                 if self.game.max_chain {
                     i18n::tr("Брать можно только самую длинную серию взятий.")
                 } else {
                     i18n::tr("Достаточно любого взятия, длина серии не важна.")
                 },
-                right_w,
-                11.0,
-                alpha(pal.text_dim, 0.95),
+                dim,
             );
-            ry += 15.0;
             if self.game.nature == Nature::Checkers {
-                text_fit(
+                wrapped_note(
                     painter,
-                    Pos2::new(right_x, ry),
+                    right_x,
+                    &mut ry,
+                    right_w,
                     if self.game.no_move_loss {
                         i18n::tr("Нет хода — поражение.")
                     } else {
                         i18n::tr("Нет хода — ничья.")
                     },
-                    right_w,
-                    11.0,
-                    alpha(pal.text_dim, 0.95),
+                    dim,
                 );
-                ry += 15.0;
             }
             if phase_ok {
-                text_fit(
+                wrapped_note(
                     painter,
-                    Pos2::new(right_x, ry),
+                    right_x,
+                    &mut ry,
+                    right_w,
                     if self.game.crown_non_pawns {
                         "Дамками становятся все фигуры на последнем ряду, а не только пешки."
                     } else {
                         "Дамками становятся только пешки."
                     },
-                    right_w,
-                    11.0,
-                    alpha(pal.text_dim, 0.95),
+                    dim,
                 );
-                ry += 15.0;
             }
             if phase_ok {
-                text_fit(
+                wrapped_note(
                     painter,
-                    Pos2::new(right_x, ry),
+                    right_x,
+                    &mut ry,
+                    right_w,
                     if self.game.king_escape {
                         "Король под боем может уйти тихим ходом, даже когда есть обязательное взятие другой шашкой."
                     } else {
                         "Если бьёт другая шашка, король под боем обязан участвовать в общем бою (но сам бить не обязан)."
                     },
-                    right_w,
-                    11.0,
-                    alpha(pal.text_dim, 0.95),
+                    dim,
                 );
-                ry += 15.0;
             }
             if phase_ok {
-                text_fit(
+                wrapped_note(
                     painter,
-                    Pos2::new(right_x, ry),
+                    right_x,
+                    &mut ry,
+                    right_w,
                     if self.game.damka_pawn_queen {
                         "Пешка, ставшая дамкой, при переходе в шахматы становится ферзём."
                     } else {
                         "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
                     },
-                    right_w,
-                    11.0,
-                    alpha(pal.text_dim, 0.95),
+                    dim,
                 );
-                ry += 15.0;
             }
-            text_fit(
+            wrapped_note(
                 painter,
-                Pos2::new(right_x, ry),
+                right_x,
+                &mut ry,
+                right_w,
                 if self.game.capture_forward_only {
                     "Простые шашки бьют только вперёд — вариант классических шашек."
                 } else {
                     "Простые шашки бьют и вперёд, и назад — как в русских шашках."
                 },
-                right_w,
-                11.0,
-                alpha(pal.text_dim, 0.95),
+                dim,
             );
-            ry += 15.0;
-            text_fit(
-                painter,
-                Pos2::new(right_x, ry),
-                if self.game.no_move_loss {
-                    i18n::tr("Нечем ходить — поражение. В шахматах и сумерках это не действует.")
-                } else {
-                    i18n::tr("Нечем ходить — ничья. В шахматах и сумерках это не действует.")
-                },
-                right_w,
-                11.0,
-                alpha(pal.text_dim, 0.95),
-            );
-            ry += 15.0;
+            // Почему «Нет хода» в сумерках серое: там это не поражение.
+            if self.game.nature == Nature::Hybrid {
+                wrapped_note(
+                    painter,
+                    right_x,
+                    &mut ry,
+                    right_w,
+                    i18n::tr("В сумерках нечем ходить — пропуск хода; застряли оба — сумерки сразу выводят в шахматы. «Нет хода — поражение» действует только в классических шашках."),
+                    dim,
+                );
+            }
         } else {
-            text_fit(
+            wrapped_note(
                 painter,
-                Pos2::new(right_x, ry),
-                i18n::tr("Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."),
+                right_x,
+                &mut ry,
                 right_w,
-                11.0,
-                alpha(pal.text_dim, 0.95),
+                i18n::tr("Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."),
+                dim,
             );
-            ry += 15.0;
+            wrapped_note(
+                painter,
+                right_x,
+                &mut ry,
+                right_w,
+                i18n::tr("В шахматах нечем ходить — пат (ничья), а не поражение."),
+                dim,
+            );
         }
+
 
         {
         ry += 6.0;
@@ -12410,6 +12413,21 @@ fn wrapped_text(
     let h = galley.size().y;
     painter.galley(pos, galley, color);
     h
+}
+
+/// Пояснение с переносом по словам: рисует и сдвигает курсор `y` на высоту
+/// строки. Нужно для длинных подсказок в настройках: `text_fit` жал шрифт до
+/// 8 px и обрезал конец строки о край колонки.
+fn wrapped_note(
+    painter: &egui::Painter,
+    x: f32,
+    y: &mut f32,
+    width: f32,
+    s: &str,
+    color: Color32,
+) {
+    let h = wrapped_text(painter, Pos2::new(x, *y), width, s, 11.0, color);
+    *y += h + 3.0;
 }
 
 /// Текст в одну строку с автоподжатием под ширину: длинные переводы

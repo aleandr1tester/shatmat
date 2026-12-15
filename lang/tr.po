@@ -1534,9 +1534,6 @@ msgstr "her yöne alma"
 msgid " · тронул — ходи"
 msgstr " · dokunulan oynar"
 
-msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
-msgstr "Hamle yok — yenilgi. Satranç ve ModeShiftta geçerli değildir."
-
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Dama kuralları Dama moduna aittir, satrançta geçerli değildir."
 
@@ -1895,9 +1892,6 @@ msgstr "Hamle yok — yenilgi; diğer beraberlikler klasik kurallara göre."
 msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
 msgstr "Hamle yok — beraberlik; diğer beraberlikler klasik kurallara göre."
 
-msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
-msgstr "Hamle yok — beraberlik. Satrançta ve ModeShift'te geçerli değil."
-
 
 msgid "{n} с"
 msgstr "{n} sn"
@@ -1963,3 +1957,9 @@ msgstr "Konumun üç kez tekrarlanması — beraberlik."
 
 msgid "Неверный код. Обновите версию"
 msgstr "Geçersiz kod. Sürümü güncelleyin."
+
+msgid "В сумерках нечем ходить — пропуск хода; застряли оба — сумерки сразу выводят в шахматы. «Нет хода — поражение» действует только в классических шашках."
+msgstr "Alacakaranlıkta hamle yoksa sıra geçer; ikisi de sıkıştıysa alacakaranlık hemen satrancı getirir. «Hamle yok — yenilgi» yalnızca klasik damada geçerlidir."
+
+msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
+msgstr "Satrançta hamle kalmaması pattır (beraberlik), yenilgi değil."

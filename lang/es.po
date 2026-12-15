@@ -1534,9 +1534,6 @@ msgstr "capturar en cualquier dirección"
 msgid " · тронул — ходи"
 msgstr " · tocar es mover"
 
-msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
-msgstr "Sin jugada — derrota. En ajedrez y ModeShift no se aplica."
-
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Las reglas de damas son del modo Damas, no del ajedrez."
 
@@ -1895,9 +1892,6 @@ msgstr "Sin jugadas — derrota; las demás tablas, según las reglas clásicas.
 msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
 msgstr "Sin jugadas — tablas; las demás tablas, según las reglas clásicas."
 
-msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
-msgstr "Sin jugadas — tablas. No se aplica en ajedrez ni en ModeShift."
-
 
 msgid "{n} с"
 msgstr "{n} s"
@@ -1963,3 +1957,9 @@ msgstr "Triple repetición de la posición — tablas."
 
 msgid "Неверный код. Обновите версию"
 msgstr "Código no válido. Actualiza la versión."
+
+msgid "В сумерках нечем ходить — пропуск хода; застряли оба — сумерки сразу выводят в шахматы. «Нет хода — поражение» действует только в классических шашках."
+msgstr "En el crepúsculo, sin jugadas, el turno pasa; si ambos están atascados, el crepúsculo trae el ajedrez. «Sin jugadas — derrota» solo vale en las damas clásicas."
+
+msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
+msgstr "En ajedrez, quedarse sin jugadas es ahogado (tablas), no derrota."

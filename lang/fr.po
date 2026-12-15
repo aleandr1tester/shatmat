@@ -1534,9 +1534,6 @@ msgstr "prise dans toutes les directions"
 msgid " · тронул — ходи"
 msgstr " · toucher c'est jouer"
 
-msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
-msgstr "Pas de coup — défaite. Cela ne s'applique pas aux échecs et au ModeShift."
-
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Les règles de dames concernent le mode Dames, pas les échecs."
 
@@ -1895,9 +1892,6 @@ msgstr "Aucun coup — défaite ; les autres nulles suivent les règles classiqu
 msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
 msgstr "Aucun coup — nulle ; les autres nulles suivent les règles classiques."
 
-msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
-msgstr "Aucun coup — nulle. Ne s'applique pas aux échecs ni à ModeShift."
-
 
 msgid "{n} с"
 msgstr "{n} s"
@@ -1963,3 +1957,9 @@ msgstr "Triple répétition de la position — nulle."
 
 msgid "Неверный код. Обновите версию"
 msgstr "Code invalide. Mettez à jour la version."
+
+msgid "В сумерках нечем ходить — пропуск хода; застряли оба — сумерки сразу выводят в шахматы. «Нет хода — поражение» действует только в классических шашках."
+msgstr "Au crépuscule, sans coup, le trait passe ; si les deux sont bloqués, le crépuscule amène les échecs. « Aucun coup — défaite » ne vaut qu'aux dames classiques."
+
+msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
+msgstr "Aux échecs, ne plus avoir de coup est un pat (nulle), pas une défaite."

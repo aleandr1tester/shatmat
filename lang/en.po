@@ -1534,9 +1534,6 @@ msgstr "capture any direction"
 msgid " · тронул — ходи"
 msgstr " · touch-move"
 
-msgid "Нечем ходить — поражение. В шахматах и сумерках это не действует."
-msgstr "No move means a loss. This does not apply in chess and ModeShift."
-
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Checkers rules belong to the Checkers mode and do not apply in chess."
 
@@ -1895,9 +1892,6 @@ msgstr "No moves — loss; other draws follow the canonical rules."
 msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
 msgstr "No moves — draw; other draws follow the canonical rules."
 
-msgid "Нечем ходить — ничья. В шахматах и сумерках это не действует."
-msgstr "No moves — draw. It does not apply in chess or ModeShift."
-
 
 msgid "{n} с"
 msgstr "{n} s"
@@ -1963,3 +1957,9 @@ msgstr "Threefold repetition of the position — a draw."
 
 msgid "Неверный код. Обновите версию"
 msgstr "Invalid code. Update the version."
+
+msgid "В сумерках нечем ходить — пропуск хода; застряли оба — сумерки сразу выводят в шахматы. «Нет хода — поражение» действует только в классических шашках."
+msgstr "In twilight a side with no moves simply passes the turn; if both are stuck, twilight immediately brings chess. "No move — loss" applies only in classic checkers."
+
+msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
+msgstr "In chess, having no move is stalemate (a draw), not a loss."

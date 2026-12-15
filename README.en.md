@@ -315,12 +315,14 @@ can be disabled in the **Mate · trajectories** setting.
   Before its move it pauses for 2–3 seconds and highlights the piece it is
   going to capture (a red ring and a line from its piece). While the computer
   is moving, the phase timer is stopped; twilight waits for its move to finish.
+  It searches for its move in a separate thread: checkers search can be heavy
+  and take seconds, but the window, clocks and animation never freeze.
   In checkers the computer is careful with the king: it does not put it under
   attack if there is a safe move, and it values the loss of the king very
   highly. Difficulty is chosen there as well: **easy** (moves almost
   randomly), **medium** (looks two half-moves ahead) and **hard** (three, with
-  pruning). The computer thinks for half a second and respects all phase
-  rules, including mandatory captures and jump chains.
+  pruning). The computer respects all phase rules, including mandatory
+  captures and jump chains.
 - **Over the network** — hidden until **Network game** is enabled in the
   settings. The game itself becomes the server: port 47771 opens
   automatically, nothing to configure. Players in the same local network find

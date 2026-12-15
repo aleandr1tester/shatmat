@@ -1705,6 +1705,14 @@ pub struct App {
     ai_preview_phase: Option<Phase>,
     /// true — сумерки уже были: компьютер ждёт не меньше 3 с перед ходом.
     ai_after_twilight: bool,
+    /// Канал фонового поиска хода: (ход, зерно, отпечаток позиции, код
+    /// правил, сложность). Поиск идёт в отдельном потоке, чтобы окно и
+    /// анимация не замирали на время расчёта.
+    ai_rx: Option<
+        std::sync::mpsc::Receiver<(Option<Move>, u64, u64, String, u8)>,
+    >,
+    /// Пауза после ответа «ходов нет», чтобы не запускать поиск каждый кадр.
+    ai_retry: f32,
     /// Демонстрационная партия ИИ против ИИ на стартовом экране.
     demo: Game,
     demo_seed: u64,
@@ -2053,6 +2061,8 @@ impl App {
             ai_preview: None,
             ai_preview_phase: None,
             ai_after_twilight: false,
+            ai_rx: None,
+            ai_retry: 0.0,
             demo: if demo.as_deref() == Some("lobby") {
                 lobby_demo_preset(16)
             } else {
@@ -2655,6 +2665,8 @@ impl App {
         self.ai_preview = None;
         self.ai_preview_phase = None;
         self.ai_after_twilight = false;
+        self.ai_rx = None;
+        self.ai_retry = 0.0;
         self.review = false;
         self.review_saved = None;
         self.review_return = None;
@@ -2796,18 +2808,24 @@ impl App {
 
     /// Компьютер играет чёрными: 2–3 секунды показывает цель, затем ходит.
     /// После сумерек пауза не меньше 3 секунд.
+    ///
+    /// Поиск хода идёт в отдельном потоке. На длинных шашечных позициях он
+    /// занимает секунды; если считать его прямо в кадре, окно замирает —
+    /// ход игрока «зависает» и анимация начинается только после расчёта.
     fn update_ai(&mut self, dt: f32) {
         // Пока листаем итоговую партию, компьютер не должен ходить.
         if self.final_ply.is_some() {
             return;
         }
         if !self.started {
+            self.ai_stop_search();
             self.ai_preview = None;
             self.ai_preview_phase = None;
             self.ai_wait = 0.6;
             return;
         }
         if self.mode != Mode::Computer {
+            self.ai_stop_search();
             self.ai_preview = None;
             self.ai_preview_phase = None;
             self.ai_wait = 0.6;
@@ -2817,6 +2835,7 @@ impl App {
             // Сумерки: прежний выбор компьютера больше не годится,
             // а на ход после смены игры ему нужно не меньше 3 секунд.
             self.ai_after_twilight = true;
+            self.ai_stop_search();
             self.ai_preview = None;
             self.ai_preview_phase = None;
             self.ai_wait = 0.0;
@@ -2832,6 +2851,7 @@ impl App {
             return;
         }
         if self.game.turn != Side::Black {
+            self.ai_stop_search();
             self.ai_preview = None;
             self.ai_preview_phase = None;
             self.ai_wait = 0.6;
@@ -2840,28 +2860,74 @@ impl App {
         if self.ai_preview.is_some() && self.ai_preview_phase != Some(self.game.phase) {
             // Пока компьютер «думал», сумерки успели сменить фазу.
             // Старый ход по правилам другой игры больше не годится.
+            self.ai_stop_search();
             self.ai_preview = None;
             self.ai_preview_phase = None;
             self.ai_wait = 0.35;
             return;
         }
-        if self.ai_preview.is_none() {
-            let mut seed = self.ai_seed;
-            let chosen = ai::best_move(&self.game, self.difficulty, &mut seed);
-            self.ai_seed = seed;
-            if let Some(mv) = chosen {
-                self.ai_preview = Some(mv);
-                self.ai_preview_phase = Some(self.game.phase);
-                let frac = (seed % 1000) as f32 / 1000.0;
-                self.ai_wait = if self.ai_after_twilight {
-                    // После сумерек — пауза не меньше 3 секунд.
-                    3.0 + frac
-                } else {
-                    2.0 + frac
-                };
-            } else {
-                self.ai_wait = 0.6;
+        if self.ai_retry > 0.0 {
+            // Поиск не нашёл хода (ходов нет): не запускаем его каждый кадр.
+            self.ai_retry = (self.ai_retry - dt).max(0.0);
+            return;
+        }
+        // Фоновый поиск: забираем готовый ход, когда поток его посчитал.
+        if let Some(rx) = &self.ai_rx {
+            match rx.try_recv() {
+                Ok((mv, seed, pos_hash, rules_code, difficulty)) => {
+                    self.ai_rx = None;
+                    self.ai_seed = seed;
+                    // Позиция или правила могли измениться, пока считали:
+                    // такой ход уже не про эту партию — отбрасываем.
+                    let fresh = difficulty == self.difficulty as u8
+                        && pos_hash == net::position_hash(&self.game)
+                        && rules_code
+                            == rulecode::encode(&rulecode::Rules::from_game(&self.game));
+                    if fresh {
+                        if let Some(mv) = mv {
+                            self.ai_preview = Some(mv);
+                            self.ai_preview_phase = Some(self.game.phase);
+                            let frac = (seed % 1000) as f32 / 1000.0;
+                            self.ai_wait = if self.ai_after_twilight {
+                                // После сумерек — пауза не меньше 3 секунд.
+                                3.0 + frac
+                            } else {
+                                2.0 + frac
+                            };
+                        } else {
+                            self.ai_retry = 0.6;
+                            return;
+                        }
+                    }
+                    // Устаревший результат отброшен — ниже запустится новый поиск.
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    // Поток ещё считает: кадр не ждёт, анимация и часы идут.
+                    return;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.ai_rx = None;
+                    self.ai_retry = 0.3;
+                    return;
+                }
             }
+        }
+        if self.ai_preview.is_none() {
+            // Считаем в фоне, как демонстрация на стартовом экране: кадр
+            // не замирает на время расчёта.
+            let mut g = self.game.clone();
+            g.trim_for_search();
+            let mut seed = self.ai_seed;
+            let difficulty = self.difficulty;
+            let pos_hash = net::position_hash(&self.game);
+            let rules_code = rulecode::encode(&rulecode::Rules::from_game(&self.game));
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let mv = ai::best_move(&g, difficulty, &mut seed);
+                let _ = tx.send((mv, seed, pos_hash, rules_code, difficulty as u8));
+            });
+            self.ai_rx = Some(rx);
+            return;
         }
         self.ai_wait -= dt;
         if self.ai_wait > 0.0 {
@@ -2887,6 +2953,12 @@ impl App {
         } else {
             self.ai_wait = 0.6;
         }
+    }
+
+    /// Сбрасывает фоновый поиск хода компьютера.
+    fn ai_stop_search(&mut self) {
+        self.ai_rx = None;
+        self.ai_retry = 0.0;
     }
 
     // ------------------------- сеть -------------------------
@@ -6086,10 +6158,18 @@ impl App {
         );
         if chip(ui, hot, "вдвоём", self.mode == Mode::Hotseat, &cur) {
             self.mode = Mode::Hotseat;
+            self.ai_rx = None;
+            self.ai_retry = 0.0;
+            self.ai_preview = None;
+            self.ai_preview_phase = None;
         }
         if chip(ui, comp, "с компьютером", self.mode == Mode::Computer, &cur) {
             self.mode = Mode::Computer;
             self.ai_wait = 0.5;
+            self.ai_rx = None;
+            self.ai_retry = 0.0;
+            self.ai_preview = None;
+            self.ai_preview_phase = None;
         }
         if self.net_enabled {
             let net_chip = Rect::from_min_size(

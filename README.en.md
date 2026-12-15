@@ -261,6 +261,18 @@ itself, bits 39–44 are reserved for future rules and must be zero. With the
 chip off the code is the old 7-character one — old builds understand it. With
 the chip on it is 9 characters: old builds reject it (wrong length).
 
+Why one flag cost +2 characters. A character is 5 bits, and 7 characters
+(35 bits) are fully used; adding even one bit needs another character. 8
+characters are already the player ID (`XXXX-XXXX`, 40 random bits), and in the
+code input field it must not be confused with a rules code, so the next free
+size is 9 characters (45 bits). Of the 10 extension bits, 3 are the extension
+version, 1 is the chip itself and 6 are reserved for future rules: the next
+such chip will not change the code length again. Squeezing the old fields was
+not an option: the meaning of the old bits would change and every previous
+code would stop decoding. The first 7 characters of the 9-character code are
+exactly the old code: chip off — the old 7-character code, chip on — the same
+plus 2 characters.
+
 There are no free bits in the 31-bit payload. The **"Hide the switch hint"**
 rule (`hide_switch_hint`) uses spare value 15 in a field that is unused in
 that mode: the chess phase time in "by moves" and "random" modes, and the

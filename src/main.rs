@@ -1709,8 +1709,9 @@ fn rules_job(width: f32, game: &Game) -> egui::text::LayoutJob {
     }
     if game.go_traps && game.nature == Nature::Hybrid {
         let go_rules = [
-            "Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2).",
-            "В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек.",
+            "Ловушки: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2).",
+            "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника.",
+            "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек.",
         ];
         for line in go_rules {
             push_line(
@@ -1897,6 +1898,8 @@ pub struct App {
     review_ply: usize,
     /// Прокрутка журнала ходов в панели (0 — верх).
     panel_scroll: f32,
+    /// Прокрутка памятки правил в карточке (когда строк больше, чем влезает).
+    rules_scroll: f32,
     /// Сколько ходов было на прошлом кадре: новый ход прокручивает к концу.
     panel_seen_moves: usize,
     /// Клик по ходу после партии: полуход, с которого открыть разбор.
@@ -2243,6 +2246,7 @@ impl App {
             review_side_stats: String::new(),
             review_ply: 0,
             panel_scroll: 0.0,
+            rules_scroll: 0.0,
             panel_seen_moves: 0,
             panel_jump: None,
             final_saved: None,
@@ -2764,53 +2768,16 @@ impl App {
         self.finalize_log("прервана (новая партия)");
         self.win_sound_played = false;
         let smooth = self.game.move_anim_secs;
-        let promotion_choice = self.game.promotion_choice;
         let chess_len = self.game.chess_len;
-        let checkers_len = self.game.checkers_len;
-        let auto_phase = self.game.auto_phase;
-        let auto_max = self.game.auto_max;
-        let twilight_by_moves = self.game.twilight_by_moves;
-        let move_time_limit = self.game.move_time_limit;
-        let move_timer = self.game.move_timer;
-        let mandatory_capture = self.game.mandatory_capture;
-        let crown_non_pawns = self.game.crown_non_pawns;
-        let damka_pawn_queen = self.game.damka_pawn_queen;
-        let max_chain = self.game.max_chain;
-        let king_escape = self.game.king_escape;
-        let capture_forward_only = self.game.capture_forward_only;
-        let no_move_loss = self.game.no_move_loss;
-        let promotion_ends_chain = self.game.promotion_ends_chain;
-        let go_traps = self.game.go_traps;
         let nature = self.game.nature;
-        let hide_switch_hint = self.game.hide_switch_hint;
-        self.game = Game::new_nature(chess_len, nature);
-        self.game.hide_switch_hint = hide_switch_hint;
-        self.game.checkers_len = checkers_len;
-        self.game.auto_phase = auto_phase;
-        self.game.auto_max = auto_max;
-        self.game.twilight_by_moves = twilight_by_moves;
-        self.game.move_time_limit = move_time_limit;
-        self.game.move_left = move_time_limit;
-        self.game.move_timer = move_timer;
-        self.game.mandatory_capture = mandatory_capture;
-        self.game.crown_non_pawns = crown_non_pawns;
-        self.game.damka_pawn_queen = damka_pawn_queen;
-        // Остальные правила тоже переживают «Новую партию»: раньше они
-        // молча сбрасывались к заводским («Цепочка: максимум», «Король
-        // уходит», «Бить только вперёд», «Нет хода», «Превращение завершает
-        // ход», «Ловушки го»). README обещает, что настройки не сбрасываются.
-        self.game.max_chain = max_chain;
-        self.game.king_escape = king_escape;
-        self.game.capture_forward_only = capture_forward_only;
-        self.game.no_move_loss = no_move_loss;
-        self.game.promotion_ends_chain = promotion_ends_chain;
-        // «Ловушки го» — правила партии, а не только настройка: переживают
-        // «Новую партию», как и остальные флаги (и входят в код правил).
-        self.game.go_traps = go_traps;
+        // Правила переносим целиком (`carry_rules`): «Новая партия» не сбрасывает
+        // настройки. Раньше поля перечислялись поштучно, и длины фаз «по ходам»
+        // (`chess_moves`/`checkers_moves`) терялись — партия начиналась с 6/4.
+        let old = std::mem::replace(&mut self.game, Game::new_nature(chess_len, nature));
+        carry_rules(&old, &mut self.game);
         self.game.seed_rng(random_seed());
         self.game.refresh_phase_timer();
         self.game.move_anim_secs = smooth;
-        self.game.promotion_choice = promotion_choice;
         self.ai_wait = 0.6;
         self.rules_open = !self.started;
         self.ai_preview = None;
@@ -3996,7 +3963,7 @@ impl App {
         let mut prev_phase: Option<Phase> = None;
         for (i, r) in saved.history.iter().enumerate() {
             let mv = if r.from == r.to {
-                // Ход-камень «Ловушек го»: «камень d5».
+                // Ход-камень «Ловушек»: «камень d5».
                 format!("{} {}", i18n::tr("камень"), game::sq_name(r.from))
             } else {
                 let sep = if r.captured.is_some() { "x" } else { "-" };
@@ -4179,7 +4146,7 @@ impl App {
         if self.mode == Mode::Network && self.net_side != Some(self.game.turn) {
             return;
         }
-        // «Ловушки го»: клик по пересечению ставит камень. Если выбрана
+        // «Ловушки»: клик по пересечению ставит камень. Если выбрана
         // фигура и клик пришёлся на клетку-цель её хода — это ход, как
         // обычно; иначе клик у пересечения — камень (постановка камня
         // фигуру не «трогает» и выбор снимает).
@@ -4196,7 +4163,12 @@ impl App {
                 .unwrap_or(false);
             if !legal_target {
                 if let Some(v) = layout.go_vertex_at(pos) {
-                    if self.game.stone_at(v).is_none() {
+                    if traps::stone_placeable(
+                        &self.game.board,
+                        &self.game.go_stones,
+                        self.game.turn,
+                        v,
+                    ) {
                         let before = self.game.last_move;
                         let mark = self.sound_mark();
                         let sq = traps::vertex_sq(v);
@@ -4495,7 +4467,7 @@ impl App {
         tex
     }
 
-    /// Камни «Ловушек го» (прототип): линии мин, камни на пересечениях,
+    /// Камни «Ловушек» (прототип): линии мин, камни на пересечениях,
     /// кольца угроз и точки постановки. Точки показываются, только когда
     /// камень сейчас — законный ход (шашечная фаза, пул не пуст, бой не
     /// обязателен) и никакая фигура не выбрана: при выбранной фигуре клики
@@ -4581,8 +4553,12 @@ impl App {
                 }
                 let enemy = p.side.other();
                 let threat = if g.traps_active() {
+                    // Угроза реальна, если мину можно замкнуть (угол не в толпе
+                    // и не на стартовом поле) и фигура уже выходила со старта.
                     g.go_pool[traps::side_idx(enemy)] > 0
-                        && traps::half_threat(&g.go_stones, enemy, (f, r))
+                        && !g.is_fresh(p.side, (f, r))
+                        && traps::completing_vertex(&g.board, &g.go_stones, enemy, (f, r))
+                            .is_some()
                 } else {
                     !traps::mines_on(&g.go_stones, enemy, (f, r)).is_empty()
                 };
@@ -4606,10 +4582,16 @@ impl App {
         // законный ход и ничего не выбрано.
         if g.can_place_stone() && g.selected.is_none() {
             let hover_pos = ctx.input(|i| i.pointer.hover_pos());
-            let hover_v = hover_pos.and_then(|p| layout.go_vertex_at(p));
+            let hover_v = hover_pos
+                .and_then(|p| layout.go_vertex_at(p))
+                .filter(|v| traps::stone_placeable(&g.board, &g.go_stones, g.turn, *v));
             let occ = traps::occupied(&g.go_stones);
             for v in 0..traps::VERTICES {
                 if occ & (1u64 << v) != 0 {
+                    continue;
+                }
+                // Камень ставится не в толпе и не на стартовом поле противника.
+                if !traps::stone_placeable(&g.board, &g.go_stones, g.turn, v) {
                     continue;
                 }
                 let c = vpos(v);
@@ -5040,7 +5022,7 @@ impl App {
             }
         }
 
-        // «Ловушки го»: камни, мины, кольца угроз и точки постановки —
+        // «Ловушки»: камни, мины, кольца угроз и точки постановки —
         // поверх фигур: камни маленькие и лежат на углах клеток, силуэты
         // фигур не закрывают.
         if g.go_traps && g.nature == Nature::Hybrid {
@@ -6614,7 +6596,7 @@ impl App {
             alpha(cur.text_dim, 0.95),
         );
         y += 24.0;
-        // «Ловушки го»: сколько камней в руке у каждой стороны.
+        // «Ловушки»: сколько камней в руке у каждой стороны.
         if g.go_traps && g.nature == Nature::Hybrid {
             let stones = i18n::trf(
                 "Ловушки в руке: белые {w} · чёрные {b}",
@@ -6780,19 +6762,27 @@ impl App {
                 },
             ];
             if g.go_traps {
-                lines.push("Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2).");
-                lines.push("В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек.");
+                lines.push("Ловушки: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2).");
+                lines.push("Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника.");
+                lines.push("Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек.");
             }
             lines.iter().map(|l| i18n::tr(l).to_string()).collect()
         };
-        let hybrid_rules_h = if rules_open && !classic_mode {
+        // Памятка правил: компактный кегль и ограниченная высота с прокруткой,
+        // чтобы раскрытая карточка не съедала место у подсказок и журнала.
+        const RULES_FONT: f32 = 10.0;
+        const RULES_GAP: f32 = 1.5;
+        const RULES_CAP: f32 = 84.0;
+        const RULES_TOP: f32 = 66.0;
+        let hybrid_rules_full_h = if rules_open && !classic_mode {
             hybrid_rules
                 .iter()
-                .map(|line| wrapped_height(painter, setup_w, line, 11.0) + 3.0)
+                .map(|line| wrapped_height(painter, setup_w, line, RULES_FONT) + RULES_GAP)
                 .sum::<f32>()
         } else {
             0.0
         };
+        let hybrid_rules_h = hybrid_rules_full_h.min(RULES_CAP);
         let setup_h = if classic_mode {
             if rules_open {
                 // Высота с запасом на перенос строк: шрифт не сжимаем.
@@ -6805,7 +6795,7 @@ impl App {
             // меняется природа: по ходам, случайно или по фиксированному
             // таймеру. Раньше в двух последних режимах карточки не было.
             if rules_open {
-                78.0 + hybrid_rules_h + 10.0
+                RULES_TOP + hybrid_rules_h + 8.0
             } else {
                 38.0
             }
@@ -6989,7 +6979,7 @@ impl App {
                 alpha(cur.text_dim, 0.72),
                 w,
             );
-            let tip_y = log_top + hint_h + 6.0;
+            let tip_y = log_top + hint_h + 4.0;
             if tip_y + galley.size().y <= log_bottom {
                 painter.galley(Pos2::new(x, tip_y), galley, Color32::WHITE);
             }
@@ -7101,7 +7091,7 @@ impl App {
                     if g.twilight_by_moves {
                         text_fit(
                             painter,
-                            Pos2::new(x + setup_pad, setup_top + 38.0),
+                            Pos2::new(x + setup_pad, setup_top + 34.0),
                             &i18n::trf(
                                 "Полных ходов в фазе: шахматы — {c}, шашки — {s}.",
                                 &[
@@ -7112,19 +7102,11 @@ impl App {
                             setup_w,11.0,
                             alpha(cur.text_dim, 0.9),
                         );
-                        text_fit(
-                            painter,
-                            Pos2::new(x + setup_pad, setup_top + 54.0),
-                            "Оба знают, сколько ходов осталось до смены природы.",
-                            setup_w,
-                            10.5,
-                            alpha(cur.text_dim, 0.9),
-                        );
                     } else if g.auto_phase {
                         // Автосмена: интервал случайный, длину ходов знать нельзя.
                         text_fit(
                             painter,
-                            Pos2::new(x + setup_pad, setup_top + 38.0),
+                            Pos2::new(x + setup_pad, setup_top + 34.0),
                             &i18n::trf(
                                 "Случайно: 10–{max} с",
                                 &[("max", &format!("{:.0}", g.auto_max))],
@@ -7134,7 +7116,7 @@ impl App {
                         );
                         text_fit(
                             painter,
-                            Pos2::new(x + setup_pad, setup_top + 54.0),
+                            Pos2::new(x + setup_pad, setup_top + 48.0),
                             "Следующий интервал будет другим",
                             setup_w,11.0,
                             alpha(cur.text_dim, 0.85),
@@ -7143,7 +7125,7 @@ impl App {
                         // Фиксированное время: длины фаз из настроек.
                         text_fit(
                             painter,
-                            Pos2::new(x + setup_pad, setup_top + 38.0),
+                            Pos2::new(x + setup_pad, setup_top + 34.0),
                             &i18n::trf(
                                 "Сейчас: шахматы {chess} с · шашки {checkers} с",
                                 &[
@@ -7156,23 +7138,54 @@ impl App {
                         );
                         text_fit(
                             painter,
-                            Pos2::new(x + setup_pad, setup_top + 54.0),
+                            Pos2::new(x + setup_pad, setup_top + 48.0),
                             "Смена фазы по общему таймеру.",
                             setup_w,11.0,
                             alpha(cur.text_dim, 0.85),
                         );
                     }
-                    // Подробная памятка: переносим по словам, не ужимая шрифт.
-                    let mut ly = setup_top + 78.0;
+                    // Подробная памятка: компактно, с переносом по словам и
+                    // прокруткой, если строк больше, чем помещается.
+                    let rules_top = setup_top + RULES_TOP;
+                    let rules_rect = Rect::from_min_size(
+                        Pos2::new(x + setup_pad, rules_top),
+                        Vec2::new(setup_w, hybrid_rules_h),
+                    );
+                    let max_off = (hybrid_rules_full_h - hybrid_rules_h).max(0.0);
+                    if let Some(m) = ui.input(|i| i.pointer.latest_pos()) {
+                        if rules_rect.contains(m) && max_off > 0.5 {
+                            let wheel = ui.input(|i| i.raw_scroll_delta.y);
+                            self.rules_scroll = (self.rules_scroll - wheel).clamp(0.0, max_off);
+                        }
+                    }
+                    self.rules_scroll = self.rules_scroll.clamp(0.0, max_off);
+                    let clip = painter.with_clip_rect(rules_rect);
+                    let mut ly = rules_top - self.rules_scroll;
                     for line in &hybrid_rules {
                         let h = wrapped_text(
-                            painter,
+                            &clip,
                             Pos2::new(x + setup_pad, ly),
                             setup_w,
-                            line,11.0,
+                            line, RULES_FONT,
                             alpha(cur.text_dim, 0.9),
                         );
-                        ly += h + 3.0;
+                        ly += h + RULES_GAP;
+                    }
+                    // Тонкий ползунок: видно, что памятка длиннее карточки.
+                    if max_off > 0.5 {
+                        let bar = Rect::from_min_size(
+                            Pos2::new(x + setup_pad + setup_w - 3.0, rules_top),
+                            Vec2::new(3.0, hybrid_rules_h),
+                        );
+                        painter.rect_filled(bar, 1.5, alpha(Color32::WHITE, 0.06));
+                        let frac = (hybrid_rules_h / hybrid_rules_full_h).clamp(0.08, 1.0);
+                        let top = rules_top
+                            + (self.rules_scroll / max_off) * (hybrid_rules_h * (1.0 - frac));
+                        let knob = Rect::from_min_size(
+                            Pos2::new(bar.left(), top),
+                            Vec2::new(3.0, hybrid_rules_h * frac),
+                        );
+                        painter.rect_filled(knob, 1.5, alpha(Color32::WHITE, 0.28));
                     }
                 }
             }
@@ -7180,6 +7193,7 @@ impl App {
         } // setup_h > 0
         if toggle_rules {
             self.rules_open = !self.rules_open;
+            self.rules_scroll = 0.0;
         }
         // Идёт партия и в журнал записан новый ход — сводка снова сворачивается,
         // чтобы не занимать место у журнала. Раскрыть можно ссылкой.
@@ -7189,6 +7203,7 @@ impl App {
             && g.log.len() > self.rules_seen_log
         {
             self.rules_open = false;
+            self.rules_scroll = 0.0;
         }
         self.rules_seen_log = g.log.len();
         // --- взаимодействие ---
@@ -8398,14 +8413,14 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             chip_off(painter, damka_chip, damka_label, &pal);
         }
         ry += 36.0;
-        // «Ловушки го» — расширение «Сумерек» (прототип): только в сумерках,
+        // «Ловушки» — расширение «Сумерек» (прототип): только в сумерках,
         // в классических режимах серое. Стоит рядом с сумеречными правилами
         // («Пешка-дамка», «Король уходит»), а не в конце списка.
         let go_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
         let go_label = if self.game.go_traps {
-            i18n::tr("Ловушки го: вкл")
+            i18n::tr("Ловушки вкл")
         } else {
-            i18n::tr("Ловушки го: выкл")
+            i18n::tr("Ловушки выкл")
         };
         if phase_ok {
             if chip(ui, go_chip, go_label, self.game.go_traps, &check_pal) {
@@ -9094,14 +9109,14 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     dim,
                 );
             }
-            // «Ловушки го» — что это, если включены.
+            // «Ловушки» — что это, если включены.
             if self.game.nature == Nature::Hybrid && self.game.go_traps {
                 wrapped_note(
                     painter,
                     right_x,
                     &mut ry,
                     right_w,
-                    i18n::tr("Ловушки го: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. В шашечной фазе камень можно поставить вместо хода (если бой не обязателен); два своих камня на диагонали клетки ловят фигуру противника вместе с камнями, король вне ловушек."),
+                    i18n::tr("Ловушки: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."),
                     dim,
                 );
             }
@@ -12941,6 +12956,35 @@ fn initial_game() -> Game {
     game
 }
 
+/// Переносит правила из прошлой партии в новую: «Новая партия» не сбрасывает
+/// настройки — ни чипы, ни длины фаз, ни «ловушки го».
+///
+/// Список полей должен совпадать со всеми правилами `Game`; новое правило,
+/// добавленное в `Game`, добавляйте и сюда (и в тест `carry_rules_keeps_rules`).
+fn carry_rules(from: &Game, to: &mut Game) {
+    to.hide_switch_hint = from.hide_switch_hint;
+    to.chess_len = from.chess_len;
+    to.checkers_len = from.checkers_len;
+    to.auto_phase = from.auto_phase;
+    to.auto_max = from.auto_max;
+    to.twilight_by_moves = from.twilight_by_moves;
+    to.chess_moves = from.chess_moves;
+    to.checkers_moves = from.checkers_moves;
+    to.move_time_limit = from.move_time_limit;
+    to.move_left = from.move_time_limit;
+    to.move_timer = from.move_timer;
+    to.promotion_choice = from.promotion_choice;
+    to.mandatory_capture = from.mandatory_capture;
+    to.crown_non_pawns = from.crown_non_pawns;
+    to.damka_pawn_queen = from.damka_pawn_queen;
+    to.max_chain = from.max_chain;
+    to.king_escape = from.king_escape;
+    to.capture_forward_only = from.capture_forward_only;
+    to.no_move_loss = from.no_move_loss;
+    to.promotion_ends_chain = from.promotion_ends_chain;
+    to.go_traps = from.go_traps;
+}
+
 /// Зерно генератора из системного времени.
 ///
 /// Если часы недоступны, берётся золотое сечение: главное — не ноль,
@@ -12968,8 +13012,8 @@ fn apply_demo(game: &mut Game, demo: Option<&str>) {
             game.turn = Side::White;
             game.log.push("демо: шашечная фаза".into());
         }
-        Some("go") => {
-            // «Ловушки го»: белый камень на углу d5 (полумина — угроза
+        Some("traps") => {
+            // «Ловушки» (демо-позиция): белый камень на углу d5 (полумина — угроза
             // чёрной шашке), белый камень на углу f6 (угроза коню), чёрная
             // мина на пустой клетке e4, чёрный камень на углу c7 (угроза
             // белой шашке) и камни в руке у обеих сторон.
@@ -13826,6 +13870,60 @@ mod tests {
         assert!(!body.contains("entry.333="), "пустую почту не отправляем");
         assert!(body.contains("entry.444="), "поле версии");
         assert!(body.ends_with("fvv=1&pageHistory=0"), "служебные поля формы");
+    }
+
+    /// «Новая партия» переносит все правила, включая длины фаз «по ходам»:
+    /// раньше `chess_moves`/`checkers_moves` терялись, и партия начиналась
+    /// с заводских 6/4, даже если игрок выбрал другие.
+    #[test]
+    fn carry_rules_keeps_every_rule() {
+        let mut from = Game::new(20.0);
+        from.twilight_by_moves = true;
+        from.auto_phase = false;
+        from.auto_max = 35.0;
+        from.chess_len = 45.0;
+        from.checkers_len = 25.0;
+        from.chess_moves = 8;
+        from.checkers_moves = 7;
+        from.move_time_limit = 95.0;
+        from.move_left = 95.0;
+        from.move_timer = true;
+        from.promotion_choice = true;
+        from.mandatory_capture = false;
+        from.crown_non_pawns = false;
+        from.damka_pawn_queen = false;
+        from.max_chain = true;
+        from.king_escape = false;
+        from.capture_forward_only = true;
+        from.no_move_loss = false;
+        from.promotion_ends_chain = false;
+        from.hide_switch_hint = true;
+        from.go_traps = true;
+
+        let mut to = Game::new_nature(20.0, from.nature);
+        carry_rules(&from, &mut to);
+
+        assert_eq!(to.chess_moves, 8, "длина шахматной фазы «по ходам»");
+        assert_eq!(to.checkers_moves, 7, "длина шашечной фазы «по ходам»");
+        assert!(to.twilight_by_moves);
+        assert!(!to.auto_phase);
+        assert_eq!(to.auto_max, 35.0);
+        assert_eq!(to.chess_len, 45.0);
+        assert_eq!(to.checkers_len, 25.0);
+        assert_eq!(to.move_time_limit, 95.0);
+        assert_eq!(to.move_left, 95.0);
+        assert!(to.move_timer);
+        assert!(to.promotion_choice);
+        assert!(!to.mandatory_capture);
+        assert!(!to.crown_non_pawns);
+        assert!(!to.damka_pawn_queen);
+        assert!(to.max_chain);
+        assert!(!to.king_escape);
+        assert!(to.capture_forward_only);
+        assert!(!to.no_move_loss);
+        assert!(!to.promotion_ends_chain);
+        assert!(to.hide_switch_hint);
+        assert!(to.go_traps);
     }
 
     /// Живая проверка: реальный POST в Google-форму. Не входит в обычный

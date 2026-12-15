@@ -1,4 +1,4 @@
-﻿//! Проигрывание партии из лога текущими правилами.
+//! Проигрывание партии из лога текущими правилами.
 //!
 //! Регрессия правил: если после правок движка записанная партия перестала
 //! воспроизводиться (ход стал нелегальным или результат другим) — здесь это
@@ -29,7 +29,7 @@ struct MoveRow {
     to: (usize, usize),
     capture: bool,
     phase: Phase,
-    /// Ход-камень «Ловушек го»: `from == to` — точка пересечения.
+    /// Ход-камень «Ловушек»: `from == to` — точка пересечения.
     stone: bool,
 }
 
@@ -57,7 +57,7 @@ struct Logged {
     /// Чип «Пешка-дамка → ферзь» из шапки лога. В старых логах строки нет —
     /// тогда чип выключен (партия игралась по старому правилу).
     damka_pawn_queen: bool,
-    /// «Ловушки го» из шапки лога; в старых логах строки нет — выключено.
+    /// «Ловушки» из шапки лога; в старых логах строки нет — выключено.
     go_traps: bool,
     result: String,
     moves: Vec<MoveRow>,
@@ -364,6 +364,7 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
     let Some(mut piece) = g.board[row.from.1][row.from.0].take() else {
         return;
     };
+    g.clear_fresh(piece.side, row.from);
     let mut captured: Option<(Square, Piece)> = None;
     if row.capture {
         let victim_sq = if row.phase == Phase::Chess {
@@ -373,7 +374,8 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
         };
         if let Some(v) = victim_sq {
             if let Some(vp) = g.board[v.1][v.0].take() {
-                // «Ловушки го»: обычное взятие даёт владельцу срубленной
+                g.clear_fresh(vp.side, v);
+                // «Ловушки»: обычное взятие даёт владельцу срубленной
                 // фигуры камни (пешка/шашка — 1, сильная — 2).
                 if g.traps_enabled() {
                     let idx = crate::traps::side_idx(vp.side);
@@ -400,7 +402,7 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
     let damka = piece.crowned;
     g.board[row.to.1][row.to.0] = Some(piece);
     g.last_move = Some((row.from, row.to));
-    // «Ловушки го»: фигура, вставшая на мину, гибнет вместе с камнями
+    // «Ловушки»: фигура, вставшая на мину, гибнет вместе с камнями
     // (король — исключение); в шахматной фазе мины спят.
     let mover_died = if g.phase == Phase::Checkers && g.traps_enabled() {
         g.fire_mine_on(row.to).is_some()
@@ -687,8 +689,13 @@ fn parse(text: &str) -> Result<Logged, String> {
             logged.crown_non_pawns = line.ends_with("вкл");
         } else if line.starts_with("Король уходит от боя:") {
             logged.king_escape = line.ends_with("вкл");
-        } else if let Some(rest) = line.strip_prefix("Ловушки го: ") {
-            // «Ловушки го: вкл/выкл»; в не-русских логах значение — on/off.
+        } else if let Some(rest) = line
+            .strip_prefix("Ловушки: ")
+            .or_else(|| line.strip_prefix("Ловушки го: "))
+            .or_else(|| line.strip_prefix("Traps: "))
+        {
+            // «Ловушки: вкл/выкл»; в не-русских логах значение — on/off.
+            // Старые логи (до переименования) — «Ловушки го: …».
             let v = rest.trim();
             logged.go_traps = v.starts_with("вкл") || v.starts_with("on");
         } else if line.starts_with("Пешка-дамка") || line.starts_with("Crowned pawn") {

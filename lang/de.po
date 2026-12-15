@@ -985,9 +985,6 @@ msgstr "PHASENLÄNGE · VOLLE ZÜGE"
 msgid "Фаза меняется после полных ходов — по ходу на каждого."
 msgstr "Die Phase wechselt nach vollen Zügen — je ein Zug."
 
-msgid "Оба знают, сколько ходов осталось до смены природы."
-msgstr "Beide wissen, wie viele Züge bis zum Wechsel bleiben."
-
 msgid "Цепочка: максимум"
 msgstr "Kette: Maximum"
 
@@ -1945,21 +1942,6 @@ msgstr "In der Dämmerung gibt eine Seite ohne Züge den Zug weiter; stehen beid
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "Im Schach ist kein Zug möglich — Patt (Remis), keine Niederlage."
 
-msgid "Ловушки го: вкл"
-msgstr "Go-Fallen: an"
-
-msgid "Ловушки го: выкл"
-msgstr "Go-Fallen: aus"
-
-msgid "Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
-msgstr "Go-Fallen: geschlagene Figuren geben Steine (Bauer oder Stein 1, starke Figur 2)."
-
-msgid "В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек."
-msgstr "In der Damespiel-Phase wird ein Stein statt eines Zuges gesetzt; zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur samt Steinen. Der König ist vor Fallen sicher."
-
-msgid "Ловушки го: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. В шашечной фазе камень можно поставить вместо хода (если бой не обязателен); два своих камня на диагонали клетки ловят фигуру противника вместе с камнями, король вне ловушек."
-msgstr "Go-Fallen: geschlagene Bauern und Steine geben 1 Stein, starke Figuren 2. In der Damespiel-Phase kann ein Stein statt eines Zuges gesetzt werden (wenn kein Schlagen Pflicht ist); zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur samt Steinen; der König ist vor Fallen sicher."
-
 msgid "Ловушки в руке: белые {w} · чёрные {b}"
 msgstr "Fallen in der Hand: Weiß {w} · Schwarz {b}"
 
@@ -1968,3 +1950,21 @@ msgstr "Stein"
 
 msgid "Камень"
 msgstr "Stein"
+
+msgid "Ловушки вкл"
+msgstr "Fallen an"
+
+msgid "Ловушки выкл"
+msgstr "Fallen aus"
+
+msgid "Ловушки: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
+msgstr "Fallen: geschlagene Figuren geben Steine (Bauer oder Stein 1, starke Figur 2)."
+
+msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника."
+msgstr "Ein Stein wird in der Damespiel-Phase statt eines Zuges gesetzt — auf eine freie Kreuzung, um die höchstens eine Figur steht, und nicht auf das Startfeld des Gegners."
+
+msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
+msgstr "Zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur, die ihr Startfeld verlassen hat, samt Steinen; der König ist vor Fallen sicher."
+
+msgid "Ловушки: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
+msgstr "Fallen: geschlagene Bauern und Steine geben 1 Stein, starke Figuren 2. Ein Stein wird in der Damespiel-Phase statt eines Zuges gesetzt (wenn kein Schlagen Pflicht ist) — auf eine freie Kreuzung, um die höchstens eine Figur steht, und nicht auf das Startfeld des Gegners; zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur, die ihr Startfeld verlassen hat, samt Steinen; der König ist vor Fallen sicher."

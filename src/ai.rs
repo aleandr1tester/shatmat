@@ -471,11 +471,14 @@ fn eval_white(g: &Game) -> f32 {
             }
         }
     }
-    // «Ловушки го»: угрозы и мины. В шашечной фазе один камень на углу
-    // клетки (противоположный угол свободен) — полумина: если у стороны есть
-    // камень в руке, фигура может погибнуть следующим ходом. В шахматной фазе
-    // камни спят: считается только уже собранная мина под фигурой — при
-    // перевороте она сработает.
+    // «Ловушки»: угрозы и мины. В шашечной фазе фигура под реальной
+    // угрозой, если у соперника есть камень в руке и он может прямо сейчас
+    // замкнуть на её клетке мину: свободный угол не в толпе и не на стартовом
+    // поле жертвы (`completing_vertex`). Один и тот же симметричный член
+    // работает на обе стороны: угроза белому — минус белым, угроза чёрному —
+    // плюс белым. Недвинутые фигуры со старта миной не ловятся вовсе.
+    // В шахматной фазе камни спят: считается только уже собранная мина под
+    // фигурой — при перевороте она сработает.
     if g.traps_enabled() {
         let risk = if g.phase == Phase::Chess {
             king_risk_weight(g)
@@ -485,24 +488,27 @@ fn eval_white(g: &Game) -> f32 {
         for (r, row) in g.board.iter().enumerate() {
             for (f, cell) in row.iter().enumerate() {
                 let Some(p) = cell else { continue };
-                if p.kind == Kind::King {
+                // Король вне ловушек; недвинутая фигура на старте миной не
+                // ловится, пока не сойдёт с начальной клетки.
+                if p.kind == Kind::King || g.is_fresh(p.side, (f, r)) {
                     continue;
                 }
                 let s = if p.side == Side::White { 1.0 } else { -1.0 };
                 let enemy = p.side.other();
                 let ev = trap_value(p);
                 if g.phase == Phase::Checkers {
-                    // Угроза моей фигуре: полумина врага, и у врага есть камень.
+                    // Угроза фигуре: у врага есть камень в руке, и он реально
+                    // может замкнуть мину на этой клетке следующим ходом.
                     if g.go_pool[crate::traps::side_idx(enemy)] > 0
-                        && crate::traps::half_threat(&g.go_stones, enemy, (f, r))
+                        && crate::traps::completing_vertex(
+                            &g.board,
+                            &g.go_stones,
+                            enemy,
+                            (f, r),
+                        )
+                        .is_some()
                     {
                         score -= s * 0.55 * ev;
-                    }
-                    // Моя угроза врагу: я могу следующим ходом снять его.
-                    if g.go_pool[crate::traps::side_idx(p.side)] > 0
-                        && crate::traps::half_threat(&g.go_stones, p.side, (f, r))
-                    {
-                        score += s * 0.45 * ev;
                     }
                 } else if risk > 0.0
                     && !crate::traps::mines_on(&g.go_stones, enemy, (f, r)).is_empty()
@@ -516,7 +522,7 @@ fn eval_white(g: &Game) -> f32 {
     score
 }
 
-/// Ценность фигуры для оценки ловушек го: король вне ловушек (0), дамка
+/// Ценность фигуры для оценки ловушек: король вне ловушек (0), дамка
 /// дороже, у пешки/шашки — минимум.
 fn trap_value(p: &crate::game::Piece) -> f32 {
     let base = chess_value(p.kind);
@@ -711,7 +717,7 @@ fn move_leaves_king_attacked(g: &Game, mv: Move) -> bool {
         }
     }
     // Ход применяется на копии: так учитываются и взятие, и превращение, и
-    // «Ловушки го» (камень может снять атакующего, а фигура на мине —
+    // «Ловушки» (камень может снять атакующего, а фигура на мине —
     // погибнуть). Раньше доска правилась вручную и знала только о взятии.
     let mut child = g.clone();
     apply_auto(&mut child, mv);
@@ -739,6 +745,12 @@ fn move_leaves_kings_adjacent(g: &Game, mv: Move) -> bool {
     else {
         return false;
     };
+    // Камень не двигает фигуру: короли остаются на своих местах. Раньше
+    // камень, чья точка совпадала по координатам с чужим королём (например,
+    // h8), ошибочно считался ходом этого короля.
+    if mv.from == mv.to {
+        return kings_adjacent(g);
+    }
     if let Some(cap) = mv.captured {
         if let Some(victim) = g.board[cap.1][cap.0] {
             if victim.kind == Kind::King {
@@ -779,7 +791,8 @@ fn order(g: &Game, mut moves: Vec<Move>) -> Vec<Move> {
 }
 
 /// Приоритет хода для сортировки: взятие — по ценности жертвы; ход-камень —
-/// по тому, ловит ли он фигуру сразу (тогда высоко) или создаёт угрозу.
+/// по локальной выгоде (см. `stone_priority`). Полный обход доски не нужен:
+/// камень влияет только на клетки, для которых он угол (их не больше четырёх).
 fn move_priority(g: &Game, m: Move) -> f32 {
     if m.from != m.to {
         return m.captured.map(|sq| capture_value(g, sq)).unwrap_or(0.0);
@@ -787,37 +800,22 @@ fn move_priority(g: &Game, m: Move) -> f32 {
     if !g.traps_active() {
         return 0.0;
     }
-    let Some(v) = crate::traps::vertex(m.from.0, m.from.1) else {
-        return 0.0;
-    };
-    let me = g.turn;
-    let old = g.go_stones;
-    let new = crate::traps::with_stone(&old, me, v);
-    let mut best = 0.0f32;
-    for (r, row) in g.board.iter().enumerate() {
-        for (f, cell) in row.iter().enumerate() {
-            let Some(p) = cell else { continue };
-            if p.kind == Kind::King || p.side == me {
-                continue;
-            }
-            if !crate::traps::mines_on(&new, me, (f, r)).is_empty() {
-                // Сразу ловит фигуру — как взятие, только ценнее.
-                best = best.max(30.0 + capture_value(g, (f, r)));
-            } else if crate::traps::half_threat(&new, me, (f, r))
-                && !crate::traps::half_threat(&old, me, (f, r))
-            {
-                best = best.max(0.5 + 0.2 * capture_value(g, (f, r)));
-            }
-        }
+    match crate::traps::vertex_of_sq(m.from) {
+        Some(v) => stone_priority(g, g.turn, v),
+        None => 0.0,
     }
-    best
 }
+
+/// Сколько лучших камней оставлять в переборе. Все осмысленные постановки
+/// всё равно почти не влияют на выбор, а ветвление с ними растёт быстро:
+/// десять — компромисс между широтой и временем.
+const TRAPS_STONE_BRANCH: usize = 10;
 
 /// Ходы для перебора. В «Ловушках го» постановки камней отбираются по
 /// смыслу, иначе 49 пустых пересечений раздувают ветвление: камень, который
-/// сразу ловит фигуру, создаёт угрозу (полумину) фигуре противника или
-/// перекрывает вражескую полумину у своей фигуры. Если осмысленных камней
-/// нет — ИИ их не ставит (тихий камень ради темпа не нужен).
+/// сразу ловит фигуру, создаёт реальную угрозу (полумину) фигуре противника
+/// или перекрывает реальную вражескую угрозу своей фигуре. Если осмысленных
+/// камней нет — ИИ их не ставит (тихий камень ради темпа не нужен).
 fn ai_moves(g: &Game) -> Vec<Move> {
     let all = g.all_moves();
     if !g.traps_active() || !all.iter().any(|m| m.from == m.to) {
@@ -831,48 +829,72 @@ fn ai_moves(g: &Game) -> Vec<Move> {
             regular.push(*mv);
             continue;
         }
-        let pr = stone_priority(g, me, mv.from.0, mv.from.1);
+        let Some(v) = crate::traps::vertex_of_sq(mv.from) else {
+            continue;
+        };
+        let pr = stone_priority(g, me, v);
         if pr > 0.0 {
             stones.push((pr, *mv));
         }
     }
+    // Сначала самые ценные; при равенстве сохраняется порядок обхода доски.
     stones.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-    stones.truncate(10);
+    stones.truncate(TRAPS_STONE_BRANCH);
     regular.extend(stones.into_iter().map(|(_, m)| m));
     regular
 }
 
-/// Насколько осмыслен камень в точке (i, j): 3 — сразу ловит фигуру, 2 —
-/// перекрывает вражескую полумину у своей фигуры, 1 — создаёт новую угрозу
-/// (полумину) фигуре противника, 0 — не нужен.
-fn stone_priority(g: &Game, me: Side, i: usize, j: usize) -> f32 {
-    let Some(v) = crate::traps::vertex(i, j) else {
-        return 0.0;
-    };
-    if g.stone_at(v).is_some() {
+/// Насколько осмыслен камень стороны `me` в точке `v` (0 — не нужен).
+///
+/// Смотрим только клетки, для которых `v` — угол (их не больше четырёх), и
+/// только стоящие на них фигуры: камень не может повлиять на остальную доску.
+/// Короли и недвинутые фигуры на старте миной не ловятся — их пропускаем.
+///
+/// Приоритеты (по убыванию):
+/// - `30 + ценность` — сразу замыкает мину и снимает фигуру противника;
+/// - `1 + 0.2 * ценность` — создаёт новую реальную полумину: после постановки
+///   у стороны остаётся камень в руке (`go_pool >= 2`), а замкнуть мину есть
+///   куда (`completing_vertex`); если угроза на клетке уже была, второй камень
+///   на ту же клетку ничего не добавляет;
+/// - `1.5` — перекрывает реальную угрозу своей фигуре: у врага есть камень в
+///   руке, он мог замкнуть мину на клетке, а после нашей постановки — уже нет.
+fn stone_priority(g: &Game, me: Side, v: usize) -> f32 {
+    if !crate::traps::stone_placeable(&g.board, &g.go_stones, me, v) {
         return 0.0;
     }
     let old = g.go_stones;
     let new = crate::traps::with_stone(&old, me, v);
     let enemy = me.other();
+    let enemy_ammo = g.go_pool[crate::traps::side_idx(enemy)] > 0;
+    // После постановки в руке должен остаться камень: иначе угроза не реальна —
+    // замкнуть мину будет нечем (а соперник может просто уйти).
+    let my_ammo_after = g.go_pool[crate::traps::side_idx(me)] >= 2;
     let mut best = 0.0f32;
-    for (r, row) in g.board.iter().enumerate() {
-        for (f, cell) in row.iter().enumerate() {
-            let Some(p) = cell else { continue };
-            if p.kind == Kind::King {
-                continue;
+    for cell in crate::traps::vertex_cells(v) {
+        let Some(p) = g.board[cell.1][cell.0] else {
+            continue;
+        };
+        // Король вне ловушек; недвинутая фигура на старте миной не ловится.
+        if p.kind == Kind::King || g.is_fresh(p.side, cell) {
+            continue;
+        }
+        if p.side == enemy {
+            if !crate::traps::mines_on(&new, me, cell).is_empty() {
+                // Камень замыкает мину — фигура гибнет сразу.
+                best = best.max(30.0 + capture_value(g, cell));
+            } else if my_ammo_after
+                && crate::traps::completing_vertex(&g.board, &new, me, cell).is_some()
+                && crate::traps::completing_vertex(&g.board, &old, me, cell).is_none()
+            {
+                // Новая реальная угроза: следующим камнем мина замкнётся.
+                best = best.max(1.0 + 0.2 * capture_value(g, cell));
             }
-            if p.side == enemy {
-                if !crate::traps::mines_on(&new, me, (f, r)).is_empty() {
-                    best = best.max(3.0);
-                } else if crate::traps::half_threat(&new, me, (f, r))
-                    && !crate::traps::half_threat(&old, me, (f, r))
-                {
-                    best = best.max(1.0);
-                }
-            } else if crate::traps::blocking_vertices(&old, me, (f, r)).contains(&v) {
-                best = best.max(2.0);
-            }
+        } else if enemy_ammo
+            && crate::traps::completing_vertex(&g.board, &old, enemy, cell).is_some()
+            && crate::traps::completing_vertex(&g.board, &new, enemy, cell).is_none()
+        {
+            // Перекрываем врагу реальный способ замкнуть мину на нашей фигуре.
+            best = best.max(1.5);
         }
     }
     best
@@ -1687,7 +1709,7 @@ mod tests {
 
 }
 
-    // ---------- «Ловушки го» (прототип) ----------
+    // ---------- «Ловушки» (прототип) ----------
 
     /// Заготовка для тестов ловушек: шашечная фаза «Сумерек» с ловушками,
     /// короли по углам, ход белых, бой не обязателен.
@@ -1711,6 +1733,95 @@ mod tests {
     #[cfg(test)]
     fn tv(i: usize, j: usize) -> usize {
         crate::traps::vertex(i, j).expect("точка внутри сетки")
+    }
+
+    /// Позиция демо `--demo go`: белые камни на углах d5 и f6 (угрозы чёрным
+    /// пешке d5 и коню f6), чёрные — мина на e4 и камень на углу c7 (угроза
+    /// белой шашке c7), у белых 3 камня в руке, у чёрных 2. Ход белых,
+    /// шашечная фаза, смена фаз по ходам (6 шахматных, 4 шашечных).
+    #[cfg(test)]
+    fn traps_demo() -> Game {
+        let mut g = traps_game();
+        g.set_phase_len(Phase::Chess, 6);
+        g.set_phase_len(Phase::Checkers, 4);
+        g.board = [[None; 8]; 8];
+        g.board[0][0] = Some(crate::game::Piece::new(Side::White, Kind::King)); // a1
+        g.board[7][7] = Some(crate::game::Piece::new(Side::Black, Kind::King)); // h8
+        g.board[2][2] = Some(crate::game::Piece::new(Side::White, Kind::Pawn)); // c3
+        g.board[6][2] = Some(crate::game::Piece::new(Side::White, Kind::Pawn)); // c7
+        g.board[4][3] = Some(crate::game::Piece::new(Side::Black, Kind::Pawn)); // d5
+        g.board[5][5] = Some(crate::game::Piece::new(Side::Black, Kind::Knight)); // f6
+        g.go_stones[0] = (1u64 << tv(3, 4)) | (1u64 << tv(6, 6));
+        g.go_stones[1] = (1u64 << tv(4, 3)) | (1u64 << tv(5, 4)) | (1u64 << tv(2, 7));
+        g.go_pool = [3, 2];
+        g
+    }
+
+    /// Demo-подобная позиция, где взятие камнем выигрышно. От демо: белый
+    /// король b1, чёрный — a8 (короли не на одной диагонали, поэтому конь f6
+    /// не пришпилен); белые пешки c3 и c7 убраны (c7 не надо спасать, а c3
+    /// после ухода коня с f6 съедается чёрным королём), вместо них пешка b3 —
+    /// она закрывает королю b1 диагональ на d5. У белых только камень (6,6):
+    /// свободный угол (5,5) замыкает мину на коне f6 — это единственное
+    /// взятие; камень (3,4) на d5 не стоит, чтобы «подождать и взять пешку»
+    /// не было равноценной альтернативой. Смена фаз — по времени и далеко,
+    /// чтобы переворот не влиял на поиск.
+    #[cfg(test)]
+    fn traps_demo_like() -> Game {
+        let mut g = traps_demo();
+        g.set_phase_len(Phase::Checkers, 8);
+        // Смена фаз — по времени и далеко: переворот не случится внутри
+        // горизонта поиска и не будет влиять на оценку ловушек.
+        g.twilight_by_moves = false;
+        g.phase_left = 1000.0;
+        g.phase_total = 1000.0;
+        g.board[0][0] = None;
+        g.board[0][1] = Some(crate::game::Piece::new(Side::White, Kind::King)); // b1
+        g.board[7][7] = None;
+        g.board[7][0] = Some(crate::game::Piece::new(Side::Black, Kind::King)); // a8
+        g.board[2][2] = None; // без пешки c3
+        g.board[6][2] = None; // без пешки c7
+        g.board[2][1] = Some(crate::game::Piece::new(Side::White, Kind::Pawn)); // b3
+        g.go_stones[0] = 1u64 << tv(6, 6); // только камень-угол f6
+        g
+    }
+
+    /// Тяжёлый мидгейм с ловушками: 16 фигур, у обеих сторон камни в руке,
+    /// у белых две реальные угрозы (b5 и f6) и блок (5,4), у чёрных — мина на
+    /// e4, реальная угроза белому слону f4 и два перекрытия. Здесь старый
+    /// перебор с полным обходом доски для каждого из 49 камней и тормозил.
+    #[cfg(test)]
+    fn traps_heavy(mandatory_capture: bool) -> Game {
+        let mut g = traps_game();
+        g.set_phase_len(Phase::Chess, 6);
+        g.set_phase_len(Phase::Checkers, 6);
+        g.mandatory_capture = mandatory_capture;
+        g.board = [[None; 8]; 8];
+        // Белые: Kg1, пешки b3, e3, g3, c4; конь d3, ладья a4, ферзь d4, слон f4.
+        g.board[0][6] = Some(crate::game::Piece::new(Side::White, Kind::King)); // g1
+        g.board[2][1] = Some(crate::game::Piece::new(Side::White, Kind::Pawn)); // b3
+        g.board[2][3] = Some(crate::game::Piece::new(Side::White, Kind::Knight)); // d3
+        g.board[2][4] = Some(crate::game::Piece::new(Side::White, Kind::Pawn)); // e3
+        g.board[2][6] = Some(crate::game::Piece::new(Side::White, Kind::Pawn)); // g3
+        g.board[3][0] = Some(crate::game::Piece::new(Side::White, Kind::Rook)); // a4
+        g.board[3][2] = Some(crate::game::Piece::new(Side::White, Kind::Pawn)); // c4
+        g.board[3][3] = Some(crate::game::Piece::new(Side::White, Kind::Queen)); // d4
+        g.board[3][5] = Some(crate::game::Piece::new(Side::White, Kind::Bishop)); // f4
+        // Чёрные: Kb8, пешки b5, d5, g5; ладья h5, конь c6, слон f6.
+        g.board[7][1] = Some(crate::game::Piece::new(Side::Black, Kind::King)); // b8
+        g.board[4][1] = Some(crate::game::Piece::new(Side::Black, Kind::Pawn)); // b5
+        g.board[4][3] = Some(crate::game::Piece::new(Side::Black, Kind::Pawn)); // d5
+        g.board[4][6] = Some(crate::game::Piece::new(Side::Black, Kind::Pawn)); // g5
+        g.board[4][7] = Some(crate::game::Piece::new(Side::Black, Kind::Rook)); // h5
+        g.board[5][2] = Some(crate::game::Piece::new(Side::Black, Kind::Knight)); // c6
+        g.board[5][5] = Some(crate::game::Piece::new(Side::Black, Kind::Bishop)); // f6
+        // Белые камни: (2,4) — полумина на b5 (замкнуть (1,5)); (6,6) — на f6
+        // (замкнуть (5,5)). Чёрные: (6,3) — угроза слону f4 (замкнуть (5,4));
+        // (5,3)+(4,4) — мина на пустой e4; (4,4) — полумина на e5.
+        g.go_stones[0] = (1u64 << tv(2, 4)) | (1u64 << tv(6, 6));
+        g.go_stones[1] = (1u64 << tv(6, 3)) | (1u64 << tv(5, 3)) | (1u64 << tv(4, 4));
+        g.go_pool = [3, 2];
+        g
     }
 
     /// Оценка видит угрозу: чёрная фигура с белым камнем на углу и свободным
@@ -1802,6 +1913,135 @@ mod tests {
         );
     }
 
+    /// Точная демо-позиция `--demo go`: короли a1 и h8 на одной большой
+    /// диагонали, на ней же c3 и f6 (взаимный пин). Взятия камнем здесь
+    /// отравлены: после (5,5) (снят конь) чёрные бьют Kxc3-b2-xa1, после
+    /// (4,5) (снята пешка d5) — Nf6-e7 со вскрытием диагонали и тем же
+    /// Kxc3-b2-xa1. ИИ обязан это видеть: не брать отравленные камни и не
+    /// зевать короля. Лучшие ходы белых по поиску — c7-b8/c7-d8 (пешка в
+    /// дамку) и c3-b4 (пешка уходит с диагонали и наглухо пришпиливает коня
+    /// f6: уйдёт — белый король возьмёт h8; оценка у них равная, поэтому
+    /// жребий может выбрать любой из них). Все они держат короля a1.
+    #[test]
+    fn ai_avoids_poisoned_traps_in_demo_position() {
+        for sd in [0xDEAD_BEEF_1234_5678u64, 0x9E37_79B9, 1, 2, 3] {
+            let mut s = sd;
+            let g = traps_demo();
+            let mv = best_move(&g, Difficulty::Hard, &mut s).expect("есть ходы");
+            assert!(
+                !(mv.from == mv.to && (mv.from == (4, 5) || mv.from == (5, 5))),
+                "нельзя брать отравленный камень (сид {sd}): {mv:?}"
+            );
+            let promotion =
+                mv.from == (2, 6) && (mv.to == (1, 7) || mv.to == (3, 7));
+            // c3-b4 — второй равный по оценке безопасный ход: пешка уходит
+            // с диагонали a1–h8 и пришпиливает коня f6.
+            let unpin = mv.from == (2, 2) && mv.to == (1, 3);
+            assert!(
+                promotion || unpin,
+                "ожидался c7-b8/c7-d8 (дамка) или c3-b4 (пин), а не {mv:?} (сид {sd})"
+            );
+            assert!(
+                !move_leaves_king_attacked(&g, mv),
+                "ход {mv:?} оставляет короля a1 под боем"
+            );
+            let mut after = g.clone();
+            after.apply(mv);
+            if promotion {
+                assert!(
+                    after.board[mv.to.1][mv.to.0].map(|p| p.crowned).unwrap_or(false),
+                    "пешка c7 должна стать дамкой: {mv:?}"
+                );
+            }
+            assert!(
+                after.board[0][0].is_some() && after.board[7][7].is_some(),
+                "короли целы после хода {mv:?}"
+            );
+        }
+    }
+
+    /// Demo-подобная позиция, где взятие камнем выигрышно: белый король b1,
+    /// чёрный a8, пешка b3, у белых один камень (6,6) с угрозой коню f6.
+    /// ИИ обязан выбрать камень (5,5), замыкающий мину на коне f6, и сразу
+    /// снять коня — а не тихий ход и не «подготовку» к пешке d5.
+    #[test]
+    fn ai_uses_traps_in_demo_position() {
+        for sd in [0xDEAD_BEEF_1234_5678u64, 0x9E37_79B9, 1, 2, 3] {
+            let mut s = sd;
+            let g = traps_demo_like();
+            let mv = best_move(&g, Difficulty::Hard, &mut s).expect("есть ходы");
+            assert_eq!(
+                (mv.from, mv.to),
+                ((5, 5), (5, 5)),
+                "нужен камень (5,5) на коне f6 (сид {sd}), а не {mv:?}"
+            );
+            let mut after = g.clone();
+            after.apply(mv);
+            assert!(after.board[5][5].is_none(), "конь f6 снят миной");
+            assert_eq!(after.go_caught, [1, 0], "счётчик пойманных миной");
+            assert!(after.board[4][3].is_some(), "пешка d5 цела — брали коня");
+            assert_eq!(
+                after.go_stones[0].count_ones()
+                    + after.go_spent[0]
+                    + after.go_pool[0] as u32,
+                g.go_stones[0].count_ones() + g.go_pool[0] as u32,
+                "баланс камней: доска + сожжённые + рука сохраняются"
+            );
+        }
+    }
+
+    /// Свежая (не ходившая со старта) фигура миной не ловится: если у чёрных
+    /// только король и свежая пешка a7, а у белых один камень в руке, ИИ не
+    /// предлагает ни одной постановки камня — ловить некого.
+    #[test]
+    fn ai_does_not_target_fresh_piece() {
+        let mut g = traps_game();
+        g.go_pool = [1, 0];
+        g.board[6][0] = Some(crate::game::Piece::new(Side::Black, Kind::Pawn)); // a7
+        assert!(g.is_fresh(Side::Black, (0, 6)), "a7 — стартовая клетка чёрных");
+        let moves = ai_moves(&g);
+        assert!(
+            !moves.iter().any(|m| m.from == m.to),
+            "свежую пешку миной не взять — камни не предлагаются: {moves:?}"
+        );
+    }
+
+    /// «Ловушки» не должны превращать перебор в бесконечное раздумье.
+    /// Лимит — по тяжёлому мидгейму (16 фигур, камни у обеих сторон): Medium
+    /// до 1 с, Hard до 2.5 с в release; в debug запас больше. Демо-позиция
+    /// меряется рядом для сравнения (она гораздо легче).
+    #[test]
+    fn ai_thinking_time_with_traps_is_acceptable() {
+        let mut cases: Vec<(String, Game, Difficulty)> = Vec::new();
+        for (diff, name) in [(Difficulty::Medium, "medium"), (Difficulty::Hard, "hard")] {
+            cases.push((format!("demo/{name}"), traps_demo(), diff));
+            cases.push((format!("heavy/{name}"), traps_heavy(false), diff));
+            cases.push((format!("heavy-forced/{name}"), traps_heavy(true), diff));
+        }
+        let mut results: Vec<(String, Difficulty, u128)> = Vec::new();
+        for (label, g, diff) in &cases {
+            let mut seed = 0x9E37_79B9u64;
+            let start = std::time::Instant::now();
+            let _ = best_move(g, *diff, &mut seed);
+            let ms = start.elapsed().as_millis();
+            println!("traps {label}: {ms} ms");
+            results.push((label.clone(), *diff, ms));
+        }
+        for (label, diff, ms) in results {
+            let limit = if cfg!(debug_assertions) {
+                60000
+            } else if diff == Difficulty::Medium {
+                1000
+            } else {
+                2500
+            };
+            assert!(
+                ms < limit,
+                "traps {label} слишком долго: {ms} ms (лимит {limit})"
+            );
+        }
+    }
+
     #[test]
     fn ai_thinking_time_is_acceptable() {
         for (diff, name) in [(Difficulty::Medium, "medium"), (Difficulty::Hard, "hard")] {
@@ -1817,4 +2057,3 @@ mod tests {
             assert!(ms < limit, "{name} слишком долго: {ms} ms");
         }
     }
-

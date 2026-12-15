@@ -983,9 +983,6 @@ msgstr "PHASE LENGTH · FULL MOVES"
 msgid "Фаза меняется после полных ходов — по ходу на каждого."
 msgstr "The phase changes after full moves — one move each."
 
-msgid "Оба знают, сколько ходов осталось до смены природы."
-msgstr "Both sides know how many moves remain before the change."
-
 msgid "Цепочка: максимум"
 msgstr "Chain: longest"
 
@@ -1943,21 +1940,6 @@ msgstr "In twilight a side with no moves simply passes the turn; if both are stu
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "In chess, having no move is stalemate (a draw), not a loss."
 
-msgid "Ловушки го: вкл"
-msgstr "Go traps: on"
-
-msgid "Ловушки го: выкл"
-msgstr "Go traps: off"
-
-msgid "Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
-msgstr "Go traps: captured pieces give stones (a pawn or a man gives 1, a strong piece gives 2)."
-
-msgid "В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек."
-msgstr "In the checkers phase a stone is placed instead of a move; two of your stones on a cell's diagonal catch an enemy piece together with the stones. The king is immune to traps."
-
-msgid "Ловушки го: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. В шашечной фазе камень можно поставить вместо хода (если бой не обязателен); два своих камня на диагонали клетки ловят фигуру противника вместе с камнями, король вне ловушек."
-msgstr "Go traps: captured pawns and men give 1 stone, strong pieces give 2. In the checkers phase a stone can be placed instead of a move (when no capture is forced); two of your stones on a cell's diagonal catch an enemy piece together with the stones; the king is immune to traps."
-
 msgid "Ловушки в руке: белые {w} · чёрные {b}"
 msgstr "Traps in hand: white {w} · black {b}"
 
@@ -1966,3 +1948,21 @@ msgstr "stone"
 
 msgid "Камень"
 msgstr "Stone"
+
+msgid "Ловушки вкл"
+msgstr "Traps on"
+
+msgid "Ловушки выкл"
+msgstr "Traps off"
+
+msgid "Ловушки: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
+msgstr "Traps: captured pieces give stones (a pawn or a man gives 1, a strong piece gives 2)."
+
+msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника."
+msgstr "A stone is placed in the checkers phase instead of a move — on a free intersection with at most one piece around it and not on the opponent's starting field."
+
+msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
+msgstr "Two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; the king is immune to traps."
+
+msgid "Ловушки: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
+msgstr "Traps: captured pawns and men give 1 stone, strong pieces give 2. A stone is placed in the checkers phase instead of a move (when no capture is forced) — on a free intersection with at most one piece around it and not on the opponent's starting field; two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; the king is immune to traps."

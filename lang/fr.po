@@ -983,9 +983,6 @@ msgstr "DURÉE DE PHASE · COUPS COMPLETS"
 msgid "Фаза меняется после полных ходов — по ходу на каждого."
 msgstr "La phase change après des coups complets — un coup chacun."
 
-msgid "Оба знают, сколько ходов осталось до смены природы."
-msgstr "Les deux savent combien de coups restent avant le changement."
-
 msgid "Цепочка: максимум"
 msgstr "Chaîne : maximale"
 
@@ -1943,21 +1940,6 @@ msgstr "Au crépuscule, sans coup, le trait passe ; si les deux sont bloqués, l
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "Aux échecs, ne plus avoir de coup est un pat (nulle), pas une défaite."
 
-msgid "Ловушки го: вкл"
-msgstr "Pièges de go : oui"
-
-msgid "Ловушки го: выкл"
-msgstr "Pièges de go : non"
-
-msgid "Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
-msgstr "Pièges de go : les pièces capturées donnent des pierres (pion ou dame 1, pièce forte 2)."
-
-msgid "В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек."
-msgstr "En phase de dames, on pose une pierre au lieu de jouer ; deux pierres à soi sur la diagonale d'une case capturent une pièce ennemie avec les pierres. Le roi est hors des pièges."
-
-msgid "Ловушки го: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. В шашечной фазе камень можно поставить вместо хода (если бой не обязателен); два своих камня на диагонали клетки ловят фигуру противника вместе с камнями, король вне ловушек."
-msgstr "Pièges de go : pions et dames capturés donnent 1 pierre, les pièces fortes 2. En phase de dames, on peut poser une pierre au lieu de jouer (si aucune prise n'est obligatoire) ; deux pierres à soi sur la diagonale d'une case capturent une pièce ennemie avec les pierres ; le roi est hors des pièges."
-
 msgid "Ловушки в руке: белые {w} · чёрные {b}"
 msgstr "Pièges en main : blancs {w} · noirs {b}"
 
@@ -1966,3 +1948,21 @@ msgstr "pierre"
 
 msgid "Камень"
 msgstr "Pierre"
+
+msgid "Ловушки вкл"
+msgstr "Pièges oui"
+
+msgid "Ловушки выкл"
+msgstr "Pièges non"
+
+msgid "Ловушки: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
+msgstr "Pièges : les pièces capturées donnent des pierres (pion ou dame 1, pièce forte 2)."
+
+msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника."
+msgstr "En phase de dames, on pose une pierre au lieu de jouer — sur une intersection libre avec au plus une pièce autour et pas sur le camp de départ adverse."
+
+msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
+msgstr "Deux pierres à soi sur la diagonale d'une case capturent une pièce ennemie ayant quitté sa case de départ avec les pierres ; le roi est hors des pièges."
+
+msgid "Ловушки: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
+msgstr "Pièges : pions et dames capturés donnent 1 pierre, les pièces fortes 2. En phase de dames, on pose une pierre au lieu de jouer (si aucune prise n'est obligatoire) — sur une intersection libre avec au plus une pièce autour et pas sur le camp de départ adverse ; deux pierres à soi sur la diagonale d'une case capturent une pièce ennemie ayant quitté sa case de départ avec les pierres ; le roi est hors des pièges."

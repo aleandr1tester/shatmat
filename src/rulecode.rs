@@ -74,7 +74,7 @@ pub struct Rules {
     pub checkers_moves: u8,
     /// Скрывать время и число ходов до смены природы (только сумерки).
     pub hide_switch_hint: bool,
-    /// «Ловушки го» (прототип): срубленные фигуры возвращаются камнями в
+    /// «Ловушки» (прототип): срубленные фигуры возвращаются камнями в
     /// шашечной фазе. Имеет смысл только в сумерках.
     pub go_traps: bool,
 }
@@ -127,7 +127,7 @@ impl Rules {
         game.set_phase_len(Phase::Chess, self.chess_moves);
         game.set_phase_len(Phase::Checkers, self.checkers_moves);
         game.hide_switch_hint = self.hide_switch_hint && self.nature == Nature::Hybrid;
-        // «Ловушки го» — расширение только для сумерек.
+        // «Ловушки» — расширение только для сумерек.
         game.go_traps = self.go_traps && self.nature == Nature::Hybrid;
     }
 
@@ -186,7 +186,7 @@ fn fmt(secs: f32) -> String {
 /// 38     «нет хода — поражение»
 /// 39     чип «Пешка-дамка → ферзь»
 /// 40     «подсказка до смены» скрыта
-/// 41     «Ловушки го» (прототип, только сумерки)
+/// 41     «Ловушки» (прототип, только сумерки)
 /// 42..44 запас под будущие правила (нули)
 /// ```
 ///
@@ -223,7 +223,7 @@ fn bits_of(r: &Rules) -> u64 {
     v |= (r.no_move_loss as u64) << 38;
     v |= (r.damka_pawn_queen as u64) << 39;
     v |= (r.hide_switch_hint as u64) << 40;
-    v |= (r.go_traps as u64) << 41; // 41: «Ловушки го» (прототип)
+    v |= (r.go_traps as u64) << 41; // 41: «Ловушки» (прототип)
     v
 }
 
@@ -804,7 +804,7 @@ mod tests {
         assert!(decode(&code_of_bits(bits | (3 << 35))).is_none(), "природа 3");
     }
 
-    /// «Ловушки го» — обычный бит 41 из запаса: длина кода та же (9 символов),
+    /// «Ловушки» — обычный бит 41 из запаса: длина кода та же (9 символов),
     /// выключенный флаг не меняет старые коды, а классическим режимам он не
     /// достаётся (только сумерки).
     #[test]
@@ -818,7 +818,7 @@ mod tests {
         assert_eq!(on.chars().filter(|c| *c != '-').count(), 9);
         assert_ne!(on, off, "код с ловушками отличается");
         let back = decode(&on).expect("читается");
-        assert!(back.go_traps, "флаг ловушек го пережил код");
+        assert!(back.go_traps, "флаг ловушек пережил код");
         assert_eq!(back, r);
         assert!(!decode(&off).unwrap().go_traps, "старый код — без ловушек");
 

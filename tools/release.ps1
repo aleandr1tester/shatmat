@@ -6,6 +6,13 @@
 #   tools/release.ps1 -NotesFile docs/release-notes.md
 # Версия берётся из Cargo.toml, тег — v<версия>. Архив кладётся в Downloads,
 # sha256 печатается и подставляется в примечания (плейсхолдер ЗАМЕНИТЬ).
+param(
+    # Путь к примечаниям релиза. Без него берётся заглушка со ссылкой на
+    # CHANGELOG (и с плейсхолдером sha256). Раньше параметр не был объявлен,
+    # и `-NotesFile` молча игнорировался: релиз уходил с заглушкой.
+    [string]$NotesFile = ""
+)
+
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 

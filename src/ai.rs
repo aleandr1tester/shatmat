@@ -11,7 +11,7 @@
 //! - `negamax` — сам поиск: оценка всегда со стороны того, кто ходит,
 //!   поэтому знак переворачивается при смене стороны;
 //! - `eval_white` — статическая оценка: материал, проход пешек, безопасность
-//!   короля в шашках и риск короля перед сменой фаз;
+//!   короля в шашках, ловушка «короли вплотную» и риск короля перед сменой фаз;
 //! - вспомогательные функции считают атаки на короля по диагоналям.
 //!
 //! Важная особенность правил: серия взятий не меняет сторону, поэтому
@@ -84,8 +84,10 @@ const INF: f32 = 1_000_000.0;
 ///
 /// Порядок работы:
 /// 1. Отбрасываются ходы, после которых свой король в шашках остаётся
-///    под боем, и ходы, подставляющие короля под удар сразу после смены
-///    фаз. Если безопасных нет — берутся все: лучше плохой ход, чем отказ.
+///    под боем, ходы, подставляющие короля под удар сразу после смены
+///    фаз, и ходы, оставляющие королей вплотную в гибридных шашках (при
+///    перевороте короля забирает тот, чей ход). Если безопасных нет —
+///    берутся все: лучше плохой ход, чем отказ.
 /// 2. «Легко» — случайный безопасный ход, без перебора.
 /// 3. Иначе — negamax с альфа-бета-отсечением. В шашках глубина на один
 ///    полуход больше: ветвление там меньше, а серии взятий длиннее.
@@ -104,6 +106,7 @@ pub fn best_move(g: &Game, difficulty: Difficulty, seed: &mut u64) -> Option<Mov
         .copied()
         .filter(|mv| !move_leaves_king_attacked(g, *mv))
         .filter(|mv| !exposes_king_after_flip(g, *mv))
+        .filter(|mv| !move_leaves_kings_adjacent(g, *mv))
         .collect();
     let moves = if safe.is_empty() { all_moves } else { safe };
     if difficulty == Difficulty::Easy && moves.len() > 1 {
@@ -290,9 +293,11 @@ fn eval_for_turn(g: &Game) -> f32 {
 /// в шахматах шашечный вес — добавка (0.45), в шашках наоборот.
 ///
 /// Отдельно оценивается король в шашках: он не «ноль материала», а главная
-/// фигура. Его цена — 18, плюс штраф за каждого, кто может его съесть,
-/// плюс бонус за перекрытые поля приземления (реальная защита от прыжка)
-/// и за свободные поля отхода.
+/// фигура. Его цена — 18, плюс штраф за каждого, кто может его съесть;
+/// прикрытие своими фигурами на диагоналях лишь уменьшает этот штраф,
+/// но не даёт бонуса, когда угроз нет. Плюс бонус за свободные поля отхода.
+/// Короли вплотную в гибриде — преимущество ходящей стороны: при перевороте
+/// она забирает чужого короля.
 ///
 /// В шахматной фазе король неуязвим, но смена фаз сделает его обычной
 /// шашкой. Поэтому перед переворотом добавляется риск: чем ближе смена,
@@ -332,7 +337,11 @@ fn eval_white(g: &Game) -> f32 {
             if let Some(k) = g.king_sq(side) {
                 let threats = king_capturers(&g.board, k, side.other());
                 let cover = blocked_landings(&g.board, k, side);
-                let pen = 26.0 * threats as f32 - 7.0 * cover as f32;
+                // Прикрытие только уменьшает штраф за реальные угрозы.
+                // Без угроз бонуса за фигуры у короля быть не должно:
+                // иначе три своих шашки рядом с королём «дороже» ферзя,
+                // и ИИ готов отдать ферзя, лишь бы поднять cover.
+                let pen = (26.0 * threats as f32 - 7.0 * cover as f32).max(0.0);
                 score += if side == Side::White { -pen } else { pen };
                 // Свобода короля: без пары полей отхода он легко запирается.
                 if threats == 0 {
@@ -341,6 +350,13 @@ fn eval_white(g: &Game) -> f32 {
                     score += if side == Side::White { bonus } else { -bonus };
                 }
             }
+        }
+        // Короли вплотную: в шашках это законно, но при перевороте
+        // в шахматы позиция невозможна — тот, чей ход, забирает чужого
+        // короля (см. `Game::flip_phase`). Поэтому такое положение
+        // выгодно ходящей стороне; оставлять его сопернику — проигрыш.
+        if g.twilight_on() && kings_adjacent(g) {
+            score += if g.turn == Side::White { 10.0 } else { -10.0 };
         }
     }
     // Шахматная фаза: король неуязвим, но смена фаз вот-вот сделает его
@@ -415,6 +431,17 @@ fn king_capturers(b: &Board, target: Square, by: Side) -> usize {
         }
     }
     n
+}
+
+/// Стоят ли короли вплотную (по вертикали, горизонтали или диагонали).
+///
+/// В шашках такая позиция законна, но при перевороте в шахматы она
+/// невозможна: тот, чей ход, забирает чужого короля (см. `flip_phase`).
+fn kings_adjacent(g: &Game) -> bool {
+    let (Some(a), Some(b)) = (g.king_sq(Side::White), g.king_sq(Side::Black)) else {
+        return false;
+    };
+    (a.0 as i32 - b.0 as i32).abs() <= 1 && (a.1 as i32 - b.1 as i32).abs() <= 1
 }
 
 /// Сколько полей приземления за королём уже заняты своими фигурами.
@@ -561,6 +588,49 @@ fn move_leaves_king_attacked(g: &Game, mv: Move) -> bool {
     b[mv.to.1][mv.to.0] = Some(piece);
     let king_after = if mv.from == king { mv.to } else { king };
     checker_attacked(&b, king_after, g.turn.other())
+}
+
+/// Окажутся ли короли вплотную после этого хода в гибридных шашках.
+///
+/// В шашках короли могут стоять рядом по горизонтали и вертикали, но при
+/// смене фаз такой ход — подарок сопернику: тот, чей ход, забирает чужого
+/// короля (`flip_phase`). Поэтому ИИ не должен добровольно оставлять
+/// королей вплотную, если есть ход, разводящий их.
+///
+/// Исключение — взятие чужого короля: это победа, а не ловушка.
+/// В классических шашках (`Nature::Checkers`) переворота нет, и фильтр
+/// не применяется.
+fn move_leaves_kings_adjacent(g: &Game, mv: Move) -> bool {
+    if g.phase != Phase::Checkers || !g.twilight_on() {
+        return false;
+    }
+    let (Some(white_king), Some(black_king)) = (g.king_sq(Side::White), g.king_sq(Side::Black))
+    else {
+        return false;
+    };
+    if let Some(cap) = mv.captured {
+        if let Some(victim) = g.board[cap.1][cap.0] {
+            if victim.kind == Kind::King {
+                // Съесть короля соперника — победа, королей больше нет.
+                return false;
+            }
+        }
+    }
+    let Some(piece) = g.board[mv.from.1][mv.from.0] else {
+        return false;
+    };
+    // Король мог уйти или прийти этим ходом; чужой король не двигается,
+    // потому что взятие короля уже обработано выше.
+    let moved_king = if piece.kind == Kind::King {
+        Some(mv.to)
+    } else {
+        None
+    };
+    let (w, bl) = match g.turn {
+        Side::White => (moved_king.unwrap_or(white_king), black_king),
+        Side::Black => (white_king, moved_king.unwrap_or(black_king)),
+    };
+    (w.0 as i32 - bl.0 as i32).abs() <= 1 && (w.1 as i32 - bl.1 as i32).abs() <= 1
 }
 
 /// Сначала взятия пожирнее — так отсечение работает заметно лучше.
@@ -779,6 +849,357 @@ mod tests {
             }
         }
     }
+
+    fn nm(sq: Square) -> String {
+        format!("{}{}", (b'a' + sq.0 as u8) as char, sq.1 + 1)
+    }
+
+    /// Собирает гибридную шашечную позицию для чёрных по списку
+    /// «клетка → фигура»: `Q*` — дамка, `k*` — король-дамка; регистр
+    /// задаёт сторону, как в шахматной записи.
+    ///
+    /// Остальные правила — по умолчанию (`Game::new`): обязательное
+    /// взятие, «дамки: все», король уходит от боя, серия любая.
+    fn checkers_position(pieces: &[(&str, &str)]) -> Game {
+        let mut g = Game::new(20.0);
+        g.board = [[None; 8]; 8];
+        g.nature = crate::game::Nature::Hybrid;
+        g.phase = Phase::Checkers;
+        g.turn = Side::Black;
+        // Смена фаз по времени, как в партии 15.12.
+        g.twilight_by_moves = false;
+        for (name, code) in pieces {
+            let b = code.as_bytes();
+            let side = if b[0].is_ascii_uppercase() {
+                Side::White
+            } else {
+                Side::Black
+            };
+            let kind = match b[0].to_ascii_uppercase() {
+                b'P' => Kind::Pawn,
+                b'N' => Kind::Knight,
+                b'B' => Kind::Bishop,
+                b'R' => Kind::Rook,
+                b'Q' => Kind::Queen,
+                b'K' => Kind::King,
+                other => panic!("неизвестная фигура {:?} в {code}", other as char),
+            };
+            let (f, r) = sqn(name);
+            let mut p = Piece::new(side, kind);
+            p.crowned = code.contains('*');
+            g.board[r][f] = Some(p);
+        }
+        g
+    }
+
+    fn move_between(g: &Game, from: &str, to: &str) -> Move {
+        let (f, t) = (sqn(from), sqn(to));
+        g.all_moves()
+            .into_iter()
+            .find(|m| m.from == f && m.to == t)
+            .unwrap_or_else(|| panic!("нет хода {from}-{to}"))
+    }
+
+    fn king_pair_adjacent(g: &Game) -> bool {
+        match (g.king_sq(Side::White), g.king_sq(Side::Black)) {
+            (Some(a), Some(b)) => {
+                (a.0 as i32 - b.0 as i32).abs() <= 1 && (a.1 as i32 - b.1 as i32).abs() <= 1
+            }
+            _ => false,
+        }
+    }
+
+    /// Прикрытие короля своими фигурами без реальных угроз не должно
+    /// превращаться в бонус: раньше три шашки на диагоналях давали +21
+    /// (больше ферзя), и ИИ отдавал ферзя, лишь бы поднять cover.
+    #[test]
+    fn checkers_cover_does_not_bonus_without_threats() {
+        // Белый король d5, три своих пешки на диагоналях (c6, e6, c4):
+        // cover = 3, угроз нет.
+        let with_cover = checkers_position(&[
+            ("d5", "K"),
+            ("c6", "P"),
+            ("e6", "P"),
+            ("c4", "P"),
+            ("h8", "k"),
+        ]);
+        let bare = checkers_position(&[("d5", "K"), ("h8", "k")]);
+        let a = eval_white(&with_cover);
+        let b = eval_white(&bare);
+        // Три пешки стоят ~5.85; одиночный король получает +1.2 за каждое
+        // свободное поле отхода. Разница ~3.3, а не ~24, как было бы с +21.
+        assert!(
+            (a - b).abs() < 5.0,
+            "прикрытие без угроз не должно давать бонус: с фигурами {a:.2}, без них {b:.2}"
+        );
+        assert!(
+            a - b > 0.0,
+            "три свои пешки всё же стоят своего материала: {a:.2} против {b:.2}"
+        );
+        // Без исправления cover=3 давал бы +21 и разницу больше 20.
+        assert!(
+            a - b < 10.0,
+            "разница не должна быть на уровне старого бонуса +21: {a:.2} против {b:.2}"
+        );
+    }
+
+    /// Реальная угроза королю без прикрытия должна стоить около 26:
+    /// чёрная шашка c6 может взять белого короля d5 прыжком на e4.
+    #[test]
+    fn checkers_king_threat_penalty_is_real() {
+        let threatened = checkers_position(&[("d5", "K"), ("h8", "k"), ("c6", "p")]);
+        // Та же позиция, но шашка стоит на a6 и короля не достаёт.
+        let safe = checkers_position(&[("d5", "K"), ("h8", "k"), ("a6", "p")]);
+        let t = eval_white(&threatened);
+        let s = eval_white(&safe);
+        assert!(
+            t <= -26.0,
+            "король под боем без прикрытия должен стоить 26+: {t:.2}"
+        );
+        assert!(
+            s - t >= 26.0,
+            "угроза королю должна штрафоваться не меньше чем на 26: {s:.2} против {t:.2}"
+        );
+    }
+
+    /// Позиция перед 77… в партии 15.12 (после 76 b1-a2), ход чёрных.
+    /// h5-d1 (и h5-e2) оставляли королей вплотную к белому королю e1:
+    /// при перевороте белые забирали чёрного короля. Фильтр не должен
+    /// пускать такие ходы, пока есть разводящие.
+    #[test]
+    fn hybrid_ai_does_not_leave_kings_adjacent_at_move_77() {
+        let g = checkers_position(&[
+            ("a1", "R"),
+            ("c1", "B"),
+            ("e1", "K"),
+            ("a2", "N"),
+            ("c2", "P"),
+            ("e3", "P"),
+            ("g3", "Q*"),
+            ("d6", "Q*"),
+            ("f6", "P*"),
+            ("c4", "p"),
+            ("h5", "k"),
+        ]);
+        assert!(!king_pair_adjacent(&g), "до хода короли не вплотную");
+        let bad = move_between(&g, "h5", "d1");
+        assert!(
+            move_leaves_kings_adjacent(&g, bad),
+            "h5-d1 оставляет королей вплотную"
+        );
+        let bad2 = move_between(&g, "h5", "e2");
+        assert!(
+            move_leaves_kings_adjacent(&g, bad2),
+            "h5-e2 оставляет королей вплотную"
+        );
+        let good = move_between(&g, "h5", "f3");
+        assert!(
+            !move_leaves_kings_adjacent(&g, good),
+            "h5-f3 разводит королей"
+        );
+        // В классических шашках переворота нет — фильтр не срабатывает.
+        let mut classic = g.clone();
+        classic.nature = crate::game::Nature::Checkers;
+        assert!(
+            !move_leaves_kings_adjacent(&classic, bad),
+            "в классических шашках короли вплотную законны"
+        );
+        for sd in [seed(), 1, 2, 3] {
+            let mut s = sd;
+            let mv = best_move(&g, Difficulty::Medium, &mut s).expect("ходы есть");
+            assert!(
+                !move_leaves_kings_adjacent(&g, mv),
+                "ИИ оставил королей вплотную: {}-{}",
+                nm(mv.from),
+                nm(mv.to)
+            );
+            let mut after = g.clone();
+            apply_auto(&mut after, mv);
+            assert!(
+                !king_pair_adjacent(&after),
+                "после {}-{} короли всё ещё вплотную",
+                nm(mv.from),
+                nm(mv.to)
+            );
+        }
+    }
+
+    /// Позиция после 78 c2-b3 (перед 79…) в партии 15.12: короли d1/e1
+    /// вплотную, ход чёрных. ИИ обязан развести королей (лучше — взять b3),
+    /// а не двигать пешку c4. Если сыграть c4-d3 и дождаться переворота,
+    /// белые забирают чёрного короля — «король взят».
+    #[test]
+    fn hybrid_ai_separates_kings_at_move_79() {
+        let g = checkers_position(&[
+            ("a1", "R"),
+            ("c1", "B"),
+            ("e1", "K"),
+            ("a2", "N"),
+            ("b3", "P"),
+            ("e3", "P"),
+            ("g3", "Q*"),
+            ("d6", "Q*"),
+            ("f6", "P*"),
+            ("d1", "k*"),
+            ("c4", "p"),
+        ]);
+        assert!(king_pair_adjacent(&g), "короли d1/e1 вплотную");
+        for (from, to) in [("c4", "d3"), ("c4", "b5"), ("c4", "d5"), ("d1", "e2")] {
+            let mv = move_between(&g, from, to);
+            assert!(
+                move_leaves_kings_adjacent(&g, mv),
+                "{from}-{to} оставляет королей вплотную"
+            );
+        }
+        let take = move_between(&g, "d1", "a4");
+        assert!(
+            !move_leaves_kings_adjacent(&g, take),
+            "взятие b3 разводит королей"
+        );
+        for sd in [seed(), 1, 2, 3] {
+            let mut s = sd;
+            let mv = best_move(&g, Difficulty::Medium, &mut s).expect("ходы есть");
+            assert!(
+                !move_leaves_kings_adjacent(&g, mv),
+                "ИИ оставил королей вплотную: {}-{}",
+                nm(mv.from),
+                nm(mv.to)
+            );
+            assert_eq!(
+                (mv.from, mv.to),
+                (sqn("d1"), sqn("a4")),
+                "ожидалось взятие d1-a4 (b3), получено {}-{}",
+                nm(mv.from),
+                nm(mv.to)
+            );
+        }
+        // Контрольный сценарий партии: 79…c4-d3, затем переворот.
+        let mut bad = g.clone();
+        apply_auto(&mut bad, move_between(&g, "c4", "d3"));
+        bad.trans = 1.0;
+        bad.settle_twilight();
+        assert!(
+            matches!(bad.status, Status::Win { side: Side::White, .. }),
+            "после 79…c4-d3 переворот должен отдавать победу белым: {:?}",
+            bad.status
+        );
+    }
+
+    /// Позиция перед 12… в партии 15.12 (после 11 e5-d6): 12…a8-b7,
+    /// 12…c8-b7 и 12…e8-c6 вынуждают 13 d6xb4, 14…Qa5xc3, 15 d2xb4
+    /// и теряют ферзя. Раньше ИИ считал их лучшими (4.31 против 3.66
+    /// у 12…Qa5-b6) из-за +7 за каждую фигуру у короля; теперь уводит ферзя.
+    #[test]
+    fn hybrid_ai_saves_queen_before_move_12() {
+        let g = checkers_position(&[
+            ("a1", "R"),
+            ("b1", "N"),
+            ("c1", "B"),
+            ("d1", "Q"),
+            ("e1", "K"),
+            ("h1", "R"),
+            ("a2", "P"),
+            ("b2", "P"),
+            ("c2", "P"),
+            ("d2", "P"),
+            ("e2", "P"),
+            ("f2", "P"),
+            ("g2", "B"),
+            ("h3", "P"),
+            ("g4", "P"),
+            ("d6", "N"),
+            ("a8", "r"),
+            ("b8", "n"),
+            ("c8", "b"),
+            ("e8", "k"),
+            ("f8", "b"),
+            ("h8", "r"),
+            ("a7", "p"),
+            ("b5", "p"),
+            ("c5", "p"),
+            ("d5", "p"),
+            ("e7", "p"),
+            ("f7", "p"),
+            ("g7", "p"),
+            ("h7", "p"),
+            ("a5", "q"),
+            ("f6", "n"),
+        ]);
+        let losing = [
+            (sqn("a8"), sqn("b7")),
+            (sqn("c8"), sqn("b7")),
+            (sqn("e8"), sqn("c6")),
+        ];
+        for sd in [seed(), 1, 2, 3] {
+            let mut s = sd;
+            let mv = best_move(&g, Difficulty::Medium, &mut s).expect("ходы есть");
+            assert!(
+                !losing.contains(&(mv.from, mv.to)),
+                "ход {}-{} теряет ферзя, а ИИ выбрал его",
+                nm(mv.from),
+                nm(mv.to)
+            );
+            assert_eq!(
+                (mv.from, mv.to),
+                (sqn("a5"), sqn("b6")),
+                "ожидалось 12…Qa5-b6 (уводит ферзя), получено {}-{}",
+                nm(mv.from),
+                nm(mv.to)
+            );
+        }
+    }
+
+    /// Позиция перед 38… в партии 15.12: у чёрного короля c6 три своих
+    /// на диагоналях (b7, b5, d5), угроз нет. Раньше это давало +21 и
+    /// eval_white = −21.44; ИИ выбирал 38…f5-e4, теряя слона после 39 d3xf5.
+    /// Теперь оценка по материалу (около нуля), а f5-e4 — не лучший ход.
+    #[test]
+    fn checkers_eval_at_move_38_is_material_like() {
+        let g = checkers_position(&[
+            ("a1", "R"),
+            ("b1", "N"),
+            ("c1", "B"),
+            ("d1", "Q"),
+            ("e1", "K"),
+            ("a2", "P"),
+            ("b2", "P"),
+            ("c2", "P"),
+            ("d3", "P"),
+            ("e3", "P"),
+            ("h4", "P"),
+            ("b7", "r"),
+            ("a6", "n"),
+            ("c6", "k"),
+            ("d6", "p"),
+            ("f6", "n"),
+            ("b5", "p"),
+            ("d5", "p"),
+            ("f5", "b"),
+            ("h5", "p"),
+            ("a7", "p"),
+            ("g7", "p"),
+            ("f8", "b"),
+        ]);
+        let v = eval_white(&g);
+        assert!(
+            v > -5.0,
+            "прикрытие без угроз не должно давать +21: eval_white={v:.2}, ожидалось около нуля"
+        );
+        assert!(
+            v < 5.0,
+            "оценка должна быть по материалу, а не бонусом за прикрытие: {v:.2}"
+        );
+        for sd in [seed(), 1, 2, 3] {
+            let mut s = sd;
+            let mv = best_move(&g, Difficulty::Medium, &mut s).expect("ходы есть");
+            assert_ne!(
+                (mv.from, mv.to),
+                (sqn("f5"), sqn("e4")),
+                "38…f5-e4 теряет слона после 39 d3xf5"
+            );
+        }
+    }
+
 }
 
     #[test]

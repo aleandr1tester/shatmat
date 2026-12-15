@@ -1242,7 +1242,7 @@ const RULE_DEMOS: &[RuleDemo] = &[
     RuleDemo {
         title: "Смена природы",
         section: 1,
-        text: "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Фигуры превращаются: пешка становится шашкой, ферзь — дамкой, король в шашках остаётся с меткой и его можно взять. Нажмите «Показать» и посмотрите на доску.",
+        text: "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Шахматные фигуры становятся шашками; те, что уже были дамками, остаются дамками, а на последнем ряду дамками становятся все фигуры («Дамки: все»); король в шашках остаётся с меткой, и его можно взять. Нажмите «Показать» и посмотрите на доску.",
         pieces: &[
             // белые: весь набор рангов и одна дамка
             ((3, 0), Side::White, Kind::Queen, false, false),
@@ -1367,7 +1367,7 @@ const RULE_DEMOS: &[RuleDemo] = &[
     RuleDemo {
         title: "Коронация",
         section: 3,
-        text: "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все».",
+        text: "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка: ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда.",
         pieces: &[
             ((1, 6), Side::White, Kind::Pawn, false, true),
             ((6, 1), Side::Black, Kind::Pawn, false, true),
@@ -1488,7 +1488,8 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
     let chess_rules = [
         "Ходы классические: пешка, конь, слон, ладья, ферзь, король.",
         "Без рокировки и взятия на проходе — только чистые ходы.",
-        "Пешка на последнем ряду по умолчанию становится ферзём; выбор фигуры — в настройках.",
+        "Пешка на последнем ряду становится ферзём; в настройках включается выбор фигуры (по умолчанию он включён).",
+        "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка: ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду.",
         "Шах и мат работают: короля нельзя оставить под боем.",
         "Пат не ничья: сумерки сразу продолжают бой.",
     ];
@@ -1504,7 +1505,8 @@ fn rules_job(width: f32) -> egui::text::LayoutJob {
         "Бить обязательно; серия взятий продолжается, пока есть цель.",
         "Обязательное взятие можно отключить в настройках.",
         "Иконки на шашках показывают вид фигуры; пешки — без иконок.",
-        "По умолчанию дамкой может стать любая фигура; «Дамки: пешки» — только пешки.",
+        "Пешка на последнем ряду становится дамкой всегда — и ходом, и при переходе в шашки. Остальные фигуры становятся дамками с настройкой «Дамки: все»; «Дамки: пешки» оставляет коронацию только пешкам.",
+        "Дамка сохраняет корону и в следующих шашечных фазах: фигура, ставшая дамкой, остаётся ею, даже если отошла с последнего ряда.",
         "Шашка на последнем ряду становится дамкой и продолжает серию как дамка.",
         "Короля можно съесть и победить.",
         "Обязательный бой действует для всех шашек, кроме короля: он бьёт только по желанию.",
@@ -2643,6 +2645,7 @@ impl App {
         let move_timer = self.game.move_timer;
         let mandatory_capture = self.game.mandatory_capture;
         let crown_non_pawns = self.game.crown_non_pawns;
+        let damka_pawn_queen = self.game.damka_pawn_queen;
         let nature = self.game.nature;
         let hide_switch_hint = self.game.hide_switch_hint;
         self.game = Game::new_nature(chess_len, nature);
@@ -2656,6 +2659,7 @@ impl App {
         self.game.move_timer = move_timer;
         self.game.mandatory_capture = mandatory_capture;
         self.game.crown_non_pawns = crown_non_pawns;
+        self.game.damka_pawn_queen = damka_pawn_queen;
         self.game.seed_rng(random_seed());
         self.game.refresh_phase_timer();
         self.game.move_anim_secs = smooth;
@@ -6392,7 +6396,7 @@ impl App {
         let hybrid_rules: Vec<String> = if classic_mode {
             Vec::new()
         } else {
-            let lines: [&str; 5] = [
+            let lines: [&str; 6] = [
                 if g.mandatory_capture {
                     "Бить обязательно; серию нужно продолжать."
                 } else {
@@ -6417,6 +6421,11 @@ impl App {
                     "Простые шашки бьют только вперёд."
                 } else {
                     "Простые шашки бьют и вперёд, и назад."
+                },
+                if g.damka_pawn_queen {
+                    "Пешка, ставшая дамкой, при переходе в шахматы становится ферзём."
+                } else {
+                    "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
                 },
             ];
             lines.iter().map(|l| i18n::tr(l).to_string()).collect()
@@ -6995,6 +7004,8 @@ mandatory_capture={}
 \
 crown_non_pawns={}
 \
+damka_pawn_queen={}
+\
 max_chain={}
 \
 king_escape={}
@@ -7052,6 +7063,7 @@ net_host_black={}
             on(g.promotion_choice),
             on(g.mandatory_capture),
             on(g.crown_non_pawns),
+            on(g.damka_pawn_queen),
             on(g.max_chain),
             on(g.king_escape),
             on(g.capture_forward_only),
@@ -7130,6 +7142,7 @@ net_host_black={}
         rules.promotion_choice = flag("promotion", rules.promotion_choice);
         rules.mandatory_capture = flag("mandatory_capture", rules.mandatory_capture);
         rules.crown_non_pawns = flag("crown_non_pawns", rules.crown_non_pawns);
+        rules.damka_pawn_queen = flag("damka_pawn_queen", rules.damka_pawn_queen);
         rules.max_chain = flag("max_chain", rules.max_chain);
         rules.king_escape = flag("king_escape", rules.king_escape);
         rules.capture_forward_only = flag("capture_forward", rules.capture_forward_only);
@@ -8011,12 +8024,28 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             alpha(pal.text_dim, 0.75),
         );
         ry += 15.0;
-        let promo_w = (right_w - 8.0) * 0.5;
+        // Три чипа в ряд: «Всегда ферзь», «Выбор фигуры» и «Пешка-дамка →
+        // ферзь». Первые два — про шахматное превращение (золотые), третий —
+        // про переход шашки → шахматы, поэтому в шашечных тонах (бирюзовый).
+        let promo_gap = 8.0;
+        let promo_w = (right_w - promo_gap * 2.0) * 0.29;
         let always = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(promo_w, 28.0));
         let choose = Rect::from_min_size(
-            Pos2::new(right_x + promo_w + 8.0, ry),
+            Pos2::new(right_x + promo_w + promo_gap, ry),
             Vec2::new(promo_w, 28.0),
         );
+        let damka_w = right_w - (promo_w + promo_gap) * 2.0;
+        let damka_chip = Rect::from_min_size(
+            Pos2::new(right_x + (promo_w + promo_gap) * 2.0, ry),
+            Vec2::new(damka_w, 28.0),
+        );
+        let mut check_pal = pal;
+        check_pal.accent = check_acc;
+        let damka_label = if self.game.damka_pawn_queen {
+            i18n::tr("Пешка-дамка: ферзь")
+        } else {
+            i18n::tr("Пешка-дамка: пешка")
+        };
         if chess_ok {
             if chip(ui, always, i18n::tr("Всегда ферзь"), !self.game.promotion_choice, &pal) {
                 self.game.promotion_choice = false;
@@ -8027,6 +8056,14 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         } else {
             chip_off(painter, always, i18n::tr("Всегда ферзь"), &pal);
             chip_off(painter, choose, i18n::tr("Выбор фигуры"), &pal);
+        }
+        // Чип действует только в сумерках: в одной игре переворота нет.
+        if phase_ok {
+            if chip(ui, damka_chip, damka_label, self.game.damka_pawn_queen, &check_pal) {
+                self.game.damka_pawn_queen = !self.game.damka_pawn_queen;
+            }
+        } else {
+            chip_off(painter, damka_chip, damka_label, &pal);
         }
         ry += 36.0;
 
@@ -8600,6 +8637,21 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 );
                 ry += 15.0;
             }
+            if phase_ok {
+                text_fit(
+                    painter,
+                    Pos2::new(right_x, ry),
+                    if self.game.damka_pawn_queen {
+                        "Пешка, ставшая дамкой, при переходе в шахматы становится ферзём."
+                    } else {
+                        "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
+                    },
+                    right_w,
+                    11.0,
+                    alpha(pal.text_dim, 0.95),
+                );
+                ry += 15.0;
+            }
             text_fit(
                 painter,
                 Pos2::new(right_x, ry),
@@ -8648,7 +8700,8 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         }
         group_title(painter, right_x, ry, "Код правил партии", pal.accent);
         ry += 18.0;
-        // Код правил один и полный: 7 символов `XXXX-XXX`. Тот же код едет
+        // Код правил один и полный: 7 символов `XXXX-XXX`, а с чипом
+        // «Пешка-дамка: ферзь» — 9 символов `XXXX-XXXXX`. Тот же код едет
         // в приглашении и пишется в логи, поэтому настройки восстанавливаются
         // бит в бит.
         let code = rulecode::encode(&rulecode::Rules::from_game(&self.game));
@@ -8726,7 +8779,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             .font(FontId::proportional(12.0))
             .text_color(pal.text)
             .frame(false)
-            .hint_text("XXXX-XXX");
+            .hint_text("XXXX-XXX / XXXX-XXXXX");
         ui.put(input_rect.shrink2(Vec2::new(8.0, 0.0)), code_field);
         // «Применить» — нейтральная кнопка: без жёлтой заливки, но на всю
         // высоту ряда.
@@ -12257,7 +12310,7 @@ fn guide_checkers_text(kind: Kind, damka: bool) -> (&'static str, &'static str) 
         );
     }
     (
-        "Все пешки в шашках — обычные шашки: по диагонали на одну клетку вперёд и назад. На последнем ряду пешка становится дамкой.",
+        "Все пешки в шашках — обычные шашки: по диагонали на одну клетку вперёд и назад. На последнем ряду пешка становится дамкой и остаётся ею в следующих шашечных фазах; при переходе в шахматы пешка-дамка становится ферзём.",
         "Бьёт через соседнюю вражескую шашку на свободную клетку за ней; серия продолжается. Иконки коня, слона, ладьи и ферзя — только шахматные метки, особых прав не дают; их можно скрыть в настройках.",
     )
 }
@@ -12267,7 +12320,7 @@ fn guide_text(kind: Kind, checkers: bool) -> (&'static str, &'static str) {
     if checkers {
         return match kind {
             Kind::Pawn => (
-                "Обычная шашка ходит по диагонали на одну клетку вперёд и назад. На последнем ряду становится дамкой, которая летит по диагонали на любое расстояние.",
+                "Обычная шашка ходит по диагонали на одну клетку вперёд и назад. На последнем ряду становится дамкой, которая летит по диагонали на любое расстояние; корона сохраняется и в следующих шашечных фазах.",
                 "Бьёт через соседнюю вражескую шашку, вставая на свободную клетку за ней. Серия взятий продолжается, пока есть цель. Обязательный бой можно отключить в настройках.",
             ),
             Kind::King => (
@@ -12283,7 +12336,7 @@ fn guide_text(kind: Kind, checkers: bool) -> (&'static str, &'static str) {
     match kind {
         Kind::Pawn => (
             "Идёт на одну клетку вперёд; с начальной позиции — на две, если путь свободен.",
-            "Бьёт по диагонали на одну клетку вперёд. Взятия на проходе в этой версии нет. На последнем ряду превращается в ферзя или выбранную фигуру.",
+            "Бьёт по диагонали на одну клетку вперёд. Взятия на проходе в этой версии нет. На последнем ряду превращается в ферзя или выбранную фигуру. Пешка, ставшая в шашках дамкой, возвращается в шахматы ферзём — где бы она ни стояла.",
         ),
         Kind::Knight => (
             "Ходит буквой Г: две клетки по одной оси и одна по другой. Перепрыгивает фигуры.",

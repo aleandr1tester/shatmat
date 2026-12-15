@@ -23,6 +23,8 @@ EXE = os.path.join(
     "release",
     "shatmat.exe",
 )
+SETTINGS = os.path.join(os.path.dirname(EXE), "settings.cfg")
+EXE_MUSIC = os.path.join(os.path.dirname(EXE), "music")
 
 SHOTS = [
     ("settings.webp", "settings", "ru"),
@@ -47,14 +49,36 @@ def _utf8_stdout():
 
 _utf8_stdout()
 
+
+def shot_env():
+    """Окружение для съёмки: масштаб 100 % и заводские настройки.
+
+    Снимки сайта должны быть одинаковыми на любой машине. На дисплее с
+    масштабом 125–150 % окно и шрифты крупнее, а кроп настроек рассчитан на
+    100 %; `__COMPAT_LAYER=DPIUNAWARE` заставляет Windows отдавать процессу
+    масштаб 1.0. На 100 % это ничего не меняет, на других ОС переменная лишняя.
+    """
+    env = os.environ.copy()
+    if os.name == "nt":
+        env["__COMPAT_LAYER"] = "DPIUNAWARE"
+    return env
+
+
 def shot(name, demo, lang):
     tmp = os.path.join(tempfile.gettempdir(), "shatmat_shot_" + name + ".png")
     if os.path.exists(tmp):
         os.remove(tmp)
-    subprocess.run([EXE, "--screenshot", tmp, "--demo", demo, "--lang", lang], check=True)
+    subprocess.run(
+        [EXE, "--screenshot", tmp, "--demo", demo, "--lang", lang],
+        check=True,
+        env=shot_env(),
+    )
     im = Image.open(tmp).convert("RGB")
     if demo == "settings":
-        im = im.crop((185, 15, 1065, 780))
+        # Кроп настроек: окно по центру, его ширина 762 px при масштабе 100 %.
+        # Нижняя граница — по высоте кадра: окно подгоняется под экран, и на
+        # маленьком экране кадр ниже 780 px.
+        im = im.crop((185, 15, 1065, min(780, im.height)))
     im = im.resize((WIDTH, int(im.height * WIDTH / im.width)), Image.LANCZOS)
     out = os.path.join(IMG, name)
     im.save(out, quality=86, method=6)
@@ -68,7 +92,9 @@ def animation(name, lang):
         os.remove(f)
     os.makedirs(folder, exist_ok=True)
     subprocess.run(
-        [EXE, "--frames", folder, "--frames-want", "48", "--lang", lang], check=True
+        [EXE, "--frames", folder, "--frames-want", "48", "--lang", lang],
+        check=True,
+        env=shot_env(),
     )
     files = sorted(glob.glob(os.path.join(folder, "f*.png")))
     if not files:
@@ -88,19 +114,52 @@ def animation(name, lang):
 def main():
     if not os.path.exists(EXE):
         raise SystemExit("нет exe: сначала cargo build --release")
+    # Снимки снимаются с заводскими настройками: чужой settings.cfg рядом с
+    # exe (от ручных запусков) менял бы режим, громкости и состав правил на
+    # картинках сайта. Прячем файл на время съёмки и возвращаем как был.
+    saved_settings = None
+    if os.path.exists(SETTINGS):
+        with open(SETTINGS, "rb") as f:
+            saved_settings = f.read()
+        os.remove(SETTINGS)
+    # Музыка ищется сначала рядом с exe, потом в рабочей папке (корень репо).
+    # Старая папка music рядом с exe давала бы в снимках чужой плейлист —
+    # убираем её на время съёмки, чтобы игра взяла треки из репозитория.
+    music_backup = EXE_MUSIC + ".shots-bak"
+    moved_music = False
+    if os.path.isdir(EXE_MUSIC):
+        if os.path.isdir(music_backup):
+            import shutil
+            shutil.rmtree(music_backup)
+        os.rename(EXE_MUSIC, music_backup)
+        moved_music = True
     meta = {"images": {}, "animations": {}}
-    for name, demo, lang in SHOTS:
-        size = shot(name, demo, lang)
-        meta["images"][name] = {"lang": lang, "demo": demo, "bytes": size}
-        print(name, lang, size // 1024, "KB")
-    for name, lang in (("transition.webp", "ru"), ("transition-en.webp", "en")):
-        frames, size = animation(name, lang)
-        meta["animations"][name] = {"lang": lang, "frames": frames, "bytes": size}
-        print(name, lang, frames, "кадров", size // 1024, "KB")
-    io.open(os.path.join(IMG, "shots.json"), "w", encoding="utf-8", newline="\n").write(
-        json.dumps(meta, ensure_ascii=False, indent=2) + "\n"
-    )
-    print("готово")
+    try:
+        for name, demo, lang in SHOTS:
+            size = shot(name, demo, lang)
+            meta["images"][name] = {"lang": lang, "demo": demo, "bytes": size}
+            print(name, lang, size // 1024, "KB")
+        for name, lang in (("transition.webp", "ru"), ("transition-en.webp", "en")):
+            frames, size = animation(name, lang)
+            meta["animations"][name] = {"lang": lang, "frames": frames, "bytes": size}
+            print(name, lang, frames, "кадров", size // 1024, "KB")
+        io.open(os.path.join(IMG, "shots.json"), "w", encoding="utf-8", newline="\n").write(
+            json.dumps(meta, ensure_ascii=False, indent=2) + "\n"
+        )
+        print("готово")
+    finally:
+        # exe мог создать свой settings.cfg при съёмке — убираем его и
+        # возвращаем прежний, если он был.
+        if os.path.exists(SETTINGS):
+            os.remove(SETTINGS)
+        if saved_settings is not None:
+            with open(SETTINGS, "wb") as f:
+                f.write(saved_settings)
+        if moved_music:
+            if os.path.isdir(EXE_MUSIC):
+                import shutil
+                shutil.rmtree(EXE_MUSIC)
+            os.rename(music_backup, EXE_MUSIC)
 
 
 if __name__ == "__main__":

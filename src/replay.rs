@@ -52,6 +52,9 @@ struct Logged {
     mandatory_capture: bool,
     crown_non_pawns: bool,
     king_escape: bool,
+    /// Чип «Пешка-дамка → ферзь» из шапки лога. В старых логах строки нет —
+    /// тогда чип выключен (партия игралась по старому правилу).
+    damka_pawn_queen: bool,
     result: String,
     moves: Vec<MoveRow>,
 }
@@ -173,6 +176,7 @@ fn check(path: &Path) -> Result<Outcome, String> {
     g.mandatory_capture = logged.mandatory_capture;
     g.crown_non_pawns = logged.crown_non_pawns;
     g.king_escape = logged.king_escape;
+    g.damka_pawn_queen = logged.damka_pawn_queen;
 
     for (i, mv) in logged.moves.iter().enumerate() {
         settle(&mut g);
@@ -274,6 +278,7 @@ pub fn load_game(path: &Path) -> Option<Game> {
     g.mandatory_capture = logged.mandatory_capture;
     g.crown_non_pawns = logged.crown_non_pawns;
     g.king_escape = logged.king_escape;
+    g.damka_pawn_queen = logged.damka_pawn_queen;
     // Доска ведётся строго по логу: правила не перепроверяем, поэтому
     // откроется любая партия, даже если движок уже играет иначе.
     for row in &logged.moves {
@@ -506,6 +511,8 @@ fn parse(text: &str) -> Result<Logged, String> {
         mandatory_capture: true,
         crown_non_pawns: true,
         king_escape: true,
+        // Старые логи без строки «Пешка-дамка» игрались по старому правилу.
+        damka_pawn_queen: false,
         result: String::new(),
         moves: Vec::new(),
     };
@@ -605,6 +612,12 @@ fn parse(text: &str) -> Result<Logged, String> {
             logged.crown_non_pawns = line.ends_with("вкл");
         } else if line.starts_with("Король уходит от боя:") {
             logged.king_escape = line.ends_with("вкл");
+        } else if line.starts_with("Пешка-дамка") || line.starts_with("Crowned pawn") {
+            // Русская и английская шапка (в не-русских локализациях строки
+            // журнала пишутся по-английски). Строка лога повторяет чип:
+            // «Пешка-дамка: ферзь» / «Пешка-дамка: пешка».
+            let l = line.trim_end();
+            logged.damka_pawn_queen = l.ends_with("ферзь") || l.ends_with("queen");
         } else if let Some(rest) = line.strip_prefix("Результат: ") {
             logged.result = rest.trim().to_string();
         }

@@ -359,8 +359,8 @@ msgstr "Moves are classic: pawn, knight, bishop, rook, queen, king."
 msgid "Без рокировки и взятия на проходе — только чистые ходы."
 msgstr "No castling and no en passant — clean moves only."
 
-msgid "Пешка на последнем ряду по умолчанию становится ферзём; выбор фигуры — в настройках."
-msgstr "By default a pawn on the last rank becomes a queen; the piece is chosen in settings."
+msgid "Пешка на последнем ряду становится ферзём; в настройках включается выбор фигуры (по умолчанию он включён)."
+msgstr "A pawn on the last rank becomes a queen; the piece can be chosen in settings (the choice is on by default)."
 
 msgid "Шах и мат работают: короля нельзя оставить под боем."
 msgstr "Check and checkmate work: the king cannot be left under attack."
@@ -392,8 +392,8 @@ msgstr "Mandatory capture can be turned off in settings."
 msgid "Иконки на шашках показывают вид фигуры; пешки — без иконок."
 msgstr "Icons on checkers show the piece type; pawns have no icons."
 
-msgid "По умолчанию дамкой может стать любая фигура; «Дамки: пешки» — только пешки."
-msgstr "By default any piece can become a checker king; \"Checker kings: pawns\" — only pawns."
+msgid "Пешка на последнем ряду становится дамкой всегда — и ходом, и при переходе в шашки. Остальные фигуры становятся дамками с настройкой «Дамки: все»; «Дамки: пешки» оставляет коронацию только пешкам."
+msgstr "A pawn on the last rank always becomes a checker king — both by moving there and when the nature shifts to checkers. Other pieces become checker kings with the «Checker kings: all» setting; «Checker kings: pawns» keeps crowning to pawns only."Checker kings: pawns\" — only pawns."
 
 msgid "Шашка на последнем ряду становится дамкой и продолжает серию как дамка."
 msgstr "A checker on the last rank becomes a checker king and continues the series as a checker king."
@@ -572,14 +572,14 @@ msgstr "A pawn-king with a circle. It moves and captures like an ordinary pawn, 
 msgid "Бьёт как обычная шашка — через соседнюю фигуру на свободную клетку за ней. Может стать дамкой, если включено «Дамки: все»."
 msgstr "It captures like an ordinary checker — through an adjacent piece onto a free square beyond it. It can become a checker king if \"Checker kings: all\" is enabled."
 
-msgid "Все пешки в шашках — обычные шашки: по диагонали на одну клетку вперёд и назад. На последнем ряду пешка становится дамкой."
-msgstr "All pawns in checkers are ordinary checkers: diagonally one square forward and backward. On the last rank a pawn becomes a checker king."
+msgid "Все пешки в шашках — обычные шашки: по диагонали на одну клетку вперёд и назад. На последнем ряду пешка становится дамкой и остаётся ею в следующих шашечных фазах; при переходе в шахматы пешка-дамка становится ферзём."
+msgstr "All pawns in checkers are ordinary checkers: diagonally one square forward and backward. On the last rank a pawn becomes a checker king and stays one in later checkers phases; when the nature shifts to chess, a pawn that became a checker king becomes a queen."
 
 msgid "Бьёт через соседнюю вражескую шашку на свободную клетку за ней; серия продолжается. Иконки коня, слона, ладьи и ферзя — только шахматные метки, особых прав не дают; их можно скрыть в настройках."
 msgstr "It captures through an adjacent enemy checker onto a free square beyond it; the series continues. Knight, bishop, rook and queen icons are only chess markers and grant no special rights; they can be hidden in settings."
 
-msgid "Обычная шашка ходит по диагонали на одну клетку вперёд и назад. На последнем ряду становится дамкой, которая летит по диагонали на любое расстояние."
-msgstr "An ordinary checker moves diagonally one square forward and backward. On the last rank it becomes a checker king, which flies diagonally for any distance."
+msgid "Обычная шашка ходит по диагонали на одну клетку вперёд и назад. На последнем ряду становится дамкой, которая летит по диагонали на любое расстояние; корона сохраняется и в следующих шашечных фазах."
+msgstr "An ordinary checker moves diagonally one square forward and backward. On the last rank it becomes a checker king, which flies along the diagonal any distance; the crown stays in later checkers phases."
 
 msgid "Бьёт через соседнюю вражескую шашку, вставая на свободную клетку за ней. Серия взятий продолжается, пока есть цель. Обязательный бой можно отключить в настройках."
 msgstr "It captures through an adjacent enemy checker, landing on a free square beyond it. The capture series continues while there is a target. Mandatory capture can be turned off in settings."
@@ -599,8 +599,8 @@ msgstr "It captures through an adjacent enemy piece, landing on a free square be
 msgid "Идёт на одну клетку вперёд; с начальной позиции — на две, если путь свободен."
 msgstr "It moves one square forward; from the starting position — two, if the path is clear."
 
-msgid "Бьёт по диагонали на одну клетку вперёд. Взятия на проходе в этой версии нет. На последнем ряду превращается в ферзя или выбранную фигуру."
-msgstr "It captures diagonally one square forward. There is no en passant in this version. On the last rank it promotes to a queen or the chosen piece."
+msgid "Бьёт по диагонали на одну клетку вперёд. Взятия на проходе в этой версии нет. На последнем ряду превращается в ферзя или выбранную фигуру. Пешка, ставшая в шашках дамкой, возвращается в шахматы ферзём — где бы она ни стояла."
+msgstr "Captures diagonally one square forward. There is no en passant in this version. On the last rank it promotes to a queen or the chosen piece. A pawn that became a checker king in checkers returns to chess as a queen, wherever it stands."
 
 msgid "Ходит буквой Г: две клетки по одной оси и одна по другой. Перепрыгивает фигуры."
 msgstr "It moves in an L shape: two squares along one axis and one along the other. It jumps over pieces."
@@ -1195,8 +1195,8 @@ msgstr "Rules demo"
 msgid "Смена природы"
 msgstr "Nature shift"
 
-msgid "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Фигуры превращаются: пешка становится шашкой, ферзь — дамкой, король в шашках остаётся с меткой и его можно взять. Нажмите «Показать» и посмотрите на доску."
-msgstr "A game runs in two natures: chess and checkers. The panel shows how many moves remain before the shift. After the last move the board freezes for a moment — that is not a hang: the nature is changing. Pieces transform: a pawn becomes a checker, a queen becomes a checker king, the king in checkers keeps its mark and can be captured. Press «Show» and watch the board."
+msgid "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Шахматные фигуры становятся шашками; те, что уже были дамками, остаются дамками, а на последнем ряду дамками становятся все фигуры («Дамки: все»); король в шашках остаётся с меткой, и его можно взять. Нажмите «Показать» и посмотрите на доску."
+msgstr "A game is played in two natures: chess and checkers. The panel shows how many moves are left until the shift. After the last move the board pauses — this is not a freeze: the nature is changing. Chess pieces become checkers; those that were already checker kings stay checker kings, and on the last rank every piece becomes a checker king («Checker kings: all»); the king stays marked in checkers and can be captured. Press «Show» and look at the board."
 
 msgid "Серия взятий"
 msgstr "Capture chain"
@@ -1228,8 +1228,8 @@ msgstr "A piece stands behind the king on the diagonal: the landing square is oc
 msgid "Коронация"
 msgstr "Coronation"
 
-msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»."
-msgstr "A checker moves and captures diagonally, and reaching the last rank it becomes a checker king: it then flies along the whole diagonal. When the nature shifts to checkers, every piece on the last rank becomes a checker king — the «Checker kings: all» setting."
+msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка: ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда."
+msgstr "A checker moves and captures diagonally, and reaching the last rank it becomes a checker king: it then flies along the whole diagonal. The crown stays in later checkers phases. When the nature shifts to chess, a pawn that became a checker king becomes a queen — wherever it stands (the «Crowned pawn: queen» chip). When the nature shifts to checkers, every piece on the last rank becomes a checker king — the «Checker kings: all» setting; pawns always do."
 
 msgid "Победа и ничья"
 msgstr "Win and draw"
@@ -1928,3 +1928,26 @@ msgstr " · no switch hint"
 msgid "Смена фазы по общему таймеру."
 msgstr "Phase change on a shared timer."
 
+msgid "Пешка-дамка: ферзь"
+msgstr "Crowned pawn: queen"
+
+msgid "Пешка-дамка: пешка"
+msgstr "Crowned pawn: pawn"
+
+msgid "Пешка, ставшая дамкой, при переходе в шахматы становится ферзём."
+msgstr "A pawn that became a checker king becomes a queen when the nature shifts to chess."
+
+msgid "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
+msgstr "A crowned pawn returns to being a pawn; it becomes a queen only on the last rank."
+
+msgid "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка: ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду."
+msgstr "A pawn that became a checker king in the checkers phase becomes a queen when the nature shifts to chess, even if it has left the last rank. This is the «Crowned pawn: queen» chip; switched off, it turns the pawn back into a pawn — then only a pawn on the last rank becomes a queen."
+
+msgid "Дамка сохраняет корону и в следующих шашечных фазах: фигура, ставшая дамкой, остаётся ею, даже если отошла с последнего ряда."
+msgstr "A checker king keeps its crown in later checkers phases: a piece that became a checker king stays one, even if it has left the last rank."
+
+msgid "Пешка-дамка: ферзь\n"
+msgstr "Crowned pawn: queen\n"
+
+msgid "Пешка-дамка: пешка\n"
+msgstr "Crowned pawn: pawn\n"

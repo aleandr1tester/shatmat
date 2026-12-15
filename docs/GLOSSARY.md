@@ -20,7 +20,8 @@
 | шашки (природа) | checkers | Damespiel | damas | dames | dama | игра по шашечным правилам |
 | шашка | checker | Stein | ficha | pion de dames | pul | простая фигура в шашечной природе |
 | пешка | pawn | Bauer | peón | pion | piyon | фигура-пешка (в шашках рисуется шашкой) |
-| дамка | checker king | Dame | dama | dame | dama | шашка, дошедшая до последнего ряда; летит по диагонали |
+| дамка | checker king | Dame | dama | dame | dama | шашка, дошедшая до последнего ряда; летит по диагонали и сохраняет корону в следующих шашечных фазах |
+| пешка-дамка | crowned pawn | gekrönter Bauer | peón coronado | pion couronné | taçlı piyon | пешка, ставшая дамкой; при переходе в шахматы — ферзь (чип «Пешка-дамка: ферзь») |
 | король-шашка | king-checker | König-Stein | rey-ficha | roi-pion | şah-taşı | король в шашечной природе: ходит как дамка, его можно взять |
 | конь | knight | Springer | caballo | cavalier | at | шахматный конь |
 | слон | bishop | Läufer | alfil | fou | fil | шахматный слон |
@@ -37,7 +38,7 @@
 | пат | stalemate | Patt | ahogado | pat | pat | ходов нет, но шаха нет; здесь не ничья, а повод для сумерек |
 | пропуск | pass | Zug wird übersprungen | se pasa | passe | pas | в шашках нечем ходить — очередь переходит сопернику |
 | ничья | draw | Remis | tablas | nulle | beraberlik | результат без победителя |
-| код правил | rules code | Regeln-Code | código de reglas | code des règles | kurallar kodu | 7 символов `XXXX-XXX`; полный, без контрольной суммы, версия формата в старших битах |
+| код правил | rules code | Regeln-Code | código de reglas | code des règles | kurallar kodu | 7 символов `XXXX-XXX` (9 — с чипом «Пешка-дамка: ферзь»); полный, без контрольной суммы, версия формата в старших битах |
 | приглашение | invite code | Einladungscode | código de invitación | code d'invitation | davet kodu | 8 символов — только ID игрока; правила видны из маяка |
 | журнал партии | game log | Partie-Log | registro de la partida | journal de la partie | parti günlüğü | файл с записью ходов и правил |
 | лог (короткая подпись) | log | Log | registro | journal | günlük | то же, что журнал партии: короткое слово в интерфейсе (кнопки, поля отчёта) |
@@ -66,6 +67,12 @@
 4. **Настройка «Дамки: все».** Подписи: `Checker kings: all`,
    `Damen: alle`, `Damas: todas`, `Dames : toutes`, `Dama: hepsi`;
    упоминания в текстах приведены к ним.
+   **Чип «Пешка-дамка: ферзь».** Подписи: `Crowned pawn: queen` /
+   `Crowned pawn: pawn`, `Gekrönter Bauer: Dame` / `Gekrönter Bauer: Bauer`,
+   `Peón coronado: reina` / `Peón coronado: peón`, `Pion couronné : dame` /
+   `Pion couronné : pion`, `Taçlı piyon: vezir` / `Taçlı piyon: piyon`.
+   В текстах пешка-дамка — `crowned pawn` / `gekrönter Bauer` /
+   `peón coronado` / `pion couronné` / `taçlı piyon`.
 5. **Английские king-checker и checker king** — разные термины:
    король-шашка и дамка. В текстах король называется `king-checker`,
    чтобы не путаться с `the king` (шахматным королём).

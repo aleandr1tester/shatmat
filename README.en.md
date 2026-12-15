@@ -53,7 +53,11 @@ The **Settings** button in the panel:
   then user `.wav`/`.mp3` ordered by the number in the name (`1.…`, `2.…`) on a separate
   channel and is not interrupted by move sounds. When the track ends it starts
   again automatically;
-- pawn promotion: **Always queen** (default) or **Choose piece**;
+- pawn promotion: **Choose piece** (default) or **Always queen**;
+- pawn-damka: **Crowned pawn: queen** (default) or **Crowned pawn: pawn** — what a
+  pawn that became a checker king in checkers turns into when the nature shifts
+  to chess: a queen wherever it stands, or a pawn again (then only a pawn on the
+  last rank becomes a queen);
 - phase change: **By time** or **By moves**;
   - **By time**: **Fixed** (by default chess 20 s, checkers 10 s) or
     **Random** — then each change lasts a random interval from 10 s to the
@@ -67,7 +71,8 @@ The **Settings** button in the panel:
 - mandatory capture in checkers: on or off;
 - piece icons on checkers: king with a crown, knight, bishop, rook, queen;
   pawns stay without icons;
-- crowning of non-pawns: **Queens: all** (default) or **Queens: pawns**;
+- crowning of non-pawns: **Checker kings: all** (default) or **Checker kings:
+  pawns**;
 - mate trajectories: separate **Attack** (red lines to the king) and
   **Surrounding** (yellow lines of pieces covering escape squares); both are
   on by default;
@@ -172,12 +177,21 @@ more honest. So there is no 50-move rule, no threefold repetition and no
 There is one rules code, and it is complete: **7 characters** like `S3HW-5RT`
 (31 bits of data plus four bits of the format version, 5 bits per character). It
 restores the settings bit for bit — no rounding and no "field missing in this mode".
+With the **Crowned pawn: queen** chip on, the code becomes **9 characters** —
+`S3HW-5RTAB`: 10 extension bits (an extension version and the new flag) are
+added to the old 35 bits.
 
 > **Starting with this version 0.23.0, new rules codes are used, and they will not work in
 > previous versions.** The format changed: the old 4-character code was a preview and the
 > 8-character one with a checksum was sent over the wire. Now there is one code — 7
 > characters with the format version — and an old string is honestly rejected ("Invalid
 > code"). In a network game both sides must be on this version.
+>
+> **Since 0.25.0**, with the **Crowned pawn: queen** chip on, the code is 9 characters
+> with 10 extension bits. 7-character codes read as "chip off", and with the chip off
+> the game still emits the 7-character code — so old and new builds understand each
+> other as long as the new chip is not enabled. Old builds reject the 9-character
+> code, so in a network game with the chip on both sides must be on the new version.
 
 The same code lives in three places:
 
@@ -197,10 +211,12 @@ encrypted and authenticated (Noise_XX), so there is no need to check integrity t
 
 ### How the code works
 
-The rules code is 7 characters `XXXX-XXX`: Base32 without look-alike letters
+The rules code is 7 characters `XXXX-XXX`, or 9 characters `XXXX-XXXXX` with
+the **Crowned pawn: queen** chip on: Base32 without look-alike letters
 (`0-9A-Z` without `I`, `L`, `O`, `U`). Seven characters of 5 bits each are
 35 bits: **31 bits of payload** plus **4 bits of the format version** in the
-high bits, with no checksum.
+high bits, with no checksum. In the 9-character code the low 35 bits are
+exactly the old code, and the high 10 bits are the extension.
 
 | bits | stored |
 |---|---|
@@ -218,23 +234,46 @@ high bits, with no checksum.
 | 26 | the king under attack may escape capture |
 | 28–30 | checkers phase length in full moves, 1–8 |
 | 31–34 | format version: the nature and two checkers flags |
+| 35–37 | extension version (9-character code only): 1 |
+| 38 | the **Crowned pawn: queen** chip (9-character code only) |
+| 39–44 | reserved for future rules, zero |
 
 The version encodes the nature (hybrid/chess/checkers) and two checkers flags
 ("capture forward only", "no move — loss"). A code with another layout version
 is rejected.
 
-There are no free bits. The new **"Hide the switch hint"** rule
-(`hide_switch_hint`) uses spare value 15 in a field that is unused in that
-mode: the chess phase time in "by moves" and "random" modes, and the
+**The extension — 9 characters.** With the **Crowned pawn: queen** chip on, the
+code becomes 9 characters: the low 35 bits are exactly the old code (format
+version + payload), the high 10 bits are the extension. The extension version
+(bits 35–37) rejects a foreign layout of the high bits, bit 38 is the chip
+itself, bits 39–44 are reserved for future rules and must be zero. With the
+chip off the code is the old 7-character one — old builds understand it. With
+the chip on it is 9 characters: old builds reject it (wrong length).
+
+There are no free bits in the 31-bit payload. The **"Hide the switch hint"**
+rule (`hide_switch_hint`) uses spare value 15 in a field that is unused in
+that mode: the chess phase time in "by moves" and "random" modes, and the
 auto-switch maximum in fixed-time mode. Valid values there are 0..11 and
-0..10, so old codes never contain 15 and read as "hint shown".
+0..10, so old codes never contain 15 and read as "hint shown". A rule that
+changes the game cannot hide in a spare value: an old build would read the
+code as ordinary and play by different rules. That is why the new chip lives
+in the extension rather than in spare values.
 
 Input is normalised: upper case, `O`→`0`, `I`/`L`→`1`, dashes, pluses and
-spaces ignored. Over the network the rules travel as bytes (1 version byte +
-4 payload bytes): the channel is already encrypted and authenticated.
+spaces ignored. Over the network the rules travel as bytes: 1 version byte +
+4 payload bytes, plus 1 extension byte when the chip is on (5 or 6 bytes):
+the channel is already encrypted and authenticated.
 
 **The invite code** (`XXXX-XXXX`) is the player ID, not the rules: 8 characters
 of the same alphabet, 40 random bits, no version and no checksum.
+
+The network adapts to the code length by itself. A beacon with a 7-character
+code is the old 21 bytes; with a 9-character code it is 23 bytes: old builds
+accept only 21 and simply do not see a neighbour with the chip on, while with
+the chip off everything works as before. The greeting: version 1 carries 5
+bytes of rules (chip off), version 2 carries 6 bytes (with the extension); old
+builds reject version 2, and a new build with the chip off sends the old
+version 1.
 
 ### Capacity
 
@@ -368,10 +407,15 @@ The game starts from the classic setup: 16 pieces each — 8 pawns and 8 pieces
 
 - Classic moves: pawn, knight, bishop, rook, queen, king.
 - No castling and no en passant.
-- A pawn on the last rank becomes a queen by default. Choosing the piece
-  (queen, rook, bishop, knight) is enabled in the settings.
-- If a pawn ends up on the last rank after a transition from checkers, it also
-  becomes a queen; with choosing enabled the game will offer a piece.
+- A pawn on the last rank becomes a queen. Choosing the piece (queen, rook,
+  bishop, knight) is enabled in the settings and is on by default; **Always
+  queen** turns the choice off.
+- A pawn that became a checker king in the checkers phase becomes a queen when
+  the nature shifts to chess — wherever it stands: this is the **Crowned pawn:
+  queen** chip (on by default). With the chip off it returns to being a pawn;
+  then only a pawn on the last rank becomes a queen. If several pawns end up on
+  the last rank at the transition, the choice is offered for one of them (of
+  the side to move), and the rest become queens at once.
 - Check and mate work: the king cannot be left under attack. In the chess
   phase the king cannot be captured — it is check or mate; if after twilight
   only the king that just moved is in check, the move is passed to it so it can
@@ -387,12 +431,15 @@ The game starts from the classic setup: 16 pieces each — 8 pawns and 8 pieces
 - A checker stays on squares of its own colour: a diagonal move always keeps
   the square colour.
 - You may move into attack if there is no mandatory capture.
-- At the start of the checkers phase there are no queens. A simple checker
-  that reaches the last rank becomes a queen; queens fly diagonally any
-  distance. With **Queens: all** on, pieces that already stand on the last
-  rank become queens right away when the phase flips to checkers.
-- The king in the checkers phase is an ordinary checker with a small dot; it
-  can be told apart, captured and defeated.
+- A simple checker that reaches the last rank becomes a checker king; checker
+  kings fly diagonally any distance. **A checker king keeps its crown in later
+  checkers phases**: a piece that became a checker king stays one, even if it
+  has left the last rank. When the phase flips to checkers, a pawn on the last
+  rank always becomes a checker king, and the other pieces on the last rank
+  become ones with the **Checker kings: all** setting.
+- The king in the checkers phase is a checker with a crown: it moves and
+  captures like a checker king, but it can be told apart, captured and
+  defeated (losing the king means defeat).
 - Capturing is mandatory; a capture chain continues while there is a target.
   A checker that reaches the last rank during a chain becomes a queen and
   continues the chain as a queen.
@@ -400,10 +447,11 @@ The game starts from the classic setup: 16 pieces each — 8 pawns and 8 pieces
   capturing, and a started chain can be finished with the **Finish** button.
 - If, with mandatory capture on, the only move is a capture, the checker that
   must capture pulses with a red ring; **FIGHT** lights up in the panel.
-- By default (**Queens: all**) any piece can become a queen, including the
-  king, knight, bishop, rook and queen: both by reaching the last rank and by
-  standing on it when the phase flips to checkers. **Queens: pawns** leaves
-  crowning only to pawns.
+- With **Checker kings: all** any piece can become a checker king, including
+  the king, knight, bishop, rook and queen: both by reaching the last rank and
+  by standing on it when the phase flips to checkers. **Checker kings: pawns**
+  leaves crowning only to pawns (a pawn on the last rank always becomes a
+  checker king).
 - In the **Pieces** reference checkers are described in three groups:
   **Pawns** (the pawn and all pieces with chess marks — the marks can be
   hidden in the settings), **Pawn-king** (an ordinary-looking pawn with a
@@ -431,6 +479,12 @@ The game starts from the classic setup: 16 pieces each — 8 pawns and 8 pieces
 - The transition waits until the player finishes the capture chain.
 - If both are stuck in the checkers phase, the transition starts immediately —
   this is a temporary exit to chess; after it the normal cycle continues.
+- If the kings stand next to each other (horizontally, vertically or
+  diagonally) when the transition is due, the shift is delayed up to 4
+  seconds. If the kings are still adjacent, on the flip the side to move takes
+  the opponent's king: such a position is impossible in chess. In checkers the
+  kings capture diagonally only, so standing side by side horizontally is
+  allowed — but dangerous before the nature shifts.
 - Victory: mate, a captured king, or the opponent has no pieces left.
 
 ## Download

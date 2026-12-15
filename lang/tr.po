@@ -359,8 +359,8 @@ msgstr "Hamleler klasik: piyon, at, fil, kale, vezir, şah."
 msgid "Без рокировки и взятия на проходе — только чистые ходы."
 msgstr "Rok ve geçerken alma yok — yalnızca temiz hamleler."
 
-msgid "Пешка на последнем ряду по умолчанию становится ферзём; выбор фигуры — в настройках."
-msgstr "Son sıradaki piyon varsayılan olarak vezir olur; taş seçimi ayarlardadır."
+msgid "Пешка на последнем ряду становится ферзём; в настройках включается выбор фигуры (по умолчанию он включён)."
+msgstr "Son sıradaki piyon vezir olur; taş seçimi ayarlardan açılır (varsayılan olarak açıktır)."
 
 msgid "Шах и мат работают: короля нельзя оставить под боем."
 msgstr "Şah ve mat geçerli: şah tehdit altında bırakılamaz."
@@ -392,8 +392,8 @@ msgstr "Zorunlu alma ayarlardan kapatılabilir."
 msgid "Иконки на шашках показывают вид фигуры; пешки — без иконок."
 msgstr "Pullardaki simgeler taşın türünü gösterir; piyonlar simgesizdir."
 
-msgid "По умолчанию дамкой может стать любая фигура; «Дамки: пешки» — только пешки."
-msgstr "Varsayılan olarak her taş dama olabilir; «Dama: piyonlar» — yalnızca piyonlar."
+msgid "Пешка на последнем ряду становится дамкой всегда — и ходом, и при переходе в шашки. Остальные фигуры становятся дамками с настройкой «Дамки: все»; «Дамки: пешки» оставляет коронацию только пешкам."
+msgstr "Son sıradaki piyon her zaman dama olur — oraya hamleyle varınca da, doğa damaya dönünce de. Diğer taşlar «Dama: hepsi» ayarıyla dama olur; «Dama: piyonlar» tacı yalnızca piyonlara bırakır."
 
 msgid "Шашка на последнем ряду становится дамкой и продолжает серию как дамка."
 msgstr "Son sıradaki pul dama olur ve seriyi dama olarak sürdürür."
@@ -572,14 +572,14 @@ msgstr "Halkalı piyon-şah. Sıradan bir piyon gibi gider ve alır, ama şahın
 msgid "Бьёт как обычная шашка — через соседнюю фигуру на свободную клетку за ней. Может стать дамкой, если включено «Дамки: все»."
 msgstr "Sıradan bir pul gibi alır — yanındaki taşın üzerinden onun arkasındaki boş kareye. «Dama: hepsi» açıksa dama olabilir."
 
-msgid "Все пешки в шашках — обычные шашки: по диагонали на одну клетку вперёд и назад. На последнем ряду пешка становится дамкой."
-msgstr "Damada tüm piyonlar sıradan puldur: çapraz olarak bir kare ileri ve geri. Son sırada piyon dama olur."
+msgid "Все пешки в шашках — обычные шашки: по диагонали на одну клетку вперёд и назад. На последнем ряду пешка становится дамкой и остаётся ею в следующих шашечных фазах; при переходе в шахматы пешка-дамка становится ферзём."
+msgstr "Damada tüm piyonlar sıradan puldur: çapraz olarak bir kare ileri ve geri. Son sırada piyon dama olur ve sonraki dama fazlarında dama kalır; doğa satranca dönünce dama olan piyon vezir olur."
 
 msgid "Бьёт через соседнюю вражескую шашку на свободную клетку за ней; серия продолжается. Иконки коня, слона, ладьи и ферзя — только шахматные метки, особых прав не дают; их можно скрыть в настройках."
 msgstr "Yanındaki rakip pulun üzerinden onun arkasındaki boş kareye alır; seri sürer. At, fil, kale ve vezir simgeleri yalnızca satranç işaretleridir, özel hak tanımaz; ayarlarda gizlenebilirler."
 
-msgid "Обычная шашка ходит по диагонали на одну клетку вперёд и назад. На последнем ряду становится дамкой, которая летит по диагонали на любое расстояние."
-msgstr "Sıradan pul çapraz olarak bir kare ileri ve geri gider. Son sırada, çapraz olarak istediği mesafeye giden dama olur."
+msgid "Обычная шашка ходит по диагонали на одну клетку вперёд и назад. На последнем ряду становится дамкой, которая летит по диагонали на любое расстояние; корона сохраняется и в следующих шашечных фазах."
+msgstr "Sıradan bir pul çapraz olarak bir kare ileri ve geri gider. Son sırada tüm çaprazda uçan dama olur; taç sonraki dama fazlarında da kalır."
 
 msgid "Бьёт через соседнюю вражескую шашку, вставая на свободную клетку за ней. Серия взятий продолжается, пока есть цель. Обязательный бой можно отключить в настройках."
 msgstr "Yanındaki rakip pulun üzerinden onun arkasındaki boş kareye konarak alır. Hedef olduğu sürece alma serisi sürer. Zorunlu alma ayarlardan kapatılabilir."
@@ -599,8 +599,8 @@ msgstr "Yanındaki rakip taşın üzerinden onun arkasındaki boş kareye konara
 msgid "Идёт на одну клетку вперёд; с начальной позиции — на две, если путь свободен."
 msgstr "Bir kare ileri gider; başlangıç pozisyonundan yol açıksa iki kare."
 
-msgid "Бьёт по диагонали на одну клетку вперёд. Взятия на проходе в этой версии нет. На последнем ряду превращается в ферзя или выбранную фигуру."
-msgstr "Çapraz olarak bir kare ileri alır. Bu sürümde geçerken alma yok. Son sırada vezir ya da seçilen taşa dönüşür."
+msgid "Бьёт по диагонали на одну клетку вперёд. Взятия на проходе в этой версии нет. На последнем ряду превращается в ферзя или выбранную фигуру. Пешка, ставшая в шашках дамкой, возвращается в шахматы ферзём — где бы она ни стояла."
+msgstr "Çapraz olarak bir kare ileri vurur. Bu sürümde geçerken alma yoktur. Son sırada vezire ya da seçilen taşa dönüşür. Damada dama olan piyon, nerede olursa olsun satranca vezir olarak döner."
 
 msgid "Ходит буквой Г: две клетки по одной оси и одна по другой. Перепрыгивает фигуры."
 msgstr "L harfi biçiminde gider: bir eksende iki, diğerinde bir kare. Taşların üzerinden atlar."
@@ -1195,8 +1195,8 @@ msgstr "Kural demosu"
 msgid "Смена природы"
 msgstr "Doğa değişimi"
 
-msgid "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Фигуры превращаются: пешка становится шашкой, ферзь — дамкой, король в шашках остаётся с меткой и его можно взять. Нажмите «Показать» и посмотрите на доску."
-msgstr "Parti iki doğada oynanır: satranç ve dama. Panel değişime kaç hamle kaldığını gösterir. Son hamleden sonra tahta bir an donar — bu donma değil: doğa değişiyor. Taşlar dönüşür: piyon dama taşına, vezir damkaya dönüşür; damada şah işaretini korur ve alınabilir. «Göster» düğmesine basıp tahtaya bakın."
+msgid "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Шахматные фигуры становятся шашками; те, что уже были дамками, остаются дамками, а на последнем ряду дамками становятся все фигуры («Дамки: все»); король в шашках остаётся с меткой, и его можно взять. Нажмите «Показать» и посмотрите на доску."
+msgstr "Oyun iki doğada geçer: satranç ve dama. Panelde değişime kaç hamle kaldığı görünür. Son hamleden sonra tahta duraklar — bu bir donma değildir: doğa değişir. Satranç taşları pula dönüşür; zaten dama olanlar dama kalır, son sırada ise tüm taşlar dama olur («Dama: hepsi»); şah damada işaretli kalır ve alınabilir. «Göster»e basın ve tahtaya bakın."
 
 msgid "Серия взятий"
 msgstr "Vuruş serisi"
@@ -1228,8 +1228,8 @@ msgstr "Şahın arkasında çaprazda bir taş var: iniş karesi dolu, atlayış 
 msgid "Коронация"
 msgstr "Taçlanma"
 
-msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»."
-msgstr "Taş çapraz hareket eder ve vurur; son sıraya varınca damka olur: tüm çaprazda uçar. Doğa damaya döndüğünde son sıradaki tüm taşlar damka olur — «Dama: hepsi» ayarı."
+msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка: ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда."
+msgstr "Taş çapraz hareket eder ve vurur; son sıraya varınca dama olur: tüm çaprazda uçar. Taç sonraki dama fazlarında da kalır. Doğa satranca dönünce dama olan piyon, nerede olursa olsun vezir olur («Taçlı piyon: vezir» çipi). Doğa damaya dönünce son sıradaki tüm taşlar dama olur — «Dama: hepsi» ayarı; piyonlar her zaman."
 
 msgid "Победа и ничья"
 msgstr "Zafer ve beraberlik"
@@ -1928,3 +1928,26 @@ msgstr " · değişim ipucu yok"
 msgid "Смена фазы по общему таймеру."
 msgstr "Faz değişimi ortak zamanlayıcıyla."
 
+msgid "Пешка-дамка: ферзь"
+msgstr "Taçlı piyon: vezir"
+
+msgid "Пешка-дамка: пешка"
+msgstr "Taçlı piyon: piyon"
+
+msgid "Пешка, ставшая дамкой, при переходе в шахматы становится ферзём."
+msgstr "Dama olan piyon, doğa satranca dönünce vezir olur."
+
+msgid "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
+msgstr "Taçlı piyon yeniden piyona döner; yalnızca son sırada vezir olur."
+
+msgid "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка: ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду."
+msgstr "Dama fazında dama olan piyon, son sıradan ayrılmış olsa bile doğa satranca dönünce vezir olur. Bu «Taçlı piyon: vezir» çipidir; kapatıldığında piyonu yeniden piyona çevirir — o zaman yalnızca son sıradaki piyon vezir olur."
+
+msgid "Дамка сохраняет корону и в следующих шашечных фазах: фигура, ставшая дамкой, остаётся ею, даже если отошла с последнего ряда."
+msgstr "Dama, sonraki dama fazlarında da tacını korur: dama olan taş, son sıradan ayrılmış olsa bile dama kalır."
+
+msgid "Пешка-дамка: ферзь\n"
+msgstr "Taçlı piyon: vezir\n"
+
+msgid "Пешка-дамка: пешка\n"
+msgstr "Taçlı piyon: piyon\n"

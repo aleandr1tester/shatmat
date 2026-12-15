@@ -362,8 +362,8 @@ msgstr "Die Züge sind klassisch: Bauer, Springer, Läufer, Turm, Dame, König."
 msgid "Без рокировки и взятия на проходе — только чистые ходы."
 msgstr "Keine Rochade und kein En-passant-Schlagen — nur reine Züge."
 
-msgid "Пешка на последнем ряду по умолчанию становится ферзём; выбор фигуры — в настройках."
-msgstr "Ein Bauer auf der letzten Reihe wird standardmäßig zur Dame; die Figurenwahl findet sich in den Einstellungen."
+msgid "Пешка на последнем ряду становится ферзём; в настройках включается выбор фигуры (по умолчанию он включён)."
+msgstr "Ein Bauer auf der letzten Reihe wird zur Dame; die Figurenwahl wird in den Einstellungen eingeschaltet (standardmäßig ist sie an)."
 
 msgid "Шах и мат работают: короля нельзя оставить под боем."
 msgstr "Schach und Matt gelten: Der König darf nicht im Schach stehen bleiben."
@@ -395,8 +395,8 @@ msgstr "Der Schlagzwang lässt sich in den Einstellungen abschalten."
 msgid "Иконки на шашках показывают вид фигуры; пешки — без иконок."
 msgstr "Symbole auf den Steinen zeigen die Figurenart; Bauern haben keine Symbole."
 
-msgid "По умолчанию дамкой может стать любая фигура; «Дамки: пешки» — только пешки."
-msgstr "Standardmäßig kann jede Figur zur Dame werden; bei „Damen: nur Bauern“ nur Bauern."
+msgid "Пешка на последнем ряду становится дамкой всегда — и ходом, и при переходе в шашки. Остальные фигуры становятся дамками с настройкой «Дамки: все»; «Дамки: пешки» оставляет коронацию только пешкам."
+msgstr "Ein Bauer auf der letzten Reihe wird immer zur Dame — beim Zug dorthin und beim Wechsel zum Damespiel. Andere Figuren werden mit „Damen: alle“ zu Damen; „Damen: nur Bauern“ lässt nur Bauern kronen."
 
 msgid "Шашка на последнем ряду становится дамкой и продолжает серию как дамка."
 msgstr "Ein Stein auf der letzten Reihe wird zur Dame und setzt die Serie als Dame fort."
@@ -575,14 +575,14 @@ msgstr "Ein Bauernkönig mit Kreis. Er zieht und schlägt wie ein gewöhnlicher 
 msgid "Бьёт как обычная шашка — через соседнюю фигуру на свободную клетку за ней. Может стать дамкой, если включено «Дамки: все»."
 msgstr "Schlägt wie ein gewöhnlicher Stein — über eine benachbarte Figur auf das freie Feld dahinter. Kann zur Dame werden, wenn „Damen: alle“ eingeschaltet ist."
 
-msgid "Все пешки в шашках — обычные шашки: по диагонали на одну клетку вперёд и назад. На последнем ряду пешка становится дамкой."
-msgstr "Alle Bauern sind im Damespiel gewöhnliche Steine: diagonal ein Feld vorwärts oder rückwärts. Auf der letzten Reihe wird ein Bauer zur Dame."
+msgid "Все пешки в шашках — обычные шашки: по диагонали на одну клетку вперёд и назад. На последнем ряду пешка становится дамкой и остаётся ею в следующих шашечных фазах; при переходе в шахматы пешка-дамка становится ферзём."
+msgstr "Alle Bauern sind im Damespiel gewöhnliche Steine: diagonal ein Feld vorwärts oder rückwärts. Auf der letzten Reihe wird ein Bauer zur Dame und bleibt es in den folgenden Damespiel-Phasen; beim Wechsel zu Schach wird eine Bauer-Dame zur Schachdame."
 
 msgid "Бьёт через соседнюю вражескую шашку на свободную клетку за ней; серия продолжается. Иконки коня, слона, ладьи и ферзя — только шахматные метки, особых прав не дают; их можно скрыть в настройках."
 msgstr "Schlägt über einen benachbarten gegnerischen Stein auf das freie Feld dahinter; die Serie läuft weiter. Die Symbole für Springer, Läufer, Turm und Dame sind nur Schachmarkierungen und verleihen keine besonderen Rechte; sie lassen sich in den Einstellungen ausblenden."
 
-msgid "Обычная шашка ходит по диагонали на одну клетку вперёд и назад. На последнем ряду становится дамкой, которая летит по диагонали на любое расстояние."
-msgstr "Ein gewöhnlicher Stein zieht diagonal ein Feld vorwärts oder rückwärts. Auf der letzten Reihe wird er zur Dame, die beliebig weit diagonal zieht."
+msgid "Обычная шашка ходит по диагонали на одну клетку вперёд и назад. На последнем ряду становится дамкой, которая летит по диагонали на любое расстояние; корона сохраняется и в следующих шашечных фазах."
+msgstr "Ein gewöhnlicher Stein zieht diagonal ein Feld vorwärts oder rückwärts. Auf der letzten Reihe wird er zur Damka, die über die ganze Diagonale fliegt; die Krone bleibt in den folgenden Damespiel-Phasen erhalten."
 
 msgid "Бьёт через соседнюю вражескую шашку, вставая на свободную клетку за ней. Серия взятий продолжается, пока есть цель. Обязательный бой можно отключить в настройках."
 msgstr "Schlägt über einen benachbarten gegnerischen Stein und landet auf dem freien Feld dahinter. Die Schlagserie läuft weiter, solange ein Ziel vorhanden ist. Der Schlagzwang lässt sich in den Einstellungen abschalten."
@@ -602,8 +602,8 @@ msgstr "Schlägt über eine benachbarte gegnerische Figur und landet auf dem fre
 msgid "Идёт на одну клетку вперёд; с начальной позиции — на две, если путь свободен."
 msgstr "Zieht ein Feld vorwärts; von der Grundstellung aus zwei Felder, wenn der Weg frei ist."
 
-msgid "Бьёт по диагонали на одну клетку вперёд. Взятия на проходе в этой версии нет. На последнем ряду превращается в ферзя или выбранную фигуру."
-msgstr "Schlägt diagonal ein Feld vorwärts. En-passant-Schlagen gibt es in dieser Version nicht. Auf der letzten Reihe verwandelt er sich in eine Dame oder die gewählte Figur."
+msgid "Бьёт по диагонали на одну клетку вперёд. Взятия на проходе в этой версии нет. На последнем ряду превращается в ферзя или выбранную фигуру. Пешка, ставшая в шашках дамкой, возвращается в шахматы ферзём — где бы она ни стояла."
+msgstr "Schlägt diagonal ein Feld vorwärts. En passant gibt es in dieser Version nicht. Auf der letzten Reihe wird er zur Dame oder zur gewählten Figur. Ein Bauer, der im Damespiel Dame wurde, kehrt als Schachdame zurück — wo er auch steht."
 
 msgid "Ходит буквой Г: две клетки по одной оси и одна по другой. Перепрыгивает фигуры."
 msgstr "Zieht im L-Sprung: zwei Felder auf einer Achse und eines auf der anderen. Springt über Figuren."
@@ -1198,8 +1198,8 @@ msgstr "Regeln-Demo"
 msgid "Смена природы"
 msgstr "Naturwechsel"
 
-msgid "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Фигуры превращаются: пешка становится шашкой, ферзь — дамкой, король в шашках остаётся с меткой и его можно взять. Нажмите «Показать» и посмотрите на доску."
-msgstr "Eine Partie läuft in zwei Naturen: Schach und Damespiel. Die Leiste zeigt, wie viele Züge bis zum Wechsel bleiben. Nach dem letzten Zug friert das Brett kurz ein — das ist kein Hänger: die Natur wechselt. Figuren verwandeln sich: Bauer wird Stein, Dame wird Damka, der König im Damespiel behält seine Markierung und kann geschlagen werden. Drücken Sie „Zeigen“ und schauen Sie aufs Brett."
+msgid "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Шахматные фигуры становятся шашками; те, что уже были дамками, остаются дамками, а на последнем ряду дамками становятся все фигуры («Дамки: все»); король в шашках остаётся с меткой, и его можно взять. Нажмите «Показать» и посмотрите на доску."
+msgstr "Eine Partie läuft in zwei Naturen: Schach und Damespiel. Die Leiste zeigt, wie viele Züge bis zum Wechsel bleiben. Nach dem letzten Zug hält das Brett inne — das ist kein Hänger: die Natur wechselt. Schachfiguren werden Steine; wer schon Damka war, bleibt Damka, und auf der letzten Reihe werden alle Figuren zu Damkas („Damen: alle“); der König bleibt im Damespiel markiert und kann geschlagen werden. Drücken Sie „Zeigen“ und schauen Sie aufs Brett."
 
 msgid "Серия взятий"
 msgstr "Schlagserie"
@@ -1231,8 +1231,8 @@ msgstr "Hinter dem König steht auf der Diagonale eine Figur: Das Landefeld ist 
 msgid "Коронация"
 msgstr "Krönung"
 
-msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»."
-msgstr "Ein Stein zieht und schlägt diagonal, und auf der letzten Reihe wird er zur Damka: Sie fliegt über die ganze Diagonale. Beim Naturwechsel zu Damespiel werden alle Figuren auf der letzten Reihe zur Damka — Einstellung „Damen: alle“."
+msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка: ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда."
+msgstr "Ein Stein zieht und schlägt diagonal, und auf der letzten Reihe wird er zur Damka: Sie fliegt über die ganze Diagonale. Die Krone bleibt in den folgenden Damespiel-Phasen. Beim Wechsel zu Schach wird ein Bauer, der Damka wurde, zur Schachdame — wo er auch steht (Chip „Gekrönter Bauer: Dame“). Beim Wechsel zu Damespiel werden alle Figuren auf der letzten Reihe zu Damkas — Einstellung „Damen: alle“; Bauern immer."
 
 msgid "Победа и ничья"
 msgstr "Sieg und Remis"
@@ -1931,3 +1931,26 @@ msgstr " · ohne Wechsel-Hinweis"
 msgid "Смена фазы по общему таймеру."
 msgstr "Phasenwechsel nach gemeinsamem Timer."
 
+msgid "Пешка-дамка: ферзь"
+msgstr "Gekrönter Bauer: Dame"
+
+msgid "Пешка-дамка: пешка"
+msgstr "Gekrönter Bauer: Bauer"
+
+msgid "Пешка, ставшая дамкой, при переходе в шахматы становится ферзём."
+msgstr "Ein Bauer, der Damka wurde, wird beim Wechsel zu Schach zur Schachdame."
+
+msgid "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
+msgstr "Ein gekrönter Bauer wird wieder zum Bauern; zur Dame wird er nur auf der letzten Reihe."
+
+msgid "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка: ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду."
+msgstr "Ein Bauer, der in der Damespiel-Phase Damka wurde, wird beim Wechsel zu Schach zur Schachdame, auch wenn er die letzte Reihe verlassen hat. Das ist der Chip „Gekrönter Bauer: Dame“; ausgeschaltet macht er den Bauern wieder zum Bauern — dann wird nur ein Bauer auf der letzten Reihe zur Dame."
+
+msgid "Дамка сохраняет корону и в следующих шашечных фазах: фигура, ставшая дамкой, остаётся ею, даже если отошла с последнего ряда."
+msgstr "Eine Damka behält ihre Krone in den folgenden Damespiel-Phasen: Eine Figur, die Damka wurde, bleibt es, auch wenn sie die letzte Reihe verlassen hat."
+
+msgid "Пешка-дамка: ферзь\n"
+msgstr "Gekrönter Bauer: Dame\n"
+
+msgid "Пешка-дамка: пешка\n"
+msgstr "Gekrönter Bauer: Bauer\n"

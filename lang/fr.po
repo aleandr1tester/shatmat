@@ -359,8 +359,8 @@ msgstr "Coups classiques : pion, cavalier, fou, tour, dame, roi."
 msgid "Без рокировки и взятия на проходе — только чистые ходы."
 msgstr "Pas de roque ni de prise en passant — uniquement des coups simples."
 
-msgid "Пешка на последнем ряду по умолчанию становится ферзём; выбор фигуры — в настройках."
-msgstr "Par défaut, le pion qui atteint la dernière rangée devient dame ; le choix de la pièce se fait dans les réglages."
+msgid "Пешка на последнем ряду становится ферзём; в настройках включается выбор фигуры (по умолчанию он включён)."
+msgstr "Un pion qui atteint la dernière rangée devient dame ; le choix de la pièce s'active dans les réglages (activé par défaut)."
 
 msgid "Шах и мат работают: короля нельзя оставить под боем."
 msgstr "Échec et mat s'appliquent : on ne peut pas laisser le roi en prise."
@@ -392,8 +392,8 @@ msgstr "La prise obligatoire peut être désactivée dans les réglages."
 msgid "Иконки на шашках показывают вид фигуры; пешки — без иконок."
 msgstr "Les icônes sur les pions de dames indiquent le type de pièce ; les pions n'ont pas d'icône."
 
-msgid "По умолчанию дамкой может стать любая фигура; «Дамки: пешки» — только пешки."
-msgstr "Par défaut, n'importe quelle pièce peut devenir dame ; « Dames : pions » — seulement les pions."
+msgid "Пешка на последнем ряду становится дамкой всегда — и ходом, и при переходе в шашки. Остальные фигуры становятся дамками с настройкой «Дамки: все»; «Дамки: пешки» оставляет коронацию только пешкам."
+msgstr "Un pion sur la dernière rangée devient toujours dame — en y arrivant par un coup et au passage aux dames. Les autres pièces deviennent dames avec le réglage « Dames : toutes » ; « Dames : pions » ne couronne que les pions."
 
 msgid "Шашка на последнем ряду становится дамкой и продолжает серию как дамка."
 msgstr "Un pion de dames arrivé à la dernière rangée devient dame et poursuit la série en tant que dame."
@@ -572,14 +572,14 @@ msgstr "Pion-roi marqué d'un cercle. Il se déplace et prend comme un pion ordi
 msgid "Бьёт как обычная шашка — через соседнюю фигуру на свободную клетку за ней. Может стать дамкой, если включено «Дамки: все»."
 msgstr "Elle prend comme un pion de dames ordinaire — par-dessus une pièce voisine, sur la case libre derrière elle. Elle peut devenir dame si « Dames : toutes » est activé."
 
-msgid "Все пешки в шашках — обычные шашки: по диагонали на одну клетку вперёд и назад. На последнем ряду пешка становится дамкой."
-msgstr "Aux dames, tous les pions sont des pions de dames ordinaires : une case en diagonale, en avant et en arrière. Arrivé à la dernière rangée, le pion devient dame."
+msgid "Все пешки в шашках — обычные шашки: по диагонали на одну клетку вперёд и назад. На последнем ряду пешка становится дамкой и остаётся ею в следующих шашечных фазах; при переходе в шахматы пешка-дамка становится ферзём."
+msgstr "Aux dames, tous les pions sont des pions ordinaires : une case en diagonale, en avant et en arrière. Sur la dernière rangée, le pion devient dame et le reste dans les phases de dames suivantes ; au passage aux échecs, le pion-dame devient reine."
 
 msgid "Бьёт через соседнюю вражескую шашку на свободную клетку за ней; серия продолжается. Иконки коня, слона, ладьи и ферзя — только шахматные метки, особых прав не дают; их можно скрыть в настройках."
 msgstr "Elle prend par-dessus un pion de dames ennemi voisin, sur la case libre derrière lui ; la série continue. Les icônes de cavalier, fou, tour et dame ne sont que des repères d'échecs, elles ne donnent aucun droit particulier ; on peut les masquer dans les réglages."
 
-msgid "Обычная шашка ходит по диагонали на одну клетку вперёд и назад. На последнем ряду становится дамкой, которая летит по диагонали на любое расстояние."
-msgstr "Un pion de dames ordinaire se déplace d'une case en diagonale, en avant et en arrière. Arrivé à la dernière rangée, il devient dame et se déplace alors en diagonale sur toute la distance."
+msgid "Обычная шашка ходит по диагонали на одну клетку вперёд и назад. На последнем ряду становится дамкой, которая летит по диагонали на любое расстояние; корона сохраняется и в следующих шашечных фазах."
+msgstr "Un pion de dames ordinaire se déplace d'une case en diagonale, en avant et en arrière. Sur la dernière rangée, il devient dame, qui vole sur toute la diagonale ; la couronne reste dans les phases de dames suivantes."
 
 msgid "Бьёт через соседнюю вражескую шашку, вставая на свободную клетку за ней. Серия взятий продолжается, пока есть цель. Обязательный бой можно отключить в настройках."
 msgstr "Elle prend par-dessus un pion de dames ennemi voisin, en se posant sur la case libre derrière lui. La série de prises continue tant qu'il y a une cible. La prise obligatoire peut être désactivée dans les réglages."
@@ -599,8 +599,8 @@ msgstr "Elle prend par-dessus une pièce ennemie voisine, en se posant sur la ca
 msgid "Идёт на одну клетку вперёд; с начальной позиции — на две, если путь свободен."
 msgstr "Avance d'une case ; depuis la position initiale, de deux cases si le chemin est libre."
 
-msgid "Бьёт по диагонали на одну клетку вперёд. Взятия на проходе в этой версии нет. На последнем ряду превращается в ферзя или выбранную фигуру."
-msgstr "Prend d'une case en diagonale vers l'avant. La prise en passant n'existe pas dans cette version. Arrivé à la dernière rangée, il devient dame ou la pièce choisie."
+msgid "Бьёт по диагонали на одну клетку вперёд. Взятия на проходе в этой версии нет. На последнем ряду превращается в ферзя или выбранную фигуру. Пешка, ставшая в шашках дамкой, возвращается в шахматы ферзём — где бы она ни стояла."
+msgstr "Prend en diagonale une case en avant. La prise en passant n'existe pas dans cette version. Sur la dernière rangée, il se transforme en dame ou en la pièce choisie. Un pion devenu dame aux dames revient aux échecs en reine, où qu'il se trouve."
 
 msgid "Ходит буквой Г: две клетки по одной оси и одна по другой. Перепрыгивает фигуры."
 msgstr "Se déplace en L : deux cases sur un axe et une sur l'autre. Saute par-dessus les pièces."
@@ -1195,8 +1195,8 @@ msgstr "Démo des règles"
 msgid "Смена природы"
 msgstr "Changement de nature"
 
-msgid "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Фигуры превращаются: пешка становится шашкой, ферзь — дамкой, король в шашках остаётся с меткой и его можно взять. Нажмите «Показать» и посмотрите на доску."
-msgstr "La partie se joue dans deux natures : échecs et dames. Le panneau indique combien de coups restent avant le changement. Après le dernier coup le plateau se fige un instant — ce n'est pas un blocage : la nature change. Les pièces se transforment : un pion devient un pion de dames, une reine devient une damka, le roi aux dames garde sa marque et peut être pris. Appuyez sur « Montrer » et regardez le plateau."
+msgid "Партия идёт в двух природах: шахматы и шашки. В панели видно, сколько ходов осталось до смены. После последнего хода доска замирает на паузу — это не зависание: природа меняется. Шахматные фигуры становятся шашками; те, что уже были дамками, остаются дамками, а на последнем ряду дамками становятся все фигуры («Дамки: все»); король в шашках остаётся с меткой, и его можно взять. Нажмите «Показать» и посмотрите на доску."
+msgstr "La partie se joue en deux natures : échecs et dames. Le panneau indique combien de coups restent avant le changement. Après le dernier coup, le plateau s'arrête — ce n'est pas un gel : la nature change. Les pièces d'échecs deviennent des pions de dames ; celles qui étaient déjà dames restent dames, et sur la dernière rangée toutes les pièces deviennent dames (« Dames : toutes ») ; le roi reste marqué aux dames et peut être pris. Appuyez sur « Montrer » et regardez le plateau."
 
 msgid "Серия взятий"
 msgstr "Enchaînement de prises"
@@ -1228,8 +1228,8 @@ msgstr "Une pièce se tient derrière le roi sur la diagonale : la case d'arriv�
 msgid "Коронация"
 msgstr "Couronnement"
 
-msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»."
-msgstr "Le pion se déplace et prend en diagonale, et en atteignant la dernière rangée il devient damka : elle vole sur toute la diagonale. Au changement de nature vers les dames, toutes les pièces de la dernière rangée deviennent damka — réglage « Dames : toutes »."
+msgid "Шашка ходит и бьёт по диагонали, а дойдя до последнего ряда, становится дамкой: она летит по всей диагонали на любое расстояние. Дамка сохраняет корону и в следующих шашечных фазах. При смене природы на шахматы пешка, ставшая дамкой, становится ферзём — где бы она ни стояла (чип «Пешка-дамка: ферзь»). При смене природы на шашки дамками становятся все фигуры на последнем ряду — настройка «Дамки: все»; пешки — всегда."
+msgstr "Le pion se déplace et prend en diagonale, et en atteignant la dernière rangée il devient dama : elle vole sur toute la diagonale. La couronne reste dans les phases de dames suivantes. Au changement de nature vers les échecs, le pion devenu dame devient reine, où qu'il se trouve (case « Pion couronné : dame »). Au changement de nature vers les dames, toutes les pièces de la dernière rangée deviennent dames — réglage « Dames : toutes » ; les pions toujours."
 
 msgid "Победа и ничья"
 msgstr "Victoire et nulle"
@@ -1928,3 +1928,26 @@ msgstr " · sans indice de changement"
 msgid "Смена фазы по общему таймеру."
 msgstr "Changement de phase sur un minuteur commun."
 
+msgid "Пешка-дамка: ферзь"
+msgstr "Pion couronné : dame"
+
+msgid "Пешка-дамка: пешка"
+msgstr "Pion couronné : pion"
+
+msgid "Пешка, ставшая дамкой, при переходе в шахматы становится ферзём."
+msgstr "Un pion devenu dame devient reine au passage aux échecs."
+
+msgid "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
+msgstr "Le pion couronné redevient un pion ; il ne devient reine que sur la dernière rangée."
+
+msgid "Пешка, ставшая дамкой в шашечной фазе, при переходе в шахматы становится ферзём, даже если отошла с последнего ряда. Это чип «Пешка-дамка: ферзь»; выключенный, он возвращает пешку в пешки — тогда ферзём становится только пешка на последнем ряду."
+msgstr "Un pion devenu dame pendant la phase de dames devient reine au passage aux échecs, même s'il a quitté la dernière rangée. C'est la case « Pion couronné : dame » ; désactivée, elle remet le pion en pion : alors seul un pion sur la dernière rangée devient reine."
+
+msgid "Дамка сохраняет корону и в следующих шашечных фазах: фигура, ставшая дамкой, остаётся ею, даже если отошла с последнего ряда."
+msgstr "La dame garde sa couronne dans les phases de dames suivantes : une pièce devenue dame le reste, même si elle a quitté la dernière rangée."
+
+msgid "Пешка-дамка: ферзь\n"
+msgstr "Pion couronné : dame\n"
+
+msgid "Пешка-дамка: пешка\n"
+msgstr "Pion couronné : pion\n"

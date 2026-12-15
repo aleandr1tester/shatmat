@@ -398,6 +398,11 @@ pub struct Game {
     pub max_chain: bool,
     /// Король под боем может уйти вместо обязательного взятия.
     pub king_escape: bool,
+    /// Чип «Пешка-дамка → ферзь» (по умолчанию включён): пешка, ставшая в
+    /// шашках дамкой, при переходе в шахматы становится ферзём, где бы ни
+    /// стояла. false — ферзём становится только пешка на последнем ряду.
+    /// Имеет смысл только в сумерках; в одной игре переворота нет.
+    pub damka_pawn_queen: bool,
     /// Простые шашки бьют только вперёд (вариант для классических шашек);
     /// false — бьют в любую сторону, как в русских.
     pub capture_forward_only: bool,
@@ -526,6 +531,9 @@ impl Game {
             // любую; «только самая длинная» — правило международных шашек.
             max_chain: false,
             king_escape: true,
+            // Чип «Пешка-дамка → ферзь» включён по умолчанию: пешка,
+            // ставшая дамкой в шашках, возвращается в шахматы ферзём.
+            damka_pawn_queen: true,
             capture_forward_only: false,
             no_move_loss: true,
             promotion_ends_chain: true,
@@ -2034,21 +2042,31 @@ impl Game {
         self.move_anim = 1.0;
         self.passes = 0;
         self.plies_in_phase = 0;
-        // «Дамки: все»: при переходе в шашки дамками становятся все фигуры
-        // на последнем ряду каждой стороны, а не только дошедшие ходом.
+        // При переходе в шашки на последнем ряду коронуются: с «Дамки: все»
+        // — все фигуры, с «Дамки: пешки» — только пешки. Пешка на последнем
+        // ряду становится дамкой всегда: это базовое правило шашек, а не
+        // опция (раньше массовая коронация целиком зависела от «Дамки: все»,
+        // и пешка на последнем ряду при «Дамки: пешки» оставалась простой).
+        // Уже коронованные фигуры (дамки прошлых шашечных фаз) сохраняют
+        // корону: она не снимается при переходе в шахматы.
         let mut mass_crowned = false;
-        if self.phase == Phase::Checkers && self.crown_non_pawns && !self.is_over() {
+        if self.phase == Phase::Checkers && !self.is_over() {
             for r in 0..8 {
                 for f in 0..8 {
                     let Some(p) = self.board[r][f] else {
                         continue;
                     };
                     let last = if p.side == Side::White { 7 } else { 0 };
-                    if r == last && !p.crowned {
+                    if r == last
+                        && !p.crowned
+                        && (self.crown_non_pawns || p.kind == Kind::Pawn)
+                    {
                         let mut d = p;
                         d.crowned = true;
                         self.board[r][f] = Some(d);
-                        mass_crowned = true;
+                        if self.crown_non_pawns {
+                            mass_crowned = true;
+                        }
                     }
                 }
             }
@@ -2096,10 +2114,12 @@ impl Game {
         }
     }
 
-    /// После перехода в шахматы пешки на последнем ряду не должны оставаться
-    /// пешками. Одну пешку ходящей стороны показываем в диалоге выбора,
-    /// остальные автоматически становятся ферзями.
-    /// Превращает пешки, оказавшиеся на последнем ряду после смены фаз.
+    /// После перехода в шахматы пешка на последнем ряду не должна оставаться
+    /// пешкой — она становится ферзём (или выбранной фигурой). То же самое
+    /// происходит с пешкой, которая в шашках уже стала дамкой: чип «Пешка-дамка
+    /// → ферзь» (по умолчанию включён) повышает её, где бы она ни стояла.
+    /// Одну пешку ходящей стороны показываем в диалоге выбора, остальные
+    /// автоматически становятся ферзями.
     ///
     /// Это не ход: превращение не передаёт очередь (`promotion_free`).
     /// Если включён выбор фигуры, запоминается клетка и интерфейс спрашивает
@@ -2115,7 +2135,12 @@ impl Game {
                     continue;
                 }
                 let last = if p.side == Side::White { 7 } else { 0 };
-                if r != last {
+                // Обычное правило — пешка на последнем ряду. Чип «Пешка-дамка
+                // → ферзь» добавляет пешку с короной (дамку) на любой клетке:
+                // она уже прошла последний ряд в шашках, значит, заслужила
+                // ферзя и в шахматах. При выключенном чипе — только ряд.
+                let promoted_by_damka = self.damka_pawn_queen && p.crowned;
+                if r != last && !promoted_by_damka {
                     continue;
                 }
                 let give_choice =
@@ -2257,6 +2282,8 @@ impl Game {
         // Добавлено в 0.24.5: скрытие подсказки до смены и начальное зерно.
         b.push(self.hide_switch_hint as u8);
         b.extend_from_slice(&self.seed.to_le_bytes());
+        // Добавлено в 0.25.0: чип «Пешка-дамка → ферзь».
+        b.push(self.damka_pawn_queen as u8);
         b
     }
 
@@ -2277,6 +2304,7 @@ impl Game {
         self.promotion_ends_chain = st.promotion_ends_chain;
         self.hide_switch_hint = st.hide_switch_hint;
         self.seed = st.seed;
+        self.damka_pawn_queen = st.damka_pawn_queen;
         self.turn = st.turn;
         self.board = st.board;
         self.twilight_by_moves = st.twilight_by_moves;
@@ -3192,6 +3220,7 @@ struct GameStateData {
     kings_only_plies: u8,
     hide_switch_hint: bool,
     seed: u64,
+    damka_pawn_queen: bool,
 }
 
 fn rd_u8(d: &[u8], i: &mut usize) -> Option<u8> {
@@ -3342,6 +3371,9 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         .and_then(|s| s.try_into().ok())
         .map(u64::from_le_bytes)
         .unwrap_or(rng_state);
+    // Добавлено в 0.25.0: чип «Пешка-дамка → ферзь». Старые состояния
+    // короче на байт — в них чипа не было, читаем как «выключен».
+    let damka_pawn_queen = d.get(i + 19).map(|b| *b != 0).unwrap_or(false);
     Some(GameStateData {
         phase,
         nature,
@@ -3350,6 +3382,7 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         promotion_ends_chain,
         hide_switch_hint,
         seed,
+        damka_pawn_queen,
         turn,
         twilight_by_moves: flags[0] != 0,
         auto_phase: flags[1] != 0,
@@ -3880,6 +3913,133 @@ mod tests {
         assert_eq!(longest[0].from, (2, 2));
     }
 
+    /// Чип «Пешка-дамка → ферзь»: пешка с короной вне последнего ряда
+    /// становится ферзём при переходе в шахматы; выключенный чип возвращает
+    /// старую роль пешки.
+    #[test]
+    fn flip_crowned_pawn_becomes_queen_by_chip() {
+        for chip in [true, false] {
+            let mut g = test_game();
+            g.nature = Nature::Hybrid;
+            g.twilight_by_moves = false;
+            g.board = [[None; 8]; 8];
+            g.phase = Phase::Checkers;
+            g.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1
+            g.board[7][4] = Some(Piece::new(Side::Black, Kind::King)); // e8
+            let mut pawn = Piece::new(Side::White, Kind::Pawn);
+            pawn.crowned = true;
+            g.board[5][5] = Some(pawn); // f6 — пешка-дамка не на последнем ряду
+            g.turn = Side::Black;
+            g.damka_pawn_queen = chip;
+            g.flip_phase();
+            assert_eq!(g.phase, Phase::Chess);
+            let q = g.piece_at((5, 5)).expect("пешка на f6");
+            assert_eq!(
+                q.kind,
+                if chip { Kind::Queen } else { Kind::Pawn },
+                "чип={chip}: f6 становится {}",
+                if chip { "ферзём" } else { "пешкой" }
+            );
+            assert!(q.crowned, "корона (дамка) сохраняется и в шахматах");
+            if chip {
+                assert!(
+                    g.log.iter().any(|l| l.contains("f6") && l.contains("ферз")),
+                    "в журнале отмечено превращение: {:?}",
+                    g.log
+                );
+            }
+        }
+    }
+
+    /// Пешка на последнем ряду становится ферзём и при выключенном чипе:
+    /// это обычное правило шахмат, а не «Пешка-дамка → ферзь».
+    #[test]
+    fn flip_crowned_pawn_on_last_rank_still_queen() {
+        let mut g = test_game();
+        g.nature = Nature::Hybrid;
+        g.board = [[None; 8]; 8];
+        g.phase = Phase::Checkers;
+        g.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1
+        g.board[7][4] = Some(Piece::new(Side::Black, Kind::King)); // e8
+        let mut pawn = Piece::new(Side::White, Kind::Pawn);
+        pawn.crowned = true;
+        g.board[7][7] = Some(pawn); // h8 — последний ряд белых
+        g.turn = Side::White;
+        g.damka_pawn_queen = false;
+        g.promotion_choice = false;
+        g.flip_phase();
+        assert_eq!(g.piece_at((7, 7)).unwrap().kind, Kind::Queen);
+    }
+
+    /// «Дамки: пешки»: пешка на последнем ряду при переходе в шашки
+    /// коронуруется всегда, а не-пешки — только с «Дамки: все».
+    #[test]
+    fn flip_to_checkers_crowns_pawns_even_when_restricted() {
+        let mut g = test_game();
+        g.board = [[None; 8]; 8];
+        g.phase = Phase::Chess;
+        g.crown_non_pawns = false;
+        g.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1
+        g.board[7][4] = Some(Piece::new(Side::Black, Kind::King)); // e8
+        g.board[7][0] = Some(Piece::new(Side::White, Kind::Pawn)); // a8 — последний ряд белых
+        g.board[0][0] = Some(Piece::new(Side::Black, Kind::Pawn)); // a1 — последний ряд чёрных
+        g.board[7][3] = Some(Piece::new(Side::White, Kind::Queen)); // d8
+        g.board[0][3] = Some(Piece::new(Side::Black, Kind::Rook)); // d1
+        g.turn = Side::White;
+        g.flip_phase();
+        assert_eq!(g.phase, Phase::Checkers);
+        assert!(
+            g.piece_at((0, 7)).unwrap().crowned,
+            "белая пешка на a8 стала дамкой и при «Дамки: пешки»"
+        );
+        assert!(
+            g.piece_at((0, 0)).unwrap().crowned,
+            "чёрная пешка на a1 стала дамкой и при «Дамки: пешки»"
+        );
+        assert!(
+            !g.piece_at((3, 7)).unwrap().crowned,
+            "ферзь на d8 при «Дамки: пешки» не коронуётся"
+        );
+        assert!(
+            !g.piece_at((3, 0)).unwrap().crowned,
+            "ладья на d1 при «Дамки: пешки» не коронуётся"
+        );
+    }
+
+    /// Корона (дамка) сохраняется между шашечными фазами: пешка, ставшая
+    /// дамкой, в следующей шашечной фазе снова дамка, даже если отошла с
+    /// последнего ряда. Чип «Пешка-дамка → ферзь» превращает её в ферзя.
+    #[test]
+    fn crown_persists_across_phases() {
+        let mut g = test_game();
+        g.nature = Nature::Hybrid;
+        g.board = [[None; 8]; 8];
+        g.phase = Phase::Checkers;
+        g.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1
+        g.board[7][4] = Some(Piece::new(Side::Black, Kind::King)); // e8
+        let mut pawn = Piece::new(Side::White, Kind::Pawn);
+        pawn.crowned = true;
+        g.board[5][5] = Some(pawn); // f6
+        g.turn = Side::Black;
+        g.damka_pawn_queen = true;
+        g.promotion_choice = false;
+        g.flip_phase(); // → шахматы: ферзь на f6
+        assert_eq!(g.piece_at((5, 5)).unwrap().kind, Kind::Queen);
+        g.flip_phase(); // → шашки: корона осталась
+        let p = g.piece_at((5, 5)).unwrap();
+        assert!(p.crowned, "корона сохраняется при возврате в шашки");
+        assert_eq!(p.kind, Kind::Queen, "вид фигуры тоже сохранён");
+        g.mandatory_capture = false;
+        g.turn = Side::White;
+        let moves = g.moves_for((5, 5));
+        let far = moves.iter().any(|m| {
+            let df = (m.to.0 as i32 - 5).abs();
+            let dr = (m.to.1 as i32 - 5).abs();
+            df == dr && df > 1
+        });
+        assert!(far, "дамка-ферзь летит по диагонали: {:?}", moves);
+    }
+
     #[test]
     fn state_export_import_preserves_hash() {
         let mut g = test_game();
@@ -3892,6 +4052,7 @@ mod tests {
         g.seed_rng(0x1234_5678);
         g.crown_non_pawns = true;
         g.mandatory_capture = false;
+        g.damka_pawn_queen = false;
         let data = g.export_state();
         let mut back = test_game();
         assert!(back.import_state(&data));
@@ -3903,6 +4064,7 @@ mod tests {
         assert!((back.move_left - 33.3).abs() < 0.001);
         assert!(back.crown_non_pawns);
         assert!(!back.mandatory_capture);
+        assert!(!back.damka_pawn_queen, "чип «Пешка-дамка → ферзь» переносится");
         assert_eq!(
             crate::net::position_hash(&back),
             crate::net::position_hash(&g),

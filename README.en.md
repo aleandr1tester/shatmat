@@ -188,7 +188,8 @@ during a capture ends the move** travel over the network as separate flags, so i
 a network game both sides have the same values.
 With the **Crowned pawn → queen** chip on, the code becomes **9 characters** —
 `S3HW-5RTAB`: 10 extension bits (an extension version and the new flag) are
-added to the old 35 bits.
+added to the old 35 bits. The chip only applies in twilight: in classic chess
+and checkers it is greyed out, and the code there is always 7 characters.
 
 > **Starting with this version 0.23.0, new rules codes are used, and they will not work in
 > previous versions.** The format changed: the old 4-character code was a preview and the
@@ -197,7 +198,8 @@ added to the old 35 bits.
 > code"). In a network game both sides must be on this version.
 >
 > **Since 0.25.0**, with the **Crowned pawn → queen** chip on, the code is 9 characters
-> with 10 extension bits. 7-character codes read as "chip off", and with the chip off
+> with 10 extension bits (twilight only: in classic chess and checkers the chip is
+> greyed out and the code is always 7 characters). 7-character codes read as "chip off", and with the chip off
 > the game still emits the 7-character code — so old and new builds understand each
 > other as long as the new chip is not enabled. Old builds reject the 9-character
 > code, so in a network game with the chip on both sides must be on the new version.

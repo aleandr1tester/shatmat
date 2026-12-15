@@ -1,16 +1,20 @@
-﻿# Выпуск релиза одной командой — но только если проверки прошли.
+# Выпуск релиза одной командой — но только если проверки прошли.
 #
-# Правило проекта: долгие проверки (tools/test_ui.py, 378 GUI-прогонов)
-# запускаются ТОЛЬКО здесь, перед публикацией на GitHub, а не на каждую правку.
+# Правило проекта (2026-12-16): тяжёлый OCR-тест tools/test_ui.py (378 GUI-прогонов)
+# запускается ТОЛЬКО ПО КОМАНДЕ пользователя. По умолчанию release.ps1 его не
+# гоняет: быстрая проверка check_all.py — всегда, OCR — только с ключом -WithUi.
 # Использование:
 #   tools/release.ps1 -NotesFile docs/release-notes.md
+#   tools/release.ps1 -NotesFile docs/release-notes.md -WithUi   # + OCR-прогон
 # Версия берётся из Cargo.toml, тег — v<версия>. Архив кладётся в Downloads,
 # sha256 печатается и подставляется в примечания (плейсхолдер ЗАМЕНИТЬ).
 param(
     # Путь к примечаниям релиза. Без него берётся заглушка со ссылкой на
     # CHANGELOG (и с плейсхолдером sha256). Раньше параметр не был объявлен,
     # и `-NotesFile` молча игнорировался: релиз уходил с заглушкой.
-    [string]$NotesFile = ""
+    [string]$NotesFile = "",
+    # Тяжёлый OCR-прогон (tools/test_ui.py). Только по явной команде: -WithUi.
+    [switch]$WithUi
 )
 
 $ErrorActionPreference = "Stop"
@@ -23,9 +27,13 @@ Write-Host "== проверки =="
 & $py tools/check_all.py
 if ($LASTEXITCODE -ne 0) { throw "проверки не пройдены — релиз отменён" }
 
-Write-Host "== тяжёлый UI-тест: кнопки, текст, языки (378 запусков) =="
-& $py tools/test_ui.py
-if ($LASTEXITCODE -ne 0) { throw "UI-тест не пройден — релиз отменён" }
+if ($WithUi) {
+    Write-Host "== тяжёлый UI-тест: кнопки, текст, языки (378 запусков, OCR) =="
+    & $py tools/test_ui.py
+    if ($LASTEXITCODE -ne 0) { throw "UI-тест не пройден — релиз отменён" }
+} else {
+    Write-Host "== UI-тест (OCR) пропущен: запускается только по команде (-WithUi или python tools/test_ui.py) =="
+}
 
 $ver = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
 if (-not $ver) { throw "не удалось прочитать версию из Cargo.toml" }

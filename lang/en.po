@@ -109,7 +109,6 @@ msgstr "white ahead by {n}"
 msgid "чёрные впереди на {n}"
 msgstr "black ahead by {n}"
 
-
 msgid "ХОДЫ"
 msgstr "MOVES"
 
@@ -811,7 +810,6 @@ msgstr "demo: mate with surrounding"
 
 msgid "КОД ПРАВИЛ"
 msgstr "RULES CODE"
-
 
 msgid "код правил"
 msgstr "rules code"
@@ -1594,9 +1592,6 @@ msgstr "WHEN PIECES ARE CHECKERS"
 msgid "(дамка)"
 msgstr "(king)"
 
-msgid "· тронул — ходи"
-msgstr "· touch-move"
-
 msgid "без смены природы · {mode}"
 msgstr "no nature change · {mode}"
 
@@ -1837,7 +1832,6 @@ msgstr "In checkers the king moves like a flying king but can be taken — prote
 msgid "без смены природы, без рокировки и взятия на проходе."
 msgstr "no nature change, no castling or en passant."
 
-
 msgid "простые идут вперёд, бьют в любую сторону, дамки летают."
 msgstr "men move forward, capture any way, kings fly."
 
@@ -1846,7 +1840,6 @@ msgstr "Move timer: on"
 
 msgid "Таймер хода: нет"
 msgstr "Move timer: off"
-
 
 msgid "ГРОМКОСТЬ МУЗЫКИ"
 msgstr "MUSIC VOLUME"
@@ -1857,13 +1850,11 @@ msgstr "SOUND VOLUME"
 msgid "В плейлисте: {n}"
 msgstr "In the playlist: {n}"
 
-
 msgid "Код правил партии: {code}\n"
 msgstr "Rules code of the game: {code}\n"
 
 msgid "Код правил партии: {code} · зерно: {seed}"
 msgstr "Rules code of the game: {code} · seed: {seed}"
-
 
 msgid "Нет хода: поражение"
 msgstr "No moves: loss"
@@ -1892,10 +1883,8 @@ msgstr "No moves — loss; other draws follow the canonical rules."
 msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
 msgstr "No moves — draw; other draws follow the canonical rules."
 
-
 msgid "{n} с"
 msgstr "{n} s"
-
 
 msgid "Подсказка до смены: видна"
 msgstr "Switch hint: shown"
@@ -1914,7 +1903,6 @@ msgstr "Now: random switch, 10–{max} s"
 
 msgid " · без подсказки до смены"
 msgstr " · no switch hint"
-
 
 msgid "Смена фазы по общему таймеру."
 msgstr "Phase change on a shared timer."

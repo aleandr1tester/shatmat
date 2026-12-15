@@ -109,7 +109,6 @@ msgstr "blancas adelante por {n}"
 msgid "чёрные впереди на {n}"
 msgstr "negras adelante por {n}"
 
-
 msgid "ХОДЫ"
 msgstr "MOVIMIENTOS"
 
@@ -811,7 +810,6 @@ msgstr "demo: mate con cerco"
 
 msgid "КОД ПРАВИЛ"
 msgstr "CÓDIGO DE REGLAS"
-
 
 msgid "код правил"
 msgstr "código de reglas"
@@ -1594,9 +1592,6 @@ msgstr "CUANDO LAS PIEZAS SON DAMAS"
 msgid "(дамка)"
 msgstr "(dama)"
 
-msgid "· тронул — ходи"
-msgstr "· tocar es mover"
-
 msgid "без смены природы · {mode}"
 msgstr "sin cambio de naturaleza · {mode}"
 
@@ -1837,7 +1832,6 @@ msgstr "En damas el rey mueve como dama pero puede ser comido: protégelo hasta 
 msgid "без смены природы, без рокировки и взятия на проходе."
 msgstr "sin cambio de naturaleza, sin enroque ni captura al paso."
 
-
 msgid "простые идут вперёд, бьют в любую сторону, дамки летают."
 msgstr "las piezas simples avanzan, comen en cualquier dirección, las damas vuelan."
 
@@ -1846,7 +1840,6 @@ msgstr "Temporizador: sí"
 
 msgid "Таймер хода: нет"
 msgstr "Temporizador: no"
-
 
 msgid "ГРОМКОСТЬ МУЗЫКИ"
 msgstr "VOLUMEN DE MÚSICA"
@@ -1857,13 +1850,11 @@ msgstr "VOLUMEN DE SONIDOS"
 msgid "В плейлисте: {n}"
 msgstr "En la lista: {n}"
 
-
 msgid "Код правил партии: {code}\n"
 msgstr "Código de reglas de la partida: {code}\n"
 
 msgid "Код правил партии: {code} · зерно: {seed}"
 msgstr "Código de reglas de la partida: {code} · semilla: {seed}"
-
 
 msgid "Нет хода: поражение"
 msgstr "Sin jugadas: derrota"
@@ -1892,10 +1883,8 @@ msgstr "Sin jugadas — derrota; las demás tablas, según las reglas clásicas.
 msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
 msgstr "Sin jugadas — tablas; las demás tablas, según las reglas clásicas."
 
-
 msgid "{n} с"
 msgstr "{n} s"
-
 
 msgid "Подсказка до смены: видна"
 msgstr "Aviso de cambio: visible"
@@ -1914,7 +1903,6 @@ msgstr "Ahora: cambio aleatorio, 10–{max} s"
 
 msgid " · без подсказки до смены"
 msgstr " · sin aviso de cambio"
-
 
 msgid "Смена фазы по общему таймеру."
 msgstr "Cambio de fase con temporizador común."

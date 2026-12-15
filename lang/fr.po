@@ -109,7 +109,6 @@ msgstr "les blancs mènent de {n}"
 msgid "чёрные впереди на {n}"
 msgstr "les noirs mènent de {n}"
 
-
 msgid "ХОДЫ"
 msgstr "COUPS"
 
@@ -811,7 +810,6 @@ msgstr "démo : mat avec encerclement"
 
 msgid "КОД ПРАВИЛ"
 msgstr "CODE DES RÈGLES"
-
 
 msgid "код правил"
 msgstr "code des règles"
@@ -1594,9 +1592,6 @@ msgstr "QUAND LES PIÈCES SONT DES DAMES"
 msgid "(дамка)"
 msgstr "(dame)"
 
-msgid "· тронул — ходи"
-msgstr "· toucher c'est jouer"
-
 msgid "без смены природы · {mode}"
 msgstr "sans changement de nature · {mode}"
 
@@ -1837,7 +1832,6 @@ msgstr "Aux dames le roi se déplace comme une dame mais peut être pris : prot�
 msgid "без смены природы, без рокировки и взятия на проходе."
 msgstr "sans changement de nature, sans roque ni prise en passant."
 
-
 msgid "простые идут вперёд, бьют в любую сторону, дамки летают."
 msgstr "les pions avancent, prennent dans toutes les directions, les dames volent."
 
@@ -1846,7 +1840,6 @@ msgstr "Chrono du coup : oui"
 
 msgid "Таймер хода: нет"
 msgstr "Chrono du coup : non"
-
 
 msgid "ГРОМКОСТЬ МУЗЫКИ"
 msgstr "VOLUME DE LA MUSIQUE"
@@ -1857,13 +1850,11 @@ msgstr "VOLUME DES EFFETS"
 msgid "В плейлисте: {n}"
 msgstr "Dans la playlist : {n}"
 
-
 msgid "Код правил партии: {code}\n"
 msgstr "Code des règles de la partie : {code}\n"
 
 msgid "Код правил партии: {code} · зерно: {seed}"
 msgstr "Code des règles de la partie : {code} · graine : {seed}"
-
 
 msgid "Нет хода: поражение"
 msgstr "Aucun coup : défaite"
@@ -1892,10 +1883,8 @@ msgstr "Aucun coup — défaite ; les autres nulles suivent les règles classiqu
 msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
 msgstr "Aucun coup — nulle ; les autres nulles suivent les règles classiques."
 
-
 msgid "{n} с"
 msgstr "{n} s"
-
 
 msgid "Подсказка до смены: видна"
 msgstr "Indice de changement : visible"
@@ -1914,7 +1903,6 @@ msgstr "Maintenant : changement aléatoire, 10–{max} s"
 
 msgid " · без подсказки до смены"
 msgstr " · sans indice de changement"
-
 
 msgid "Смена фазы по общему таймеру."
 msgstr "Changement de phase sur un minuteur commun."

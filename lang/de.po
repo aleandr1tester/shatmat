@@ -1,5 +1,4 @@
-msgid "ShatMat — режимный сдвиг: биполярность"
-msgstr "ShatMat — Moduswechsel: Bipolarität"
+
 
 msgid "победа {side} — {reason}"
 msgstr "Sieg {side} — {reason}"
@@ -111,7 +110,6 @@ msgstr "Weiß führt mit {n}"
 
 msgid "чёрные впереди на {n}"
 msgstr "Schwarz führt mit {n}"
-
 
 msgid "ХОДЫ"
 msgstr "ZÜGE"
@@ -814,7 +812,6 @@ msgstr "Demo: Matt mit Umzingelung"
 
 msgid "КОД ПРАВИЛ"
 msgstr "REGELN-CODE"
-
 
 msgid "код правил"
 msgstr "Regeln-Code"
@@ -1597,9 +1594,6 @@ msgstr "WENN FIGUREN DAME SIND"
 msgid "(дамка)"
 msgstr "(Dame)"
 
-msgid "· тронул — ходи"
-msgstr "· Berühren heißt Ziehen"
-
 msgid "без смены природы · {mode}"
 msgstr "ohne Naturwechsel · {mode}"
 
@@ -1840,7 +1834,6 @@ msgstr "Im Dame-Spiel zieht der König wie eine Dame, kann aber geschlagen werde
 msgid "без смены природы, без рокировки и взятия на проходе."
 msgstr "ohne Naturwechsel, ohne Rochade und en passant."
 
-
 msgid "простые идут вперёд, бьют в любую сторону, дамки летают."
 msgstr "einfache Steine gehen vorwärts, schlagen in jede Richtung, Damen fliegen."
 
@@ -1849,7 +1842,6 @@ msgstr "Zugtimer: an"
 
 msgid "Таймер хода: нет"
 msgstr "Zugtimer: aus"
-
 
 msgid "ГРОМКОСТЬ МУЗЫКИ"
 msgstr "MUSIKLAUTSTÄRKE"
@@ -1860,13 +1852,11 @@ msgstr "EFFEKTLAUTSTÄRKE"
 msgid "В плейлисте: {n}"
 msgstr "In der Wiedergabeliste: {n}"
 
-
 msgid "Код правил партии: {code}\n"
 msgstr "Regelcode der Partie: {code}\n"
 
 msgid "Код правил партии: {code} · зерно: {seed}"
 msgstr "Regelcode der Partie: {code} · Startwert: {seed}"
-
 
 msgid "Нет хода: поражение"
 msgstr "Keine Züge: Niederlage"
@@ -1895,10 +1885,8 @@ msgstr "Keine Züge — Niederlage; übrige Remis nach kanonischen Regeln."
 msgid "Нет хода — ничья; остальные ничьи — по каноническим правилам."
 msgstr "Keine Züge — Remis; übrige Remis nach kanonischen Regeln."
 
-
 msgid "{n} с"
 msgstr "{n} s"
-
 
 msgid "Подсказка до смены: видна"
 msgstr "Wechsel-Hinweis: sichtbar"
@@ -1917,7 +1905,6 @@ msgstr "Jetzt: Zufallswechsel, 10–{max} s"
 
 msgid " · без подсказки до смены"
 msgstr " · ohne Wechsel-Hinweis"
-
 
 msgid "Смена фазы по общему таймеру."
 msgstr "Phasenwechsel nach gemeinsamem Timer."

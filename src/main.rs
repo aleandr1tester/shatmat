@@ -7613,7 +7613,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
             9.0,
             alpha(pal.text_dim, 0.75),
         );
-        ly += 15.0;
+        ly += 26.0;
         if let Some(v) = volume_slider(
             ui,
             painter,
@@ -7635,7 +7635,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
             9.0,
             alpha(pal.text_dim, 0.75),
         );
-        ly += 15.0;
+        ly += 26.0;
         if let Some(v) = volume_slider(
             ui,
             painter,
@@ -7909,38 +7909,25 @@ group_title(painter, x, ly, i18n::tr("Вид"), pal.accent);
             9.0,
             alpha(pal.text_dim, 0.75),
         );
-        ly += 16.0;
-        let track = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w - 72.0, 6.0));
-        let slider = ui.interact(
-            track.expand2(Vec2::new(0.0, 14.0)),
-            ui.id().with("smooth_slider"),
-            Sense::click_and_drag(),
-        );
-        if slider.dragged() || slider.clicked() {
-            if let Some(p) = slider.interact_pointer_pos() {
-                let t = ((p.x - track.left()) / track.width()).clamp(0.0, 1.0);
-                self.game.move_anim_secs = 0.05 + t * 0.85;
-            }
-        }
-        let frac = ((self.game.move_anim_secs - 0.05) / 0.85).clamp(0.0, 1.0);
-        painter.rect_filled(track, 3.0, alpha(Color32::WHITE, 0.10));
-        painter.rect_filled(
-            Rect::from_min_size(track.min, Vec2::new(track.width() * frac, 6.0)),
-            3.0,
-            pal.accent,
-        );
-        painter.circle_filled(
-            Pos2::new(track.left() + track.width() * frac, track.center().y),
-            8.0,
-            pal.accent,
-        );
-        text(
+        // Заголовок — на 26 px выше дорожки: значение встанет на его строку
+        // справа, а кружок ползунка не накроет ни заголовок, ни число.
+        ly += 26.0;
+        let label = |f: f32| {
+            i18n::trf("{n} с", &[("n", &format!("{:.2}", 0.05 + f * 0.85))])
+        };
+        if let Some(f) = draw_slider(
+            ui,
             painter,
-            Pos2::new(track.right() + 10.0, track.center().y - 8.0),
-            Align2::LEFT_TOP,
-            i18n::trf("{n} с", &[("n", &format!("{:.2}", self.game.move_anim_secs))]),12.0,
-            alpha(pal.text, 0.95),
-        );
+            x,
+            ly,
+            left_w,
+            ((self.game.move_anim_secs - 0.05) / 0.85).clamp(0.0, 1.0),
+            &label,
+            &pal,
+            "smooth",
+        ) {
+            self.game.move_anim_secs = 0.05 + f * 0.85;
+        }
         ly += 30.0;
 
         text(
@@ -8215,7 +8202,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 9.0,
                 alpha(pal.text_dim, 0.75),
             );
-            ry += 15.0;
+            ry += 26.0;
             if self.game.move_timer {
                 if let Some(secs) = time_slider(
                     ui,
@@ -8359,7 +8346,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 9.0,
                 alpha(pal.text_dim, 0.75),
             );
-            ry += 15.0;
+            ry += 26.0;
             // Время хода: в сумерках по ходам или в классических режимах с таймером.
             if phase_ok || self.game.move_timer {
                 if let Some(secs) = time_slider(
@@ -8433,7 +8420,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     9.0,
                     alpha(pal.text_dim, 0.75),
                 );
-                ry += 15.0;
+                ry += 26.0;
                 if let Some(secs) = time_slider(
                     ui,
                     painter,
@@ -8466,7 +8453,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     9.0,
                     alpha(pal.text_dim, 0.75),
                 );
-                ry += 15.0;
+                ry += 26.0;
                 if phase_ok {
                     if let Some(secs) = time_slider(
                         ui,
@@ -8504,7 +8491,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     9.0,
                     alpha(pal.text_dim, 0.75),
                 );
-                ry += 15.0;
+                ry += 26.0;
                 if phase_ok {
                     if let Some(secs) = time_slider(
                         ui,
@@ -13167,6 +13154,71 @@ fn button_gear(
     resp.clicked()
 }
 
+/// Общая отрисовка ползунка: дорожка на всю ширину колонки (с отступом на
+/// радиус кружка, чтобы кружок в крайних положениях не вылезал за колонку),
+/// а значение — справа на строке заголовка, над дорожкой: так кружок на
+/// правом конце не может накрыть текст. Заголовок вызывающий код рисует на
+/// 26 px выше дорожки (`y - 26.0` — та же строка).
+///
+/// Возвращает долю 0..1, если игрок потянул или кликнул ползунок.
+fn draw_slider(
+    ui: &mut egui::Ui,
+    painter: &egui::Painter,
+    x: f32,
+    y: f32,
+    w: f32,
+    frac: f32,
+    label: &dyn Fn(f32) -> String,
+    pal: &Palette,
+    id: &str,
+) -> Option<f32> {
+    // Радиус кружка. На столько же дорожка короче колонки с каждого края,
+    // чтобы кружок в крайних положениях оставался внутри колонки и не
+    // заезжал на соседние подписи.
+    const R: f32 = 8.0;
+    let track = Rect::from_min_size(
+        Pos2::new(x + R, y),
+        Vec2::new((w - 2.0 * R).max(1.0), 6.0),
+    );
+    // Кликабельная область — вся колонка по ширине: кружок выступает за
+    // дорожку на R, а по высоте хватает запаса на сам кружок.
+    let resp = ui.interact(
+        track.expand2(Vec2::new(R, 7.0)),
+        ui.id().with(("slider", id)),
+        Sense::click_and_drag(),
+    );
+    let mut picked = None;
+    if resp.dragged() || resp.clicked() {
+        if let Some(p) = resp.interact_pointer_pos() {
+            picked = Some(((p.x - track.left()) / track.width()).clamp(0.0, 1.0));
+        }
+    }
+    let frac = picked.unwrap_or(frac.clamp(0.0, 1.0));
+    painter.rect_filled(track, 3.0, alpha(Color32::WHITE, 0.10));
+    painter.rect_filled(
+        Rect::from_min_size(track.min, Vec2::new(track.width() * frac, 6.0)),
+        3.0,
+        pal.accent,
+    );
+    painter.circle_filled(
+        Pos2::new(track.left() + track.width() * frac, track.center().y),
+        R,
+        pal.accent,
+    );
+    // Значение — на строке заголовка, вплотную к правому краю колонки.
+    // Сверху от дорожки: кружок (R = 8) заканчивается выше, чем начинается
+    // текст, поэтому накрыть его не может.
+    text(
+        painter,
+        Pos2::new(x + w, y - 26.0),
+        Align2::RIGHT_TOP,
+        label(frac),
+        11.5,
+        alpha(pal.text, 0.95),
+    );
+    picked
+}
+
 /// Ползунок длительности: тянется мышью и возвращает новое значение.
 fn time_slider(
     ui: &mut egui::Ui,
@@ -13180,41 +13232,16 @@ fn time_slider(
     min: f32,
     max: f32,
 ) -> Option<f32> {
-    let track = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w - 72.0, 6.0));
-    let resp = ui.interact(
-        track.expand2(Vec2::new(0.0, 12.0)),
-        ui.id().with(("time_slider", id)),
-        Sense::click_and_drag(),
-    );
-    let mut picked = None;
-    if resp.dragged() || resp.clicked() {
-        if let Some(p) = resp.interact_pointer_pos() {
-            let t = ((p.x - track.left()) / track.width()).clamp(0.0, 1.0);
-            picked = Some((min + t * (max - min)).round());
-        }
-    }
-    let value = picked.unwrap_or(current.clamp(min, max));
+    let value = current.clamp(min, max);
     let frac = ((value - min) / (max - min).max(0.001)).clamp(0.0, 1.0);
-    painter.rect_filled(track, 3.0, alpha(Color32::WHITE, 0.10));
-    painter.rect_filled(
-        Rect::from_min_size(track.min, Vec2::new(track.width() * frac, 6.0)),
-        3.0,
-        pal.accent,
-    );
-    painter.circle_filled(
-        Pos2::new(track.left() + track.width() * frac, track.center().y),
-        8.0,
-        pal.accent,
-    );
-    text(
-        painter,
-        Pos2::new(track.right() + 10.0, track.center().y - 8.0),
-        Align2::LEFT_TOP,
-        i18n::trf("{n} с", &[("n", &format!("{:.0}", value))]),
-        11.5,
-        alpha(pal.text, 0.95),
-    );
-    picked
+    let label = |f: f32| {
+        i18n::trf(
+            "{n} с",
+            &[("n", &format!("{:.0}", min + f * (max - min)))],
+        )
+    };
+    let picked = draw_slider(ui, painter, x, y, w, frac, &label, pal, id)?;
+    Some((min + picked * (max - min)).round())
 }
 
 /// Ползунок громкости в процентах: тот же вид, что у времени, но с «%».
@@ -13228,41 +13255,10 @@ fn volume_slider(
     pal: &Palette,
     id: &str,
 ) -> Option<f32> {
-    let track = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w - 56.0, 6.0));
-    let resp = ui.interact(
-        track.expand2(Vec2::new(0.0, 12.0)),
-        ui.id().with(("volume_slider", id)),
-        Sense::click_and_drag(),
-    );
-    let mut picked = None;
-    if resp.dragged() || resp.clicked() {
-        if let Some(p) = resp.interact_pointer_pos() {
-            let t = ((p.x - track.left()) / track.width()).clamp(0.0, 1.0);
-            picked = Some((t * 100.0).round());
-        }
-    }
-    let value = picked.unwrap_or(current.clamp(0.0, 100.0));
-    let frac = (value / 100.0).clamp(0.0, 1.0);
-    painter.rect_filled(track, 3.0, alpha(Color32::WHITE, 0.10));
-    painter.rect_filled(
-        Rect::from_min_size(track.min, Vec2::new(track.width() * frac, 6.0)),
-        3.0,
-        pal.accent,
-    );
-    painter.circle_filled(
-        Pos2::new(track.left() + track.width() * frac, track.center().y),
-        8.0,
-        pal.accent,
-    );
-    text(
-        painter,
-        Pos2::new(track.right() + 10.0, track.center().y - 8.0),
-        Align2::LEFT_TOP,
-        format!("{:.0}%", value),
-        11.5,
-        alpha(pal.text, 0.95),
-    );
-    picked
+    let frac = (current / 100.0).clamp(0.0, 1.0);
+    let label = |f: f32| format!("{:.0}%", f * 100.0);
+    let picked = draw_slider(ui, painter, x, y, w, frac, &label, pal, id)?;
+    Some((picked * 100.0).round())
 }
 
 /// Маленькая иконка «копировать»: два наложенных листа.

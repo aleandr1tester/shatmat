@@ -1493,12 +1493,6 @@ msgstr "Échecs"
 msgid "Шашки"
 msgstr "Dames"
 
-msgid "Тронул — ходи: да"
-msgstr "Toucher-jouer : oui"
-
-msgid "Тронул — ходи: нет"
-msgstr "Toucher-jouer : non"
-
 msgid "Бить только вперёд: да"
 msgstr "Avant seulement : oui"
 
@@ -1520,17 +1514,14 @@ msgstr "Maintenant : échecs simplifiés du XVe siècle · promotion avec choix"
 msgid "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя"
 msgstr "Maintenant : échecs simplifiés du XVe siècle · toujours dame"
 
-msgid "Сейчас: русские шашки 8×8 · {forward}{touch}"
-msgstr "Maintenant : dames russes 8×8 · {forward}{touch}"
+msgid "Сейчас: русские шашки 8×8 · {forward}"
+msgstr "Maintenant : dames russes 8×8 · {forward}"
 
 msgid "бить только вперёд"
 msgstr "prise en avant seulement"
 
 msgid "бить в любую сторону"
 msgstr "prise dans toutes les directions"
-
-msgid " · тронул — ходи"
-msgstr " · toucher c'est jouer"
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Les règles de dames concernent le mode Dames, pas les échecs."
@@ -1951,3 +1942,27 @@ msgstr "Au crépuscule, sans coup, le trait passe ; si les deux sont bloqués, l
 
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "Aux échecs, ne plus avoir de coup est un pat (nulle), pas une défaite."
+
+msgid "Ловушки го: вкл"
+msgstr "Pièges de go : oui"
+
+msgid "Ловушки го: выкл"
+msgstr "Pièges de go : non"
+
+msgid "Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
+msgstr "Pièges de go : les pièces capturées donnent des pierres (pion ou dame 1, pièce forte 2)."
+
+msgid "В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек."
+msgstr "En phase de dames, on pose une pierre au lieu de jouer ; deux pierres à soi sur la diagonale d'une case capturent une pièce ennemie avec les pierres. Le roi est hors des pièges."
+
+msgid "Ловушки го: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. В шашечной фазе камень можно поставить вместо хода (если бой не обязателен); два своих камня на диагонали клетки ловят фигуру противника вместе с камнями, король вне ловушек."
+msgstr "Pièges de go : pions et dames capturés donnent 1 pierre, les pièces fortes 2. En phase de dames, on peut poser une pierre au lieu de jouer (si aucune prise n'est obligatoire) ; deux pierres à soi sur la diagonale d'une case capturent une pièce ennemie avec les pierres ; le roi est hors des pièges."
+
+msgid "Ловушки в руке: белые {w} · чёрные {b}"
+msgstr "Pièges en main : blancs {w} · noirs {b}"
+
+msgid "камень"
+msgstr "pierre"
+
+msgid "Камень"
+msgstr "Pierre"

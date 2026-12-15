@@ -28,6 +28,7 @@ mod logging;
 mod music;
 mod net;
 mod rulecode;
+mod traps;
 mod sound;
 mod updater;
 
@@ -1147,6 +1148,29 @@ impl Layout {
         Rect::from_min_size(Pos2::new(x, y), Vec2::splat(self.cell))
     }
 
+    /// Внутреннее пересечение (7×7) под точкой экрана: ближайшая точка
+    /// (i, j) в 1..=7, если до неё не дальше ~0.3 клетки. None — рядом нет
+    /// пересечения (клик по центру клетки, краю доски и т.п.).
+    ///
+    /// Нужно «Ловушкам го»: камни ставятся на пересечениях, а не на клетках.
+    fn go_vertex_at(&self, pos: Pos2) -> Option<usize> {
+        if !self.board.contains(pos) {
+            return None;
+        }
+        let fx = (pos.x - self.board.left()) / self.cell;
+        let fy = (self.board.bottom() - pos.y) / self.cell;
+        let i = fx.round() as i32;
+        let j = fy.round() as i32;
+        if !(1..=7).contains(&i) || !(1..=7).contains(&j) {
+            return None;
+        }
+        let (di, dj) = (fx - i as f32, fy - j as f32);
+        if (di * di + dj * dj).sqrt() > 0.30 {
+            return None;
+        }
+        crate::traps::vertex(i as usize, j as usize)
+    }
+
     /// Клетка под точкой экрана, если точка на доске.
     ///
     /// Обратное к `square_rect`. Проверка `contains` обязательна: без неё
@@ -1682,6 +1706,20 @@ fn rules_job(width: f32, game: &Game) -> egui::text::LayoutJob {
             13.5,
             body,
         );
+    }
+    if game.go_traps && game.nature == Nature::Hybrid {
+        let go_rules = [
+            "Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2).",
+            "В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек.",
+        ];
+        for line in go_rules {
+            push_line(
+                &mut job,
+                &format!("• {}\n", i18n::tr_owned(line.to_string())),
+                13.5,
+                body,
+            );
+        }
     }
     push_line(&mut job, "\n\n", 13.5, body);
     push_line(
@@ -2742,7 +2780,7 @@ impl App {
         let capture_forward_only = self.game.capture_forward_only;
         let no_move_loss = self.game.no_move_loss;
         let promotion_ends_chain = self.game.promotion_ends_chain;
-        let touch_move = self.game.touch_move;
+        let go_traps = self.game.go_traps;
         let nature = self.game.nature;
         let hide_switch_hint = self.game.hide_switch_hint;
         self.game = Game::new_nature(chess_len, nature);
@@ -2758,16 +2796,17 @@ impl App {
         self.game.crown_non_pawns = crown_non_pawns;
         self.game.damka_pawn_queen = damka_pawn_queen;
         // Остальные правила тоже переживают «Новую партию»: раньше они
-        // молча сбрасывались к заводским (и «Тронул — ходи», и «Цепочка:
-        // максимум», и «Король уходит», и «Бить только вперёд», и «Нет хода»,
-        // и «Превращение завершает ход»). README обещает, что настройки не
-        // сбрасываются.
+        // молча сбрасывались к заводским («Цепочка: максимум», «Король
+        // уходит», «Бить только вперёд», «Нет хода», «Превращение завершает
+        // ход», «Ловушки го»). README обещает, что настройки не сбрасываются.
         self.game.max_chain = max_chain;
         self.game.king_escape = king_escape;
         self.game.capture_forward_only = capture_forward_only;
         self.game.no_move_loss = no_move_loss;
         self.game.promotion_ends_chain = promotion_ends_chain;
-        self.game.touch_move = touch_move;
+        // «Ловушки го» — правила партии, а не только настройка: переживают
+        // «Новую партию», как и остальные флаги (и входят в код правил).
+        self.game.go_traps = go_traps;
         self.game.seed_rng(random_seed());
         self.game.refresh_phase_timer();
         self.game.move_anim_secs = smooth;
@@ -3085,7 +3124,8 @@ impl App {
         self.net_session().is_some()
     }
 
-    /// Флаги настроек для приветствия: сейчас это только чат в окне паузы.
+    /// Флаги настроек для приветствия: чат в окне паузы, сторона хоста и
+    /// «превращение в бою завершает ход».
     fn net_settings_flags(&self) -> u8 {
         let mut flags = 0u8;
         if self.net_chat_in_pause {
@@ -3096,9 +3136,6 @@ impl App {
         }
         if self.game.promotion_ends_chain {
             flags |= 4;
-        }
-        if self.game.touch_move {
-            flags |= 8;
         }
         flags
     }
@@ -3201,7 +3238,8 @@ impl App {
                 let captured = self.game.last_capture.map(|(sq, _)| sq);
                 // пешка дошла до последней горизонтали без диалога — это ферзь
                 let promo = self.game.history.last().and_then(|r| {
-                    if r.from == from && r.to == to && r.kind == Kind::Pawn {
+                    // Ход-камень (from == to) — не превращение пешки.
+                    if r.from != r.to && r.from == from && r.to == to && r.kind == Kind::Pawn {
                         Some(Kind::Queen)
                     } else {
                         None
@@ -3290,7 +3328,6 @@ impl App {
                     };
                     self.net_host_black = host_black;
         self.game.promotion_ends_chain = peer_settings & 4 != 0;
-        self.game.touch_move = peer_settings & 8 != 0;
                     self.net_is_host = role == net::Role::Host;
                     let my_side = if role == net::Role::Host {
                         if host_black {
@@ -3868,6 +3905,9 @@ impl App {
         self.game.phase = snap.phase;
         self.game.last_move = snap.last_move;
         self.game.last_capture = snap.last_capture;
+        self.game.go_stones = snap.go_stones;
+        self.game.go_pool = snap.go_pool;
+        self.game.go_traps = snap.go_traps;
         self.game.move_anim = 0.0;
         self.game.status = game::Status::Playing;
         self.game.selected = None;
@@ -3900,6 +3940,9 @@ impl App {
         self.game.phase = snap.phase;
         self.game.last_move = snap.last_move;
         self.game.last_capture = snap.last_capture;
+        self.game.go_stones = snap.go_stones;
+        self.game.go_pool = snap.go_pool;
+        self.game.go_traps = snap.go_traps;
         self.game.move_anim = 0.0;
         self.game.selected = None;
         self.game.legal.clear();
@@ -3952,13 +3995,18 @@ impl App {
         let mut full_move = 0usize;
         let mut prev_phase: Option<Phase> = None;
         for (i, r) in saved.history.iter().enumerate() {
-            let sep = if r.captured.is_some() { "x" } else { "-" };
-            let mv = format!(
-                "{}{}{}",
-                game::sq_name(r.from),
-                sep,
-                game::sq_name(r.to)
-            );
+            let mv = if r.from == r.to {
+                // Ход-камень «Ловушек го»: «камень d5».
+                format!("{} {}", i18n::tr("камень"), game::sq_name(r.from))
+            } else {
+                let sep = if r.captured.is_some() { "x" } else { "-" };
+                format!(
+                    "{}{}{}",
+                    game::sq_name(r.from),
+                    sep,
+                    game::sq_name(r.to)
+                )
+            };
             if r.side == Side::White {
                 full_move += 1;
             }
@@ -4130,6 +4178,39 @@ impl App {
         // в сетевой партии ходит только своя сторона
         if self.mode == Mode::Network && self.net_side != Some(self.game.turn) {
             return;
+        }
+        // «Ловушки го»: клик по пересечению ставит камень. Если выбрана
+        // фигура и клик пришёлся на клетку-цель её хода — это ход, как
+        // обычно; иначе клик у пересечения — камень (постановка камня
+        // фигуру не «трогает» и выбор снимает).
+        if self.game.can_place_stone() {
+            let legal_target = self
+                .game
+                .selected
+                .map(|sel| {
+                    layout
+                        .square_at(pos)
+                        .map(|sq| self.game.legal.iter().any(|m| m.from == sel && m.to == sq))
+                        .unwrap_or(false)
+                })
+                .unwrap_or(false);
+            if !legal_target {
+                if let Some(v) = layout.go_vertex_at(pos) {
+                    if self.game.stone_at(v).is_none() {
+                        let before = self.game.last_move;
+                        let mark = self.sound_mark();
+                        let sq = traps::vertex_sq(v);
+                        self.game.apply(Move {
+                            from: sq,
+                            to: sq,
+                            captured: None,
+                        });
+                        self.play_sound_since(mark);
+                        self.net_after_local_move(before);
+                        return;
+                    }
+                }
+            }
         }
         if let Some(sq) = layout.square_at(pos) {
             let before = self.game.last_move;
@@ -4412,6 +4493,142 @@ impl App {
         let tex = ctx.load_texture("pause_gradient", image, egui::TextureOptions::LINEAR);
         *cache = Some((key, tex.clone()));
         tex
+    }
+
+    /// Камни «Ловушек го» (прототип): линии мин, камни на пересечениях,
+    /// кольца угроз и точки постановки. Точки показываются, только когда
+    /// камень сейчас — законный ход (шашечная фаза, пул не пуст, бой не
+    /// обязателен) и никакая фигура не выбрана: при выбранной фигуре клики
+    /// по клеткам — ходы.
+    fn paint_go(
+        &self,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        layout: &Layout,
+        g: &Game,
+        pal: &Palette,
+    ) {
+        let cell = layout.cell;
+        let vpos = |v: usize| -> Pos2 {
+            let (i, j) = traps::vertex_sq(v);
+            Pos2::new(
+                layout.board.left() + i as f32 * cell,
+                layout.board.bottom() - j as f32 * cell,
+            )
+        };
+        // 1) Мины: полная пара своих камней на диагонали клетки — тонкая
+        // линия между ними; видно, какие клетки заминированы.
+        for (f, r) in traps::trappable_cells() {
+            for pair in traps::mines_on(&g.go_stones, Side::White, (f, r)) {
+                painter.line_segment(
+                    [vpos(pair[0]), vpos(pair[1])],
+                    Stroke::new(1.6_f32, alpha(Color32::from_rgb(246, 240, 228), 0.50)),
+                );
+            }
+            for pair in traps::mines_on(&g.go_stones, Side::Black, (f, r)) {
+                painter.line_segment(
+                    [vpos(pair[0]), vpos(pair[1])],
+                    Stroke::new(1.6_f32, alpha(Color32::from_rgb(38, 34, 52), 0.60)),
+                );
+            }
+        }
+        // 2) Камни — маленькие шашки по цвету: белые и чёрные.
+        for v in 0..traps::VERTICES {
+            let Some(side) = traps::stone_owner(&g.go_stones, v) else {
+                continue;
+            };
+            let c = vpos(v);
+            let rr = cell * 0.16;
+            painter.circle_filled(
+                c + Vec2::new(0.0, rr * 0.35),
+                rr * 1.05,
+                Color32::from_black_alpha(64),
+            );
+            match side {
+                Side::White => {
+                    painter.circle_filled(c, rr, Color32::from_rgb(242, 236, 224));
+                    painter.circle_stroke(c, rr, Stroke::new(1.2_f32, Color32::from_rgb(50, 44, 58)));
+                    painter.circle_filled(
+                        c + Vec2::new(-rr * 0.30, -rr * 0.30),
+                        rr * 0.34,
+                        alpha(Color32::WHITE, 0.55),
+                    );
+                }
+                Side::Black => {
+                    painter.circle_filled(c, rr, Color32::from_rgb(38, 34, 50));
+                    painter.circle_stroke(
+                        c,
+                        rr,
+                        Stroke::new(1.2_f32, Color32::from_rgb(206, 198, 212)),
+                    );
+                    painter.circle_filled(
+                        c + Vec2::new(-rr * 0.30, -rr * 0.30),
+                        rr * 0.30,
+                        alpha(Color32::WHITE, 0.16),
+                    );
+                }
+            }
+        }
+        // 3) Угрозы. В шашках: у фигуры есть полумина врага (камень на углу,
+        // противоположный угол свободен) и у врага есть камень в руке —
+        // янтарное кольцо. В шахматах: под фигурой уже собранная мина врага
+        // (спит до переворота) — красноватое кольцо.
+        for r in 0..8 {
+            for f in 0..8 {
+                let Some(p) = g.board[r][f] else { continue };
+                if p.kind == Kind::King {
+                    continue;
+                }
+                let enemy = p.side.other();
+                let threat = if g.traps_active() {
+                    g.go_pool[traps::side_idx(enemy)] > 0
+                        && traps::half_threat(&g.go_stones, enemy, (f, r))
+                } else {
+                    !traps::mines_on(&g.go_stones, enemy, (f, r)).is_empty()
+                };
+                if threat {
+                    let c = layout.square_rect((f, r)).center();
+                    let t = 0.5 + 0.5 * (self.time * 3.6).sin();
+                    let col = if g.traps_active() {
+                        Color32::from_rgb(255, 196, 92)
+                    } else {
+                        Color32::from_rgb(255, 122, 96)
+                    };
+                    painter.circle_stroke(
+                        c,
+                        cell * 0.44,
+                        Stroke::new(1.8_f32, alpha(col, 0.35 + 0.35 * t)),
+                    );
+                }
+            }
+        }
+        // 4) Точки постановки: свободные пересечения — когда камень сейчас
+        // законный ход и ничего не выбрано.
+        if g.can_place_stone() && g.selected.is_none() {
+            let hover_pos = ctx.input(|i| i.pointer.hover_pos());
+            let hover_v = hover_pos.and_then(|p| layout.go_vertex_at(p));
+            let occ = traps::occupied(&g.go_stones);
+            for v in 0..traps::VERTICES {
+                if occ & (1u64 << v) != 0 {
+                    continue;
+                }
+                let c = vpos(v);
+                let hot = hover_v == Some(v);
+                painter.circle_filled(
+                    c,
+                    if hot { cell * 0.14 } else { cell * 0.055 },
+                    alpha(pal.accent, if hot { 0.80 } else { 0.38 }),
+                );
+                if hot {
+                    painter.circle_stroke(
+                        c,
+                        cell * 0.18,
+                        Stroke::new(1.6_f32, alpha(pal.accent, 0.9)),
+                    );
+                    ctx.set_cursor_icon(CursorIcon::PointingHand);
+                }
+            }
+        }
     }
 
     /// Доска: клетки, подсветка, фигуры, анимация хода.
@@ -4821,6 +5038,13 @@ impl App {
                     }
                 }
             }
+        }
+
+        // «Ловушки го»: камни, мины, кольца угроз и точки постановки —
+        // поверх фигур: камни маленькие и лежат на углах клеток, силуэты
+        // фигур не закрывают.
+        if g.go_traps && g.nature == Nature::Hybrid {
+            self.paint_go(ctx, painter, layout, g, &pal);
         }
 
         // Сеть: отметка выбранной фигуры соперника. Как за доской — видно,
@@ -6390,6 +6614,25 @@ impl App {
             alpha(cur.text_dim, 0.95),
         );
         y += 24.0;
+        // «Ловушки го»: сколько камней в руке у каждой стороны.
+        if g.go_traps && g.nature == Nature::Hybrid {
+            let stones = i18n::trf(
+                "Ловушки в руке: белые {w} · чёрные {b}",
+                &[
+                    ("w", &g.stone_pool(Side::White).to_string()),
+                    ("b", &g.stone_pool(Side::Black).to_string()),
+                ],
+            );
+            text_fit(
+                painter,
+                Pos2::new(x, y),
+                &stones,
+                w,
+                11.0,
+                alpha(cur.text_dim, 0.95),
+            );
+            y += 20.0;
+        }
         }
 
         divider(painter, x, y, w, cur.text_dim);
@@ -6504,7 +6747,7 @@ impl App {
         let hybrid_rules: Vec<String> = if classic_mode {
             Vec::new()
         } else {
-            let lines: [&str; 6] = [
+            let mut lines: Vec<&str> = vec![
                 if g.mandatory_capture {
                     "Бить обязательно; серию нужно продолжать."
                 } else {
@@ -6536,6 +6779,10 @@ impl App {
                     "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
                 },
             ];
+            if g.go_traps {
+                lines.push("Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2).");
+                lines.push("В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек.");
+            }
             lines.iter().map(|l| i18n::tr(l).to_string()).collect()
         };
         let hybrid_rules_h = if rules_open && !classic_mode {
@@ -7122,13 +7369,13 @@ capture_forward={}
 \
 promotion_ends={}
 \
-touch_move={}
-\
 sound_volume={}
 \
 no_move_loss={}
 \
 hide_switch_hint={}
+\
+go_traps={}
 \
 music_volume={}
 \
@@ -7176,10 +7423,10 @@ net_host_black={}
             on(g.king_escape),
             on(g.capture_forward_only),
             on(g.promotion_ends_chain),
-            on(g.touch_move),
         sound::volume(),
         on(g.no_move_loss),
         on(g.hide_switch_hint),
+        on(g.go_traps),
         music::volume(),
         on(g.move_timer),
             g.move_anim_secs,
@@ -7255,11 +7502,11 @@ net_host_black={}
         rules.king_escape = flag("king_escape", rules.king_escape);
         rules.capture_forward_only = flag("capture_forward", rules.capture_forward_only);
         self.game.promotion_ends_chain = flag("promotion_ends", self.game.promotion_ends_chain);
-        self.game.touch_move = flag("touch_move", self.game.touch_move);
         self.game.move_timer = flag("move_timer", self.game.move_timer);
         sound::set_volume(num("sound_volume", sound::volume() as f32) as u32);
         self.game.no_move_loss = flag("no_move_loss", self.game.no_move_loss);
         self.game.hide_switch_hint = flag("hide_switch_hint", self.game.hide_switch_hint);
+        rules.go_traps = flag("go_traps", rules.go_traps);
         music::set_volume(num("music_volume", music::volume() as f32) as u32);
         rules.apply(&mut self.game);
         self.demo = lobby_demo_game(self.game.nature);
@@ -8088,17 +8335,6 @@ group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
             alpha(pal.text_dim, 0.95),
         );
         ry += 26.0;
-        // «Тронул — ходи» — правило ввода, а не режима: действует везде.
-        let touch_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
-        let touch_label = if self.game.touch_move {
-            i18n::tr("Тронул — ходи: да")
-        } else {
-            i18n::tr("Тронул — ходи: нет")
-        };
-        if chip(ui, touch_chip, touch_label, self.game.touch_move, &pal) {
-            self.game.touch_move = !self.game.touch_move;
-        }
-        ry += 36.0;
 group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.accent);
         ry += 21.0;
         // Что применимо в выбранном режиме: превращение — шахматам, правила
@@ -8162,6 +8398,23 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             chip_off(painter, damka_chip, damka_label, &pal);
         }
         ry += 36.0;
+        // «Ловушки го» — расширение «Сумерек» (прототип): только в сумерках,
+        // в классических режимах серое. Стоит рядом с сумеречными правилами
+        // («Пешка-дамка», «Король уходит»), а не в конце списка.
+        let go_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+        let go_label = if self.game.go_traps {
+            i18n::tr("Ловушки го: вкл")
+        } else {
+            i18n::tr("Ловушки го: выкл")
+        };
+        if phase_ok {
+            if chip(ui, go_chip, go_label, self.game.go_traps, &check_pal) {
+                self.game.go_traps = !self.game.go_traps;
+            }
+        } else {
+            chip_off(painter, go_chip, go_label, &pal);
+        }
+        ry += 34.0;
 
         if self.game.nature == Nature::Hybrid {
             pal.accent = shared_acc;
@@ -8841,6 +9094,17 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     dim,
                 );
             }
+            // «Ловушки го» — что это, если включены.
+            if self.game.nature == Nature::Hybrid && self.game.go_traps {
+                wrapped_note(
+                    painter,
+                    right_x,
+                    &mut ry,
+                    right_w,
+                    i18n::tr("Ловушки го: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. В шашечной фазе камень можно поставить вместо хода (если бой не обязателен); два своих камня на диагонали клетки ловят фигуру противника вместе с камнями, король вне ловушек."),
+                    dim,
+                );
+            }
         } else {
             wrapped_note(
                 painter,
@@ -9145,12 +9409,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                     } else {
                         i18n::tr("бить в любую сторону")
                     };
-                    let touch = if self.game.touch_move {
-                        i18n::tr(" · тронул — ходи")
-                    } else {
-                        ""
-                    };
-                    i18n::trf(i18n::tr("Сейчас: русские шашки 8×8 · {forward}{touch}"), &[("forward", forward), ("touch", touch)])
+                    i18n::trf(i18n::tr("Сейчас: русские шашки 8×8 · {forward}"), &[("forward", forward)])
                 }
             }
         } else if self.game.twilight_by_moves {
@@ -12708,6 +12967,35 @@ fn apply_demo(game: &mut Game, demo: Option<&str>) {
             game.board[6][1] = Some(Piece::new(Side::Black, Kind::Pawn)); // b7
             game.turn = Side::White;
             game.log.push("демо: шашечная фаза".into());
+        }
+        Some("go") => {
+            // «Ловушки го»: белый камень на углу d5 (полумина — угроза
+            // чёрной шашке), белый камень на углу f6 (угроза коню), чёрная
+            // мина на пустой клетке e4, чёрный камень на углу c7 (угроза
+            // белой шашке) и камни в руке у обеих сторон.
+            game.nature = Nature::Hybrid;
+            game.phase = Phase::Checkers;
+            game.go_traps = true;
+            game.mandatory_capture = false;
+            game.twilight_by_moves = true;
+            game.chess_moves = 6;
+            game.checkers_moves = 4;
+            game.plies_in_phase = 0;
+            game.turn = Side::White;
+            game.board = [[None; 8]; 8];
+            game.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+            game.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
+            game.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c3
+            game.board[6][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c7
+            game.board[4][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d5
+            game.board[5][5] = Some(Piece::new(Side::Black, Kind::Knight)); // f6
+            let v = |i: usize, j: usize| 1u64 << crate::traps::vertex(i, j).unwrap();
+            // Белые камни: (3,4) — угол d5; (6,6) — угол f6.
+            game.go_stones[0] = v(3, 4) | v(6, 6);
+            // Чёрные: (4,3)+(5,4) — мина на e4; (2,7) — угол c7.
+            game.go_stones[1] = v(4, 3) | v(5, 4) | v(2, 7);
+            game.go_pool = [3, 2];
+            game.log.push("демо: ловушки го".into());
         }
         Some("promotion") => {
             game.board = [[None; 8]; 8];

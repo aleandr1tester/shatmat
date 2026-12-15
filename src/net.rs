@@ -920,6 +920,12 @@ pub fn position_hash(g: &crate::game::Game) -> u64 {
     mix(&mut h, g.phase as u64);
     mix(&mut h, g.ply as u64);
     mix(&mut h, g.rng_state);
+    // «Ловушки го»: камни и пул входят в позицию — иначе хеш не заметит
+    // разницы между партиями с разными минами.
+    mix(&mut h, g.go_stones[0]);
+    mix(&mut h, g.go_stones[1]);
+    mix(&mut h, g.go_pool[0] as u64);
+    mix(&mut h, g.go_pool[1] as u64);
     h
 }
 

@@ -1493,12 +1493,6 @@ msgstr "Chess"
 msgid "Шашки"
 msgstr "Checkers"
 
-msgid "Тронул — ходи: да"
-msgstr "Touch-move: on"
-
-msgid "Тронул — ходи: нет"
-msgstr "Touch-move: off"
-
 msgid "Бить только вперёд: да"
 msgstr "Capture forward only: yes"
 
@@ -1520,17 +1514,14 @@ msgstr "Now: simplified 15th-century chess · promotion with a piece choice"
 msgid "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя"
 msgstr "Now: simplified 15th-century chess · promotion always to a queen"
 
-msgid "Сейчас: русские шашки 8×8 · {forward}{touch}"
-msgstr "Now: Russian checkers 8×8 · {forward}{touch}"
+msgid "Сейчас: русские шашки 8×8 · {forward}"
+msgstr "Now: Russian checkers 8×8 · {forward}"
 
 msgid "бить только вперёд"
 msgstr "capture forward only"
 
 msgid "бить в любую сторону"
 msgstr "capture any direction"
-
-msgid " · тронул — ходи"
-msgstr " · touch-move"
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Checkers rules belong to the Checkers mode and do not apply in chess."
@@ -1951,3 +1942,27 @@ msgstr "In twilight a side with no moves simply passes the turn; if both are stu
 
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "In chess, having no move is stalemate (a draw), not a loss."
+
+msgid "Ловушки го: вкл"
+msgstr "Go traps: on"
+
+msgid "Ловушки го: выкл"
+msgstr "Go traps: off"
+
+msgid "Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
+msgstr "Go traps: captured pieces give stones (a pawn or a man gives 1, a strong piece gives 2)."
+
+msgid "В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек."
+msgstr "In the checkers phase a stone is placed instead of a move; two of your stones on a cell's diagonal catch an enemy piece together with the stones. The king is immune to traps."
+
+msgid "Ловушки го: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. В шашечной фазе камень можно поставить вместо хода (если бой не обязателен); два своих камня на диагонали клетки ловят фигуру противника вместе с камнями, король вне ловушек."
+msgstr "Go traps: captured pawns and men give 1 stone, strong pieces give 2. In the checkers phase a stone can be placed instead of a move (when no capture is forced); two of your stones on a cell's diagonal catch an enemy piece together with the stones; the king is immune to traps."
+
+msgid "Ловушки в руке: белые {w} · чёрные {b}"
+msgstr "Traps in hand: white {w} · black {b}"
+
+msgid "камень"
+msgstr "stone"
+
+msgid "Камень"
+msgstr "Stone"

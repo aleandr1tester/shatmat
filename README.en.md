@@ -149,18 +149,57 @@ Settings that mean nothing in the chosen mode are shown greyed out and cannot be
 clicked. Their values are not reset: switch back to hybrid and everything is as
 it was.
 
-Modes share a few options:
+Selecting a piece is reversible: click it again or click an empty square to
+deselect. The over-the-board "touch-move" rule is not applied in a computer
+game — a mouse slip should not cost a move.
 
-- **Touch-move** — the tournament input rule: a selected piece cannot be
-  deselected while it has legal moves. Works in all three modes, off by default.
+Options:
+
 - **Capture forward only** (checkers) — a variant instead of Russian rules: men
   capture forward only. Off by default.
 - **King escapes capture**, **Kings: all pieces** — twilight rules, inactive in
   the classic modes.
+- **Go traps** — a prototype extension of ModeShift (off by default): stones
+  for captured pieces and mines made of two stones. See "Go traps" below.
+- **Go traps** — a prototype extension of ModeShift (off by default): stones
+  for captured pieces and mines made of two stones. See "Go traps" below.
+- **Go traps** — a prototype extension of ModeShift (off by default): stones
+  for captured pieces and mines made of two stones. See "Go traps" below.
 
 The guide (`H`) has the sections **Rules · ModeShift · Chess · Checkers**: the
 twilight section demonstrates nature changes and the king, the checkers section
 shows capture chains and crowning.
+
+### Go traps (prototype, 0.25.1)
+
+An extension of ModeShift: the "Go traps: on/off" toggle in the settings, next
+to the twilight rules. Off by default; greyed out in the classic modes — it is
+not a fourth mode but a flag. Full rules, open questions and rollback are in
+`docs/GO_TRAPS.md`.
+
+- **Stones.** A captured piece gives its owner stones: a pawn or a man — 1, a
+  strong piece (knight, bishop, rook, queen, checker king) — 2. The king gives
+  none; a piece caught by a mine gives none either (the stones burn with it).
+- **Stone move.** In the checkers phase you may place a stone from your hand on
+  any free inner intersection (7×7 inside the 8×8 board; so cells at the wall
+  and in the corner cannot be mined) instead of moving a piece. If a capture is
+  compulsory and one is available, no stone may be placed. Placing a stone is a
+  move: it deselects the piece and goes into the journal, the log and the
+  replay.
+- **Mine.** Two of your stones on a cell's diagonal (opposite corners). An enemy
+  piece (except the king) on that cell dies together with both stones; a piece
+  stepping onto a mine dies the same way. The king is immune to traps.
+- **Phases.** Traps work in the checkers phase only. In the chess phase stones
+  sleep: a mine under a piece does not fire and no stone can be placed; on the
+  next switch to checkers all complete mines on the board fire at once.
+- **In the interface:** stones are small white and black tokens on the
+  intersections, a mine is a line between its stones, an amber ring marks a
+  threatened piece (the opponent has a stone in hand), a reddish ring marks a
+  complete mine under a piece in the chess phase, and dots show where a stone
+  can be placed. The panel shows "Traps in hand: white N · black M".
+- **Network:** the protocol carries stones, the pool and the stone move, but
+  network play with traps has not been tested yet. `--demo go` is a demo
+  position for checking.
 
 ### Simplified 15th-century chess (no castling, no en passant)
 
@@ -182,13 +221,13 @@ more honest. So there is no 50-move rule, no threefold repetition and no
 There is one rules code, and it is complete: always **9 characters** like
 `S3HW-5RTAB` — 45 bits of base32: **31 bits of data**, **4 bits of the format
 version** and **10 bits of extension** (the nature, three checkers flags, the
-**Crowned pawn → queen** chip, "hide the switch hint" and room for future
-rules). It restores the settings bit for bit — no rounding and no "field
+**Crowned pawn → queen** chip, "hide the switch hint", "Go traps" and room for
+future rules). It restores the settings bit for bit — no rounding and no "field
 missing in this mode".
-Two personal settings stay outside the code — **Touch-move** and the **Move timer**
-switch (the move time limit itself is in the code); Touch-move and **Promotion
-during a capture ends the move** travel over the network as separate flags, so in
-a network game both sides have the same values.
+One personal setting stays outside the code — the **Move timer** switch (the
+move time limit itself is in the code); **Promotion during a capture ends the
+move** travels over the network as a separate flag, so in a network game both
+sides have the same value.
 
 > **One format — 9 characters, with or without the chip.** Old 7-character
 > codes are not accepted ("Invalid code"): this is a prototype, and we do not
@@ -216,7 +255,8 @@ encrypted and authenticated (Noise_XX), so there is no need to check integrity t
 
 Both pack the same things: the phase change (by time or by moves), phase
 lengths, move time limit, pawn promotion, mandatory capture, crowning mode,
-king escape, the **Crowned pawn → queen** chip and "hide the switch hint".
+king escape, the **Crowned pawn → queen** chip, "hide the switch hint" and
+"Go traps".
 
 - the **Copy** button puts the code on the clipboard;
 - the code can be passed to another player and applied in the "rules code" field —
@@ -254,13 +294,14 @@ and **10 bits of extension** (bits 35–44). There is no checksum.
 | 38 | no move — loss |
 | 39 | the **Crowned pawn → queen** chip |
 | 40 | hide the switch hint |
-| 41–44 | reserved for future rules (zeros) |
+| 41 | "Go traps" (twilight only; cleared in the classic modes) |
+| 42–44 | reserved for future rules (zeros) |
 
 Why 9 characters. 7 characters (35 bits) are fully used, and 8 characters are the
 player ID (`XXXX-XXXX`, 40 random bits), which must not be confused with a rules
 code in the same input field. So there is one format — 9 characters (45 bits).
 The extra 10 bits hold the nature, the flags, the chip, the hint and spare room,
-so future rules no longer change the code length: bits 41–44 are enough. The
+so future rules no longer change the code length: bits 42–44 are enough. The
 extension reserve must be zero, and so must "nature" 3 — a code with future
 rules will not be read as an ordinary one.
 
@@ -285,29 +326,31 @@ are not accepted.
 
 ### Capacity
 
-The code carries **18 parameters** right now:
+The code carries **19 parameters** right now:
 - the nature — 3 values (twilight, chess, checkers);
-- 11 two-value flags: phase change by moves, random phase duration, choose a
+- 12 two-value flags: phase change by moves, random phase duration, choose a
   piece on promotion, mandatory capture, all-pieces crowning, longest-chain-only,
   king escapes capture, capture forward only, no move — loss, the **Crowned pawn
-  → queen** chip, hide the switch hint;
+  → queen** chip, hide the switch hint, Go traps;
 - 6 numeric fields: phase lengths in moves (8 × 8), phase times (12 × 12),
   auto-switch maximum (11), move time limit (35).
 
 How many combinations the code holds:
-- **valid codes** (pass every check) — **21 799 895 040** ≈ 21.8 billion
-  (3 natures × 2¹¹ flags × 8 × 8 × 12 × 12 × 11 × 35);
+- **valid codes** (pass every check) — **43 599 790 080** ≈ 43.6 billion
+  (3 natures × 2¹² flags × 8 × 8 × 12 × 12 × 11 × 35);
 - **actually different rule sets are fewer**: some fields do not apply in the
-  chosen mode. In twilight — **613 120** sets (by moves: 8 × 8 × 35 × 2⁸; fixed
-  time: 12 × 12 × 2⁸; random time: 11 × 2⁸), in classic chess — 2 (piece choice
-  on promotion), in classic checkers — 16 (mandatory capture, chain, capture
-  forward only, no move); about **613 thousand** meaningful sets in total;
+  chosen mode. In twilight — **1 226 240** sets (by moves: 8 × 8 × 35 × 2⁹;
+  fixed time: 12 × 12 × 2⁹; random time: 11 × 2⁹; the 2⁹ factor is Go traps
+  on/off), in classic chess — 2 (piece choice on promotion), in classic
+  checkers — 16 (mandatory capture, chain, capture forward only, no move);
+  about **1.23 million** meaningful sets in total;
 - the format itself is 45 bits = **35 184 372 088 832** values (≈ 35.2 trillion).
-  Four bits of the format version and four bits of reserve are fixed, leaving 37
-  bits of data (2³⁷ ≈ 137.4 billion if the fields had no value limits);
-- the free reserve is **4 bits** (bits 41–44): up to 4 new flags or 16 values
-  without changing the code length. When the reserve runs out — a new format
-  version and/or 10 characters (50 bits; 8 characters are the player ID).
+  Four bits of the format version and three bits of reserve are fixed, leaving
+  38 bits of data (2³⁸ ≈ 274.9 billion if the fields had no value limits);
+- the free reserve is **3 bits** (bits 42–44): up to 3 new flags or 8 values
+  without changing the code length (bit 41 is taken by Go traps). When the
+  reserve runs out — a new format version and/or 10 characters (50 bits; 8
+  characters are the player ID).
 
 ## Custom pieces and packs
 

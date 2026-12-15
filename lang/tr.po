@@ -1493,12 +1493,6 @@ msgstr "Satranç"
 msgid "Шашки"
 msgstr "Dama"
 
-msgid "Тронул — ходи: да"
-msgstr "Dokun-oyna: açık"
-
-msgid "Тронул — ходи: нет"
-msgstr "Dokun-oyna: kapalı"
-
 msgid "Бить только вперёд: да"
 msgstr "Yalnız ileri: evet"
 
@@ -1520,17 +1514,14 @@ msgstr "Şimdi: 15. yüzyıl sadeleştirilmiş satrancı · terfi seçimiyle"
 msgid "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя"
 msgstr "Şimdi: 15. yüzyıl sadeleştirilmiş satrancı · her zaman vezir"
 
-msgid "Сейчас: русские шашки 8×8 · {forward}{touch}"
-msgstr "Şimdi: Rus daması 8×8 · {forward}{touch}"
+msgid "Сейчас: русские шашки 8×8 · {forward}"
+msgstr "Şimdi: Rus daması 8×8 · {forward}"
 
 msgid "бить только вперёд"
 msgstr "yalnız ileri alma"
 
 msgid "бить в любую сторону"
 msgstr "her yöne alma"
-
-msgid " · тронул — ходи"
-msgstr " · dokunulan oynar"
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Dama kuralları Dama moduna aittir, satrançta geçerli değildir."
@@ -1951,3 +1942,27 @@ msgstr "Alacakaranlıkta hamle yoksa sıra geçer; ikisi de sıkıştıysa alaca
 
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "Satrançta hamle kalmaması pattır (beraberlik), yenilgi değil."
+
+msgid "Ловушки го: вкл"
+msgstr "Go tuzakları: açık"
+
+msgid "Ловушки го: выкл"
+msgstr "Go tuzakları: kapalı"
+
+msgid "Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
+msgstr "Go tuzakları: alınan taşlar taş verir (piyon veya dama 1, güçlü taş 2)."
+
+msgid "В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек."
+msgstr "Dama fazında hamle yerine taş konur; bir karenin köşegenindeki iki kendi taşınız düşman taşını taşlarla birlikte yakalar. Şah tuzaklardan muaf."
+
+msgid "Ловушки го: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. В шашечной фазе камень можно поставить вместо хода (если бой не обязателен); два своих камня на диагонали клетки ловят фигуру противника вместе с камнями, король вне ловушек."
+msgstr "Go tuzakları: alınan piyonlar ve damalar 1 taş, güçlü taşlar 2 verir. Dama fazında (zorunlu alım yoksa) hamle yerine taş konabilir; bir karenin köşegenindeki iki kendi taşınız düşman taşını taşlarla birlikte yakalar; şah tuzaklardan muaf."
+
+msgid "Ловушки в руке: белые {w} · чёрные {b}"
+msgstr "Elde tuzak: beyaz {w} · siyah {b}"
+
+msgid "камень"
+msgstr "taş"
+
+msgid "Камень"
+msgstr "Taş"

@@ -74,6 +74,9 @@ pub struct Rules {
     pub checkers_moves: u8,
     /// Скрывать время и число ходов до смены природы (только сумерки).
     pub hide_switch_hint: bool,
+    /// «Ловушки го» (прототип): срубленные фигуры возвращаются камнями в
+    /// шашечной фазе. Имеет смысл только в сумерках.
+    pub go_traps: bool,
 }
 
 impl Rules {
@@ -98,6 +101,7 @@ impl Rules {
             chess_moves: game.chess_moves,
             checkers_moves: game.checkers_moves,
             hide_switch_hint: game.hide_switch_hint && game.nature == Nature::Hybrid,
+            go_traps: game.go_traps && game.nature == Nature::Hybrid,
         }
     }
 
@@ -123,6 +127,8 @@ impl Rules {
         game.set_phase_len(Phase::Chess, self.chess_moves);
         game.set_phase_len(Phase::Checkers, self.checkers_moves);
         game.hide_switch_hint = self.hide_switch_hint && self.nature == Nature::Hybrid;
+        // «Ловушки го» — расширение только для сумерек.
+        game.go_traps = self.go_traps && self.nature == Nature::Hybrid;
     }
 
     /// Краткое описание правил для сообщения «применено».
@@ -180,7 +186,8 @@ fn fmt(secs: f32) -> String {
 /// 38     «нет хода — поражение»
 /// 39     чип «Пешка-дамка → ферзь»
 /// 40     «подсказка до смены» скрыта
-/// 41..44 запас под будущие правила (нули)
+/// 41     «Ловушки го» (прототип, только сумерки)
+/// 42..44 запас под будущие правила (нули)
 /// ```
 ///
 /// Длины — с шагом 5 с: для рукопожатия этого достаточно. Запасные значения
@@ -216,6 +223,7 @@ fn bits_of(r: &Rules) -> u64 {
     v |= (r.no_move_loss as u64) << 38;
     v |= (r.damka_pawn_queen as u64) << 39;
     v |= (r.hide_switch_hint as u64) << 40;
+    v |= (r.go_traps as u64) << 41; // 41: «Ловушки го» (прототип)
     v
 }
 
@@ -229,9 +237,10 @@ fn rules_from_bits(bits: u64) -> Option<Rules> {
     if ((bits >> 31) & 0xF) as u8 != FORMAT_VERSION {
         return None;
     }
-    // Запас расширения (биты 41–44) — только нули: так код с будущими
-    // правилами не будет прочитан как обычный.
-    if (bits >> 41) & 0xF != 0 {
+    // Запас расширения (биты 42–44) — только нули: так код с будущими
+    // правилами не будет прочитан как обычный. Бит 41 занят «Ловушками го»
+    // (прототип; выключенный флаг — ноль, старые коды читаются как раньше).
+    if (bits >> 42) & 0x7 != 0 {
         return None;
     }
     let nature_raw = ((bits >> 35) & 0x3) as u8;
@@ -262,6 +271,7 @@ fn rules_from_bits(bits: u64) -> Option<Rules> {
         king_escape: (bits >> 26) & 1 != 0,
         damka_pawn_queen: (bits >> 39) & 1 != 0,
         hide_switch_hint: (bits >> 40) & 1 != 0,
+        go_traps: (bits >> 41) & 1 != 0,
         chess_moves,
         checkers_moves,
         chess_len: (chess_raw as f32) * 5.0 + 5.0,
@@ -516,17 +526,20 @@ mod tests {
                 for no_move in [false, true] {
                     for chip in [false, true] {
                         for hide in [false, true] {
-                            let mut r = default_rules();
-                            r.nature = nature;
-                            r.capture_forward_only = forward;
-                            r.no_move_loss = no_move;
-                            r.damka_pawn_queen = chip;
-                            r.hide_switch_hint = hide;
-                            let back = decode(&encode(&r)).expect("код правил");
-                            assert_eq!(
-                                back, r,
-                                "природа {nature:?}, вперёд {forward}, нет хода {no_move}, чип {chip}, подсказка {hide}"
-                            );
+                            for go in [false, true] {
+                                let mut r = default_rules();
+                                r.nature = nature;
+                                r.capture_forward_only = forward;
+                                r.no_move_loss = no_move;
+                                r.damka_pawn_queen = chip;
+                                r.hide_switch_hint = hide;
+                                r.go_traps = go;
+                                let back = decode(&encode(&r)).expect("код правил");
+                                assert_eq!(
+                                    back, r,
+                                    "природа {nature:?}, вперёд {forward}, нет хода {no_move}, чип {chip}, подсказка {hide}, ловушки {go}"
+                                );
+                            }
                         }
                     }
                 }
@@ -536,7 +549,7 @@ mod tests {
 
     #[test]
     fn all_checkers_flags_roundtrip() {
-        let flags: [(&str, fn(&mut Rules)); 9] = [
+        let flags: [(&str, fn(&mut Rules)); 10] = [
             ("twilight_by_moves", |r| r.twilight_by_moves = !r.twilight_by_moves),
             ("auto_phase", |r| r.auto_phase = !r.auto_phase),
             ("promotion_choice", |r| r.promotion_choice = !r.promotion_choice),
@@ -546,6 +559,7 @@ mod tests {
             ("king_escape", |r| r.king_escape = !r.king_escape),
             ("damka_pawn_queen", |r| r.damka_pawn_queen = !r.damka_pawn_queen),
             ("hide_switch_hint", |r| r.hide_switch_hint = !r.hide_switch_hint),
+            ("go_traps", |r| r.go_traps = !r.go_traps),
         ];
         for (name, flip) in flags {
             let mut r = default_rules();
@@ -640,6 +654,7 @@ mod tests {
                 chess_moves: 6,
                 checkers_moves: 6,
                 hide_switch_hint: false,
+                go_traps: false,
             },
             Rules {
                 nature: Nature::Hybrid,
@@ -660,6 +675,7 @@ mod tests {
                 chess_moves: 1,
                 checkers_moves: 8,
                 hide_switch_hint: true,
+                go_traps: false,
             },
             Rules {
                 nature: Nature::Checkers,
@@ -680,6 +696,7 @@ mod tests {
                 chess_moves: 8,
                 checkers_moves: 3,
                 hide_switch_hint: false,
+                go_traps: false,
             },
             Rules {
                 nature: Nature::Chess,
@@ -700,6 +717,7 @@ mod tests {
                 chess_moves: 4,
                 checkers_moves: 4,
                 hide_switch_hint: false,
+                go_traps: false,
             },
         ];
         for r in variants {
@@ -777,10 +795,43 @@ mod tests {
     #[test]
     fn code_rejects_reserved_and_bad_nature() {
         let bits = bits_of_code(&encode(&default_rules()));
-        for b in 41..=44 {
+        // Запас теперь 42–44: бит 41 занят «Ловушками го» (прототип).
+        for b in 42..=44 {
             assert!(decode(&code_of_bits(bits | (1 << b))).is_none(), "запасной бит {b}");
         }
+        let go = decode(&code_of_bits(bits | (1 << 41))).expect("бит 41 — ловушки го");
+        assert!(go.go_traps, "бит 41 включает ловушки го");
         assert!(decode(&code_of_bits(bits | (3 << 35))).is_none(), "природа 3");
+    }
+
+    /// «Ловушки го» — обычный бит 41 из запаса: длина кода та же (9 символов),
+    /// выключенный флаг не меняет старые коды, а классическим режимам он не
+    /// достаётся (только сумерки).
+    #[test]
+    fn go_traps_rides_in_reserve_bit() {
+        let mut r = default_rules();
+        assert!(!r.go_traps, "по умолчанию ловушки выключены");
+        let off = encode(&r);
+        r.go_traps = true;
+        let on = encode(&r);
+        assert_eq!(on.len(), 10, "код всё тот же — 9 символов");
+        assert_eq!(on.chars().filter(|c| *c != '-').count(), 9);
+        assert_ne!(on, off, "код с ловушками отличается");
+        let back = decode(&on).expect("читается");
+        assert!(back.go_traps, "флаг ловушек го пережил код");
+        assert_eq!(back, r);
+        assert!(!decode(&off).unwrap().go_traps, "старый код — без ловушек");
+
+        for nature in [Nature::Chess, Nature::Checkers] {
+            let mut g = Game::new(20.0);
+            g.nature = nature;
+            g.go_traps = true;
+            let rules = Rules::from_game(&g);
+            assert!(!rules.go_traps, "ловушки — только сумерки");
+            let mut o = Game::new(20.0);
+            rules.apply(&mut o);
+            assert!(!o.go_traps, "и не применяются в классике");
+        }
     }
 
     /// Поля с запасными значениями (12..15 у длин, 11..15 у максимума,
@@ -886,14 +937,17 @@ mod tests {
             g.nature = nature;
             g.damka_pawn_queen = true;
             g.hide_switch_hint = true;
+            g.go_traps = true;
             let r = Rules::from_game(&g);
             assert!(!r.damka_pawn_queen, "чип — только сумерки");
             assert!(!r.hide_switch_hint, "подсказка — только сумерки");
+            assert!(!r.go_traps, "ловушки — только сумерки");
             let back = decode(&encode(&r)).unwrap();
             let mut o = Game::new(20.0);
             back.apply(&mut o);
             assert!(!o.damka_pawn_queen);
             assert!(!o.hide_switch_hint);
+            assert!(!o.go_traps);
         }
     }
 

@@ -1495,12 +1495,6 @@ msgstr "Schach"
 msgid "Шашки"
 msgstr "Dame"
 
-msgid "Тронул — ходи: да"
-msgstr "Berühren: an"
-
-msgid "Тронул — ходи: нет"
-msgstr "Berühren: aus"
-
 msgid "Бить только вперёд: да"
 msgstr "Nur vorwärts: ja"
 
@@ -1522,17 +1516,14 @@ msgstr "Jetzt: vereinfachtes Schach des 15. Jahrhunderts · Umwandlung mit Wahl"
 msgid "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя"
 msgstr "Jetzt: vereinfachtes Schach des 15. Jahrhunderts · Umwandlung immer in Dame"
 
-msgid "Сейчас: русские шашки 8×8 · {forward}{touch}"
-msgstr "Jetzt: russische Dame 8×8 · {forward}{touch}"
+msgid "Сейчас: русские шашки 8×8 · {forward}"
+msgstr "Jetzt: russische Dame 8×8 · {forward}"
 
 msgid "бить только вперёд"
 msgstr "nur vorwärts schlagen"
 
 msgid "бить в любую сторону"
 msgstr "in jede Richtung schlagen"
-
-msgid " · тронул — ходи"
-msgstr " · Berühren heißt Ziehen"
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Dame-Regeln gelten nur im Modus Dame, nicht im Schach."
@@ -1953,3 +1944,27 @@ msgstr "In der Dämmerung gibt eine Seite ohne Züge den Zug weiter; stehen beid
 
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "Im Schach ist kein Zug möglich — Patt (Remis), keine Niederlage."
+
+msgid "Ловушки го: вкл"
+msgstr "Go-Fallen: an"
+
+msgid "Ловушки го: выкл"
+msgstr "Go-Fallen: aus"
+
+msgid "Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
+msgstr "Go-Fallen: geschlagene Figuren geben Steine (Bauer oder Stein 1, starke Figur 2)."
+
+msgid "В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек."
+msgstr "In der Damespiel-Phase wird ein Stein statt eines Zuges gesetzt; zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur samt Steinen. Der König ist vor Fallen sicher."
+
+msgid "Ловушки го: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. В шашечной фазе камень можно поставить вместо хода (если бой не обязателен); два своих камня на диагонали клетки ловят фигуру противника вместе с камнями, король вне ловушек."
+msgstr "Go-Fallen: geschlagene Bauern und Steine geben 1 Stein, starke Figuren 2. In der Damespiel-Phase kann ein Stein statt eines Zuges gesetzt werden (wenn kein Schlagen Pflicht ist); zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur samt Steinen; der König ist vor Fallen sicher."
+
+msgid "Ловушки в руке: белые {w} · чёрные {b}"
+msgstr "Fallen in der Hand: Weiß {w} · Schwarz {b}"
+
+msgid "камень"
+msgstr "Stein"
+
+msgid "Камень"
+msgstr "Stein"

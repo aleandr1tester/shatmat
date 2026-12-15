@@ -33,6 +33,8 @@ SHOTS = [
     ("board-en.webp", "board", "en"),
     ("net.webp", "net", "ru"),
     ("net-en.webp", "net", "en"),
+    ("go.webp", "go", "ru"),
+    ("go-en.webp", "go", "en"),
 ]
 
 WIDTH = 1200

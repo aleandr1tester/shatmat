@@ -1493,12 +1493,6 @@ msgstr "Ajedrez"
 msgid "Шашки"
 msgstr "Damas"
 
-msgid "Тронул — ходи: да"
-msgstr "Tocar-mover: sí"
-
-msgid "Тронул — ходи: нет"
-msgstr "Tocar-mover: no"
-
 msgid "Бить только вперёд: да"
 msgstr "Solo adelante: sí"
 
@@ -1520,17 +1514,14 @@ msgstr "Ahora: ajedrez simplificado del siglo XV · coronación con elección"
 msgid "Сейчас: упрощённые шахматы XV века · превращение всегда в ферзя"
 msgstr "Ahora: ajedrez simplificado del siglo XV · siempre dama"
 
-msgid "Сейчас: русские шашки 8×8 · {forward}{touch}"
-msgstr "Ahora: damas rusas 8×8 · {forward}{touch}"
+msgid "Сейчас: русские шашки 8×8 · {forward}"
+msgstr "Ahora: damas rusas 8×8 · {forward}"
 
 msgid "бить только вперёд"
 msgstr "solo hacia adelante"
 
 msgid "бить в любую сторону"
 msgstr "capturar en cualquier dirección"
-
-msgid " · тронул — ходи"
-msgstr " · tocar es mover"
 
 msgid "Правила шашек относятся к режиму «Шашки» и не действуют в шахматах."
 msgstr "Las reglas de damas son del modo Damas, no del ajedrez."
@@ -1951,3 +1942,27 @@ msgstr "En el crepúsculo, sin jugadas, el turno pasa; si ambos están atascados
 
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "En ajedrez, quedarse sin jugadas es ahogado (tablas), no derrota."
+
+msgid "Ловушки го: вкл"
+msgstr "Trampas de go: sí"
+
+msgid "Ловушки го: выкл"
+msgstr "Trampas de go: no"
+
+msgid "Ловушки го: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
+msgstr "Trampas de go: las piezas capturadas dan piedras (peón o ficha 1, pieza fuerte 2)."
+
+msgid "В шашечной фазе камень ставится вместо хода; два своих камня на диагонали клетки ловят фигуру противника вместе с камнями. Король вне ловушек."
+msgstr "En la fase de damas se coloca una piedra en lugar de mover; dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga junto con las piedras. El rey está fuera de las trampas."
+
+msgid "Ловушки го: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. В шашечной фазе камень можно поставить вместо хода (если бой не обязателен); два своих камня на диагонали клетки ловят фигуру противника вместе с камнями, король вне ловушек."
+msgstr "Trampas de go: peones y fichas capturados dan 1 piedra, las piezas fuertes 2. En la fase de damas se puede colocar una piedra en lugar de mover (si no hay captura obligatoria); dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga junto con las piedras; el rey está fuera de las trampas."
+
+msgid "Ловушки в руке: белые {w} · чёрные {b}"
+msgstr "Trampas en mano: blancas {w} · negras {b}"
+
+msgid "камень"
+msgstr "piedra"
+
+msgid "Камень"
+msgstr "Piedra"

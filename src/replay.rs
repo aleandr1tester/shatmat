@@ -29,6 +29,8 @@ struct MoveRow {
     to: (usize, usize),
     capture: bool,
     phase: Phase,
+    /// Ход-камень «Ловушек го»: `from == to` — точка пересечения.
+    stone: bool,
 }
 
 /// Разобранный лог: настройки из заголовка и список ходов.
@@ -55,6 +57,8 @@ struct Logged {
     /// Чип «Пешка-дамка → ферзь» из шапки лога. В старых логах строки нет —
     /// тогда чип выключен (партия игралась по старому правилу).
     damka_pawn_queen: bool,
+    /// «Ловушки го» из шапки лога; в старых логах строки нет — выключено.
+    go_traps: bool,
     result: String,
     moves: Vec<MoveRow>,
 }
@@ -177,6 +181,7 @@ fn check(path: &Path) -> Result<Outcome, String> {
     g.crown_non_pawns = logged.crown_non_pawns;
     g.king_escape = logged.king_escape;
     g.damka_pawn_queen = logged.damka_pawn_queen;
+    g.go_traps = logged.go_traps;
 
     for (i, mv) in logged.moves.iter().enumerate() {
         settle(&mut g);
@@ -200,10 +205,16 @@ fn check(path: &Path) -> Result<Outcome, String> {
                 )));
             }
         }
-        let legal = g
-            .moves_for(mv.from)
-            .into_iter()
-            .find(|m| m.to == mv.to && m.captured.is_some() == mv.capture);
+        let legal = if mv.stone {
+            // Камень: в all_moves, а не в ходах фигуры.
+            g.all_moves()
+                .into_iter()
+                .find(|m| m.from == mv.from && m.to == mv.to)
+        } else {
+            g.moves_for(mv.from)
+                .into_iter()
+                .find(|m| m.to == mv.to && m.captured.is_some() == mv.capture)
+        };
         let Some(found) = legal else {
             return Err(format!(
                 "ход {}: {}->{} ({}) нелегален",
@@ -279,6 +290,7 @@ pub fn load_game(path: &Path) -> Option<Game> {
     g.crown_non_pawns = logged.crown_non_pawns;
     g.king_escape = logged.king_escape;
     g.damka_pawn_queen = logged.damka_pawn_queen;
+    g.go_traps = logged.go_traps;
     // Доска ведётся строго по логу: правила не перепроверяем, поэтому
     // откроется любая партия, даже если движок уже играет иначе.
     for row in &logged.moves {
@@ -305,8 +317,50 @@ pub fn load_game(path: &Path) -> Option<Game> {
 /// Взятие в шахматах — это всегда клетка приземления (`row.to`), а в
 /// шашках — фигура между клетками, её ищет `checker_victim`.
 fn raw_apply(g: &mut Game, row: &MoveRow) {
-    g.turn = row.side;
-    g.phase = row.phase;
+    // Смена фазы по логу: при входе в шашечную фазу мины «просыпаются» —
+    // так же, как в игре.
+    if row.phase != g.phase {
+        g.phase = row.phase;
+        g.turn = row.side;
+        if g.phase == Phase::Checkers && g.traps_enabled() {
+            g.fire_all_mines();
+        }
+    } else {
+        g.turn = row.side;
+    }
+    // Ход-камень: ставим камень, снимаем сработавшие мины, пишем снимок.
+    if row.stone {
+        let Some(v) = crate::traps::vertex(row.from.0, row.from.1) else {
+            return;
+        };
+        let idx = crate::traps::side_idx(row.side);
+        g.go_stones[idx] |= 1u64 << v;
+        g.go_pool[idx] = g.go_pool[idx].saturating_sub(1);
+        let killed = g.fire_mines_after_stone(row.side);
+        g.last_move = Some((row.from, row.from));
+        g.last_capture = killed.last().map(|(sq, p)| (*sq, *p));
+        g.history.push(crate::game::MoveRecord {
+            side: row.side,
+            kind: Kind::Pawn,
+            damka: false,
+            from: row.from,
+            to: row.from,
+            captured: killed.first().map(|(_, p)| (p.side, p.kind)),
+            phase: row.phase,
+        });
+        g.turn = row.side.other();
+        g.snapshots.push(crate::game::Snapshot {
+            board: g.board,
+            turn: g.turn,
+            phase: row.phase,
+            last_move: Some((row.from, row.from)),
+            last_capture: g.last_capture,
+            go_traps: g.go_traps,
+            go_stones: g.go_stones,
+            go_pool: g.go_pool,
+        });
+        return;
+    }
     let Some(mut piece) = g.board[row.from.1][row.from.0].take() else {
         return;
     };
@@ -319,6 +373,13 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
         };
         if let Some(v) = victim_sq {
             if let Some(vp) = g.board[v.1][v.0].take() {
+                // «Ловушки го»: обычное взятие даёт владельцу срубленной
+                // фигуры камни (пешка/шашка — 1, сильная — 2).
+                if g.traps_enabled() {
+                    let idx = crate::traps::side_idx(vp.side);
+                    g.go_pool[idx] =
+                        g.go_pool[idx].saturating_add(crate::traps::stone_value(&vp));
+                }
                 captured = Some((v, vp));
             }
         }
@@ -339,6 +400,16 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
     let damka = piece.crowned;
     g.board[row.to.1][row.to.0] = Some(piece);
     g.last_move = Some((row.from, row.to));
+    // «Ловушки го»: фигура, вставшая на мину, гибнет вместе с камнями
+    // (король — исключение); в шахматной фазе мины спят.
+    let mover_died = if g.phase == Phase::Checkers && g.traps_enabled() {
+        g.fire_mine_on(row.to).is_some()
+    } else {
+        false
+    };
+    if mover_died && captured.is_none() {
+        captured = Some((row.to, piece));
+    }
     g.last_capture = captured.map(|(sq, p)| (sq, p));
     g.history.push(crate::game::MoveRecord {
         side: row.side,
@@ -356,6 +427,9 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
         phase: row.phase,
         last_move: Some((row.from, row.to)),
         last_capture: g.last_capture,
+        go_traps: g.go_traps,
+        go_stones: g.go_stones,
+        go_pool: g.go_pool,
     });
 }
 
@@ -513,6 +587,7 @@ fn parse(text: &str) -> Result<Logged, String> {
         king_escape: true,
         // Старые логи без строки «Пешка-дамка» игрались по старому правилу.
         damka_pawn_queen: false,
+        go_traps: false,
         result: String::new(),
         moves: Vec::new(),
     };
@@ -612,6 +687,10 @@ fn parse(text: &str) -> Result<Logged, String> {
             logged.crown_non_pawns = line.ends_with("вкл");
         } else if line.starts_with("Король уходит от боя:") {
             logged.king_escape = line.ends_with("вкл");
+        } else if let Some(rest) = line.strip_prefix("Ловушки го: ") {
+            // «Ловушки го: вкл/выкл»; в не-русских логах значение — on/off.
+            let v = rest.trim();
+            logged.go_traps = v.starts_with("вкл") || v.starts_with("on");
         } else if line.starts_with("Пешка-дамка") || line.starts_with("Crowned pawn") {
             // Русская и английская шапка (в не-русских локализациях строки
             // журнала пишутся по-английски). Строка лога повторяет чип:
@@ -631,20 +710,36 @@ fn parse(text: &str) -> Result<Logged, String> {
                 "шашки" => Phase::Checkers,
                 _ => Phase::Chess,
             };
-            let from = parse_sq(&mv[..2]).ok_or_else(|| format!("клетка «{mv}»"))?;
-            let to = parse_sq(&mv[3..5]).ok_or_else(|| format!("клетка «{mv}»"))?;
             let side = if parts[1].trim() == "Белые" {
                 Side::White
             } else {
                 Side::Black
             };
-            logged.moves.push(MoveRow {
-                side,
-                from,
-                to,
-                capture: mv.contains('x'),
-                phase,
-            });
+            // Ход-камень: в колонке фигуры «Камень»/«Stone», в координатах —
+            // одна точка (from == to).
+            let is_stone = parts[2].trim() == "Камень" || parts[2].trim() == "Stone";
+            if is_stone {
+                let from = parse_sq(mv).ok_or_else(|| format!("точка «{mv}»"))?;
+                logged.moves.push(MoveRow {
+                    side,
+                    from,
+                    to: from,
+                    capture: false,
+                    phase,
+                    stone: true,
+                });
+            } else {
+                let from = parse_sq(&mv[..2]).ok_or_else(|| format!("клетка «{mv}»"))?;
+                let to = parse_sq(&mv[3..5]).ok_or_else(|| format!("клетка «{mv}»"))?;
+                logged.moves.push(MoveRow {
+                    side,
+                    from,
+                    to,
+                    capture: mv.contains('x'),
+                    phase,
+                    stone: false,
+                });
+            }
         }
     }
     Ok(logged)

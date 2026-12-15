@@ -117,7 +117,7 @@ pub fn logs_dir() -> PathBuf {
 /// королём, а пешка бывает дамкой или обычной шашкой. Различить их можно
 /// только по флагу `damka`, который приходит из записи хода. В шахматах
 /// хватает самого `Kind`.
-fn kind_name(kind: Kind, phase: Phase, damka: bool) -> &'static str {
+pub(crate) fn kind_name(kind: Kind, phase: Phase, damka: bool) -> &'static str {
     if phase == Phase::Checkers {
         if kind == Kind::King {
             crate::i18n::log("Король")
@@ -160,6 +160,27 @@ fn side_log(side: Side) -> &'static str {
 /// этом легко разбирается обратно. Взятие помечается `x` вместо `-`, а
 /// если взятия не было, в колонке взятой фигуры стоит длинное тире.
 fn move_record_line(index: usize, m: &MoveRecord) -> String {
+    // Ход-камень: у обычного хода `from == to` не бывает. В колонке фигуры —
+    // «Камень», в координатах — одна точка, во взятии — кого сняла мина.
+    if m.from == m.to {
+        let captured = m
+            .captured
+            .map(|(side, kind)| {
+                format!(
+                    "{} {}",
+                    side_log(side),
+                    kind_name(kind, m.phase, false)
+                )
+            })
+            .unwrap_or_else(|| "—".to_string());
+        return format!(
+            "{index}\t{}\t{}\t{}\t{captured}\t{}",
+            side_log(m.side),
+            crate::i18n::log("Камень"),
+            sq_name(m.from),
+            phase_name(m.phase)
+        );
+    }
     let piece = kind_name(m.kind, m.phase, m.damka);
     let coords = if m.captured.is_some() {
         format!("{}x{}", sq_name(m.from), sq_name(m.to))
@@ -283,6 +304,21 @@ pub fn format_game_log(
             &[],
         ));
     }
+    // «Ловушки го» — расширение сумерек (прототип): строка всегда, чтобы
+    // партия воспроизводилась; в старых логах её нет — значит, выключено.
+    if game.nature == crate::game::Nature::Hybrid {
+        s.push_str(&crate::i18n::logf(
+            "Ловушки го: {v}\n",
+            &[(
+                "v",
+                crate::i18n::log(if game.go_traps {
+                    crate::i18n::tr("вкл")
+                } else {
+                    crate::i18n::tr("выкл")
+                }),
+            )],
+        ));
+    }
     // Направление боя в шашках: важно для воспроизведения партии.
     if game.nature != crate::game::Nature::Chess {
         s.push_str(&crate::i18n::logf(
@@ -345,6 +381,19 @@ pub fn format_game_log(
     ));
     // Итог и счётчики: результат словами плюс числа, по которым видно,
     // доиграна партия или лог оборвался.
+    // «Ловушки го»: отдельный учёт — сколько фигур поймано минами и сколько
+    // камней истрачено (камни и фигура исчезают вместе, не восстанавливаются).
+    if game.nature == crate::game::Nature::Hybrid && game.go_traps {
+        s.push_str(&crate::i18n::logf(
+            "Поймано минами: белые {w}, чёрные {b}; камней истрачено: {sw}/{sb}\n",
+            &[
+                ("w", &game.go_caught[0].to_string()),
+                ("b", &game.go_caught[1].to_string()),
+                ("sw", &game.go_spent[0].to_string()),
+                ("sb", &game.go_spent[1].to_string()),
+            ],
+        ));
+    }
     s.push_str(&crate::i18n::logf("Результат: {result}\n", &[("result", result)]));
     s.push_str(&crate::i18n::logf(
         "Всего ходов: {total} (белые: {white}, чёрные: {black})\n",

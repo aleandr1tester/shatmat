@@ -179,133 +179,118 @@ more honest. So there is no 50-move rule, no threefold repetition and no
 
 ## Rules code
 
-There is one rules code, and it is complete: **7 characters** like `S3HW-5RT`
-(31 bits of data plus four bits of the format version, 5 bits per character). It
-restores the settings bit for bit — no rounding and no "field missing in this mode".
+There is one rules code, and it is complete: always **9 characters** like
+`S3HW-5RTAB` — 45 bits of base32: **31 bits of data**, **4 bits of the format
+version** and **10 bits of extension** (the nature, three checkers flags, the
+**Crowned pawn → queen** chip, "hide the switch hint" and room for future
+rules). It restores the settings bit for bit — no rounding and no "field
+missing in this mode".
 Two personal settings stay outside the code — **Touch-move** and the **Move timer**
 switch (the move time limit itself is in the code); Touch-move and **Promotion
 during a capture ends the move** travel over the network as separate flags, so in
 a network game both sides have the same values.
-With the **Crowned pawn → queen** chip on, the code becomes **9 characters** —
-`S3HW-5RTAB`: 10 extension bits (an extension version and the new flag) are
-added to the old 35 bits. The chip only applies in twilight: in classic chess
-and checkers it is greyed out, and the code there is always 7 characters.
 
-> **Starting with this version 0.23.0, new rules codes are used, and they will not work in
-> previous versions.** The format changed: the old 4-character code was a preview and the
-> 8-character one with a checksum was sent over the wire. Now there is one code — 7
-> characters with the format version — and an old string is honestly rejected ("Invalid
-> code"). In a network game both sides must be on this version.
->
-> **Since 0.25.0**, with the **Crowned pawn → queen** chip on, the code is 9 characters
-> with 10 extension bits (twilight only: in classic chess and checkers the chip is
-> greyed out and the code is always 7 characters). 7-character codes read as "chip off", and with the chip off
-> the game still emits the 7-character code — so old and new builds understand each
-> other as long as the new chip is not enabled. Old builds reject the 9-character
-> code, so in a network game with the chip on both sides must be on the new version.
+> **One format — 9 characters, with or without the chip.** Old 7-character
+> codes are not accepted ("Invalid code"): this is a prototype, and we do not
+> keep compatibility with old builds — the format changes together with the
+> rules. What we do get: the same string can never mean different things in
+> different builds — a different layout is rejected by the format version, and
+> in a network game both sides must be on the same version.
 
 The same code lives in three places:
 
 - **Settings** — the "game rules code" block: you see it, copy it, paste it into
-  the `XXXX-XXX` field and press **Apply**;
+  the `XXXX-XXXXX` field and press **Apply**;
 - **Network window** — the invite code `XXXX-XXXX` is the player ID; each player
   broadcasts their rules in the discovery beacon, so the "players nearby" list
   shows the rules before you connect;
-- **Logs** — in the game log header, so a replay is reproduced exactly.
+- **Logs** — in the game log header, so the game settings are easy to check
+  against the log.
 
 There is no checksum: the code is short, the alphabet has no look-alike characters
 (I, L, O and U are excluded and normalised on input anyway), and a code written by
-a build with a different layout is rejected by the format version in the high bits.
+a build with a different layout is rejected by the format version.
 
 Over the network the rules travel as **bytes**, not text: the channel is already
 encrypted and authenticated (Noise_XX), so there is no need to check integrity twice.
 
+Both pack the same things: the phase change (by time or by moves), phase
+lengths, move time limit, pawn promotion, mandatory capture, crowning mode,
+king escape, the **Crowned pawn → queen** chip and "hide the switch hint".
+
+- the **Copy** button puts the code on the clipboard;
+- the code can be passed to another player and applied in the "rules code" field —
+  **Apply** sets all parameters at once;
+- there is no checksum: the code is easier to copy than to dictate. A foreign
+  layout is rejected by the format version, and a typo almost always gives a
+  foreign version or an out-of-range value, so the game says "Invalid code" and
+  keeps the rules unchanged.
+
 ### How the code works
 
-The rules code is 7 characters `XXXX-XXX`, or 9 characters `XXXX-XXXXX` with
-the **Crowned pawn → queen** chip on: Base32 without look-alike letters
-(`0-9A-Z` without `I`, `L`, `O`, `U`). Seven characters of 5 bits each are
-35 bits: **31 bits of payload** plus **4 bits of the format version** in the
-high bits, with no checksum. In the 9-character code the low 35 bits are
-exactly the old code, and the high 10 bits are the extension.
+The rules code is always 9 characters `XXXX-XXXXX` (45 bits). The Base32 alphabet
+has no look-alike letters: `0-9A-Z` without `I`, `L`, `O`, `U`. Nine characters
+of 5 bits give **31 bits of data**, **4 bits of the format version** (bits 31–34)
+and **10 bits of extension** (bits 35–44). There is no checksum.
 
-| bits | stored |
+| bits | what is stored |
 |---|---|
 | 0 | phase change by moves (0 — by time) |
-| 1 | random auto-switch |
+| 1 | random phase duration |
 | 2 | pawn promotion: choose a piece |
 | 3 | mandatory capture |
-| 4 | any piece crowns |
-| 5 | longest capture chain only |
-| 6–7 + 27 | chess phase length in full moves, 1–8 |
+| 4 | all pieces can be crowned |
+| 5 | chain: longest only |
+| 6–7 + 27 | chess phase length in full moves, 1–8 (3 bits, the top bit in 27) |
 | 8–11 | chess phase time, 5–60 s in steps of 5 |
 | 12–15 | checkers phase time, 5–60 s in steps of 5 |
 | 16–19 | auto-switch maximum, 10–60 s in steps of 5 |
-| 20–25 | move time, 10–180 s in steps of 5 |
+| 20–25 | move time limit, 10–180 s in steps of 5 |
 | 26 | the king under attack may escape capture |
 | 28–30 | checkers phase length in full moves, 1–8 |
-| 31–34 | format version: the nature and two checkers flags |
-| 35–37 | extension version (9-character code only): 1 |
-| 38 | the **Crowned pawn → queen** chip (9-character code only) |
-| 39–44 | reserved for future rules, zero |
+| 31–34 | format version: currently 1 |
+| 35–36 | nature: 0 — twilight, 1 — chess, 2 — checkers |
+| 37 | capture forward only |
+| 38 | no move — loss |
+| 39 | the **Crowned pawn → queen** chip |
+| 40 | hide the switch hint |
+| 41–44 | reserved for future rules (zeros) |
 
-The version encodes the nature (hybrid/chess/checkers) and two checkers flags
-("capture forward only", "no move — loss"). A code with another layout version
-is rejected.
+Why 9 characters. 7 characters (35 bits) are fully used, and 8 characters are the
+player ID (`XXXX-XXXX`, 40 random bits), which must not be confused with a rules
+code in the same input field. So there is one format — 9 characters (45 bits).
+The extra 10 bits hold the nature, the flags, the chip, the hint and spare room,
+so future rules no longer change the code length: bits 41–44 are enough. The
+extension reserve must be zero, and so must "nature" 3 — a code with future
+rules will not be read as an ordinary one.
 
-**The extension — 9 characters.** With the **Crowned pawn → queen** chip on, the
-code becomes 9 characters: the low 35 bits are exactly the old code (format
-version + payload), the high 10 bits are the extension. The extension version
-(bits 35–37) rejects a foreign layout of the high bits, bit 38 is the chip
-itself, bits 39–44 are reserved for future rules and must be zero. With the
-chip off the code is the old 7-character one — old builds understand it. With
-the chip on it is 9 characters: old builds reject it (wrong length).
-
-Why one flag cost +2 characters. A character is 5 bits, and 7 characters
-(35 bits) are fully used; adding even one bit needs another character. 8
-characters are already the player ID (`XXXX-XXXX`, 40 random bits), and in the
-code input field it must not be confused with a rules code, so the next free
-size is 9 characters (45 bits). Of the 10 extension bits, 3 are the extension
-version, 1 is the chip itself and 6 are reserved for future rules: the next
-such chip will not change the code length again. Squeezing the old fields was
-not an option: the meaning of the old bits would change and every previous
-code would stop decoding. The first 7 characters of the 9-character code are
-exactly the old code: chip off — the old 7-character code, chip on — the same
-plus 2 characters.
-
-There are no free bits in the 31-bit payload. The **"Hide the switch hint"**
-rule (`hide_switch_hint`) uses spare value 15 in a field that is unused in
-that mode: the chess phase time in "by moves" and "random" modes, and the
-auto-switch maximum in fixed-time mode. Valid values there are 0..11 and
-0..10, so old codes never contain 15 and read as "hint shown". A rule that
-changes the game cannot hide in a spare value: an old build would read the
-code as ordinary and play by different rules. That is why the new chip lives
-in the extension rather than in spare values.
+There are no spare values in the data either: "hide the switch hint" got its own
+bit 40 (it used to hide in spare value 15 of a length field), and fields with the
+former spare values (12–15 for phase lengths, 11–15 for the auto-switch maximum,
+35–63 for the move time limit) are rejected. That is why a random string almost
+always turns out to be an "invalid code".
 
 Input is normalised: upper case, `O`→`0`, `I`/`L`→`1`, dashes, pluses and
-spaces ignored. Over the network the rules travel as bytes: 1 version byte +
-4 payload bytes, plus 1 extension byte when the chip is on (5 or 6 bytes):
-the channel is already encrypted and authenticated.
+spaces ignored. Over the network the rules travel as **bytes**: 6 bytes — the
+same 45 bits little-endian (the top three bits of the last byte are zero), not as
+text: the channel is already encrypted and authenticated (Noise_XX).
 
 **The invite code** (`XXXX-XXXX`) is the player ID, not the rules: 8 characters
 of the same alphabet, 40 random bits, no version and no checksum.
 
-The network adapts to the code length by itself. A beacon with a 7-character
-code is the old 21 bytes; with a 9-character code it is 23 bytes: old builds
-accept only 21 and simply do not see a neighbour with the chip on, while with
-the chip off everything works as before. The greeting: version 1 carries 5
-bytes of rules (chip off), version 2 carries 6 bytes (with the extension); old
-builds reject version 2, and a new build with the chip off sends the old
-version 1.
+**The beacon** is 23 bytes: the `SMHB` magic, 8 characters of the ID, 9 characters
+of the rules code without dashes and the TCP port. **The greeting** is version 2:
+the ID, 6 bytes of rules and the text. Old 21-byte beacons and greeting version 1
+are not accepted.
 
 ### Capacity
 
 Formally the payload is 31 bits (about 2.15 billion values). But that is not
 "millions of rules": the game has **dozens** of meaningful rule sets — three
 natures, three phase-change modes and small option sets (promotion, capture,
-crowning, chain, king, capture direction, no-move outcome, switch hint). The
-code is not a combination space; it is a short string to copy, dictate and
-find in a log.
+crowning, chain, king, capture direction, no-move outcome, switch hint, the
+crowned-pawn chip). The code is not a combination space; it is a short string to
+copy, dictate and find in a log.
 
 ## Custom pieces and packs
 

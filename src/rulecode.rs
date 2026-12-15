@@ -1,66 +1,30 @@
 //! Код правил — компактное буквенно-цифровое представление игровых настроек.
 //!
-//! Код один, и он полный: правила пакуются в 31 бит, сверху кладутся четыре
-//! бита версии формата, и всё это кодируется в 7 символов base32 (алфавит без
-//! похожих букв I, L, O, U). Код отображается как `XXXX-XXX`: его удобно
-//! продиктовать или скопировать, и он восстанавливает настройки бит в бит.
+//! Код один, и он полный: всегда 9 символов `XXXX-XXXXX` — это 45 бит base32
+//! (алфавит без похожих букв I, L, O, U): 31 бит данных, 4 бита версии формата
+//! и 10 бит расширения (природа партии, три флага шашек, чип «Пешка-дамка →
+//! ферзь», «подсказка до смены» и запас под будущие правила). Код
+//! восстанавливает настройки бит в бит; его удобно скопировать, продиктовать
+//! или увидеть в логе.
 //!
-//! Когда правил стало больше, чем помещается в 35 бит (чип «Пешка-дамка →
-//! ферзь»), код вырос до 9 символов `XXXX-XXXXX`: младшие 35 бит — тот же
-//! старый код, старшие 10 — версия расширения и новые флаги. Старые
-//! 7-символьные коды читаются как «новый флаг выключен», а при выключенном
-//! флаге игра по-прежнему выдаёт старый код — так старые и новые сборки
-//! понимают друг друга, пока новое правило не включено.
+//! Совместимости со старыми 7-символьными кодами нет: игра — прототип, и
+//! формат менялся вместе с правилами. 7-символьный код — просто неверный код:
+//! один и тот же текст не должен значить разное в разных сборках. Коды другой
+//! раскладки отсекает версия формата в битах 31–34.
 //!
-//! Контрольной суммы нет: код короткий, алфавит без похожих символов,
-//! а главное — правила, пришедшие по сети, передаются байтами и проверяются
-//! версией формата. Версия в старших битах отсекает код, записанный сборкой
-//! с другой раскладкой.
+//! Контрольной суммы нет: код короткий, алфавит без похожих символов, а
+//! правила, пришедшие по сети, передаются байтами и проверяются той же
+//! версией формата.
 //!
 //! Ввод нормализуется: регистр любой, дефисы, плюсы и пробелы игнорируются,
 //! O→0, I→1, L→1.
 
 use crate::game::{Game, Nature, Phase};
 
-/// База версии формата кода.
-///
-/// Четыре бита версии в старшей части слова несут сразу две вещи: формат
-/// раскладки и фиксированную природу партии. Значения 4..=6 — одна и та же
-/// раскладка payload: `BASE + 0` — гибрид, `+1` — только шахматы,
-/// `+2` — только шашки. Так природа входит в код бесплатно, без новых битов,
-/// а смена самой раскладки начнётся со значения 8.
-pub const CODE_VERSION_BASE: u8 = 4;
-
-/// Версия формата, природа и флаг «бить только вперёд» одним числом.
-///
-/// Значения 4..=6 — природа без флага, 8..=10 — те же природы с флагом.
-fn code_version(r: &Rules) -> u8 {
-    // Значение версии кодирует раскладку целиком: 4 + (природа, флаг боя,
-    // флаг «нет хода — поражение»). Двенадцать комбинаций укладываются
-    // в четвёрку бит (4..=15), а другие значения остаются под новые раскладки.
-    let mut mode = r.nature.as_u8();
-    if r.capture_forward_only {
-        mode += 3;
-    }
-    if r.no_move_loss {
-        mode += 6;
-    }
-    CODE_VERSION_BASE + mode
-}
-
-/// Разбирает версию кода: (природа, «бить только вперёд»). Чужая версия — None.
-fn unpack_version(version: u8) -> Option<(Nature, bool, bool)> {
-    // 4 + (природа 0..2, +3 «бить только вперёд», +6 «нет хода — поражение»).
-    if version < CODE_VERSION_BASE || version > CODE_VERSION_BASE + 11 {
-        return None;
-    }
-    let mode = version - CODE_VERSION_BASE;
-    let no_move_loss = mode >= 6;
-    let rest = mode % 6;
-    let forward_only = rest >= 3;
-    let nature = Nature::from_u8(rest % 3);
-    Some((nature, forward_only, no_move_loss))
-}
+/// Версия формата кода (биты 31–34). Единица — нынешняя раскладка: 31 бит
+/// данных + 10 бит расширения. Код с другой версией не принимается — так
+/// отсекаются и старые 7-символьные коды, и будущие раскладки.
+const FORMAT_VERSION: u8 = 1;
 
 /// Base32 без похожих символов (Crockford-алфавит).
 ///
@@ -133,7 +97,7 @@ impl Rules {
             no_move_loss: game.no_move_loss,
             chess_moves: game.chess_moves,
             checkers_moves: game.checkers_moves,
-            hide_switch_hint: game.hide_switch_hint,
+            hide_switch_hint: game.hide_switch_hint && game.nature == Nature::Hybrid,
         }
     }
 
@@ -200,10 +164,8 @@ fn fmt(secs: f32) -> String {
     format!("{:.0}", secs)
 }
 
-/// Упаковывает правила в payload (26 бит). Длины — с шагом 5 с:
-/// для рукопожатия этого достаточно, а биты нужны новым правилам.
+/// Раскладка кода — 45 бит, всегда 9 символов `XXXX-XXXXX`.
 ///
-/// Карта битов (порядок фиксирован, менять нельзя — старые коды):
 /// ```text
 /// 0      twilight_by_moves      6..7   младшие биты chess_moves
 /// 1      auto_phase             8..11  chess_len   (5..60 с шагом 5)
@@ -212,217 +174,145 @@ fn fmt(secs: f32) -> String {
 /// 4      crown_non_pawns        20..25 move_time  (10..180 с шагом 5)
 /// 5      max_chain              26     king_escape
 /// 27     старший бит chess_moves 28..30 checkers_moves (1..8)
+/// 31..34 версия формата (1)
+/// 35..36 природа: 0 — сумерки, 1 — шахматы, 2 — шашки
+/// 37     «бить только вперёд»
+/// 38     «нет хода — поражение»
+/// 39     чип «Пешка-дамка → ферзь»
+/// 40     «подсказка до смены» скрыта
+/// 41..44 запас под будущие правила (нули)
 /// ```
-/// Бит 26 был свободен и отдан `king_escape`: в кодах старой версии он
-/// равен нулю, поэтому они читаются как «правило выключено».
 ///
-/// Новых битов в раскладке нет, поэтому `hide_switch_hint` кодируется
-/// запасными значениями неиспользуемого в этом режиме поля: в «по ходам»
-/// и «случайной» автосмене длина фазы по времени не нужна, а в режиме
-/// фиксированного времени не нужен максимум случайного интервала. Запасное
-/// значение 15 (реальные значения — 0..11 и 0..10) означает «подсказка
-/// скрыта»; старые коды его не содержат и читаются как «подсказка видна».
-fn pack(r: &Rules) -> u32 {
-    let chess = ((r.chess_len.round().clamp(5.0, 60.0) - 5.0) / 5.0) as u32;
-    let checkers = ((r.checkers_len.round().clamp(5.0, 60.0) - 5.0) / 5.0) as u32;
-    let auto_max = ((r.auto_max.round().clamp(10.0, 60.0) - 10.0) / 5.0) as u32;
-    let mtl = ((r.move_time_limit.round().clamp(10.0, 180.0) - 10.0) / 5.0) as u32;
-    // Подсказка до смены скрыта: занимаем запасное значение 15 в поле,
-    // которое в этом режиме не используется.
-    let mut chess = chess;
-    let mut auto_max = auto_max;
-    if r.hide_switch_hint && r.nature == Nature::Hybrid {
-        if r.twilight_by_moves || r.auto_phase {
-            chess = 15;
-        } else {
-            auto_max = 15;
-        }
-    }
-    let mut v: u32 = 0;
-    v |= r.twilight_by_moves as u32; // 0
-    v |= (r.auto_phase as u32) << 1; // 1
-    v |= (r.promotion_choice as u32) << 2; // 2
-    v |= (r.mandatory_capture as u32) << 3; // 3
-    v |= (r.crown_non_pawns as u32) << 4; // 4
-    v |= (r.max_chain as u32) << 5; // 5
-    let cm = (r.chess_moves.clamp(1, 8) - 1) as u32; // 0..7
+/// Длины — с шагом 5 с: для рукопожатия этого достаточно. Запасные значения
+/// полей (12..15 у длин фаз, 11..15 у максимума автосмены, 35..63 у лимита
+/// хода) в коде не встречаются: `rules_from_bits` их отвергает, поэтому
+/// случайная строка почти всегда оказывается «неверным кодом». Прежняя версия
+/// прятала «подсказку до смены» в запасное значение 15 — теперь у неё свой
+/// бит 40.
+fn bits_of(r: &Rules) -> u64 {
+    let chess = ((r.chess_len.round().clamp(5.0, 60.0) - 5.0) / 5.0) as u64;
+    let checkers = ((r.checkers_len.round().clamp(5.0, 60.0) - 5.0) / 5.0) as u64;
+    let auto_max = ((r.auto_max.round().clamp(10.0, 60.0) - 10.0) / 5.0) as u64;
+    let mtl = ((r.move_time_limit.round().clamp(10.0, 180.0) - 10.0) / 5.0) as u64;
+    let mut v: u64 = 0;
+    v |= r.twilight_by_moves as u64; // 0
+    v |= (r.auto_phase as u64) << 1; // 1
+    v |= (r.promotion_choice as u64) << 2; // 2
+    v |= (r.mandatory_capture as u64) << 3; // 3
+    v |= (r.crown_non_pawns as u64) << 4; // 4
+    v |= (r.max_chain as u64) << 5; // 5
+    let cm = (r.chess_moves.clamp(1, 8) - 1) as u64; // 0..7
     v |= (cm & 0x3) << 6; // 6..7: младшие биты длины шахматной фазы
     v |= (cm >> 2) << 27; // 27: старший бит
-    v |= ((r.checkers_moves.clamp(1, 8) - 1) as u32) << 28; // 28..30: шашечная фаза
+    v |= ((r.checkers_moves.clamp(1, 8) - 1) as u64) << 28; // 28..30: шашечная фаза
     v |= chess << 8; // 8..11
     v |= checkers << 12; // 12..15
     v |= auto_max << 16; // 16..19
     v |= mtl << 20; // 20..25
-    // Бит 26 свободен: новое правило не ломает старые коды (там он 0).
-    v |= (r.king_escape as u32) << 26;
+    v |= (r.king_escape as u64) << 26; // 26
+    v |= (FORMAT_VERSION as u64) << 31; // 31..34
+    v |= (r.nature.as_u8() as u64) << 35; // 35..36
+    v |= (r.capture_forward_only as u64) << 37;
+    v |= (r.no_move_loss as u64) << 38;
+    v |= (r.damka_pawn_queen as u64) << 39;
+    v |= (r.hide_switch_hint as u64) << 40;
     v
 }
 
-/// Распаковывает payload в правила — обратное к `pack`, бит в бит.
-fn unpack(v: u32) -> Rules {
-    Rules {
-        nature: Nature::Hybrid,
-        capture_forward_only: false,
-        no_move_loss: true,
-        twilight_by_moves: v & 1 != 0,
-        auto_phase: (v >> 1) & 1 != 0,
-        promotion_choice: (v >> 2) & 1 != 0,
-        mandatory_capture: (v >> 3) & 1 != 0,
-        crown_non_pawns: (v >> 4) & 1 != 0,
-        max_chain: (v >> 5) & 1 != 0,
-        chess_moves: ((((v >> 6) & 0x3) | (((v >> 27) & 1) << 2)) as u8) + 1,
-        checkers_moves: (((v >> 28) & 0x7) as u8) + 1,
-        hide_switch_hint: {
-            // 15 в длине фазы — флаг «подсказка скрыта» для режимов «по ходам»
-            // и «случайно»; в фиксированном времени флаг живёт в auto_max.
-            let by_moves = v & 1 != 0;
-            let auto = (v >> 1) & 1 != 0;
-            if by_moves || auto {
-                ((v >> 8) & 0xF) == 15
-            } else {
-                ((v >> 16) & 0xF) == 15
-            }
-        },
-        chess_len: {
-            let raw = (v >> 8) & 0xF;
-            let by_moves = v & 1 != 0;
-            let auto = (v >> 1) & 1 != 0;
-            if (by_moves || auto) && raw == 15 {
-                25.0
-            } else {
-                (raw as f32) * 5.0 + 5.0
-            }
-        },
-        checkers_len: ((((v >> 12) & 0xF) as f32) * 5.0) + 5.0,
-        auto_max: {
-            let raw = (v >> 16) & 0xF;
-            let by_moves = v & 1 != 0;
-            let auto = (v >> 1) & 1 != 0;
-            if !by_moves && !auto && raw == 15 {
-                60.0
-            } else {
-                (raw as f32) * 5.0 + 10.0
-            }
-        },
-        move_time_limit: ((((v >> 20) & 0x3F) as f32) * 5.0) + 10.0,
-        king_escape: (v >> 26) & 1 != 0,
-        // Новый флаг живёт в расширении 9-символьного кода; в старых
-        // 7-символьных кодах его нет — читается как «выключен».
-        damka_pawn_queen: false,
+/// Разбирает 45-битное слово кода. None — чужая версия формата, ненулевой
+/// запас, недопустимая природа или значение поля вне диапазона.
+fn rules_from_bits(bits: u64) -> Option<Rules> {
+    // Выше 45 бит ничего быть не должно (в байтах туда попадают нули).
+    if bits >> 45 != 0 {
+        return None;
     }
-}
-
-
-/// Версия расширения кода (биты 35–37). Единица — нынешняя раскладка:
-/// бит 38 — «Пешка-дамка → ферзь», биты 39–44 зарезервированы под будущие
-/// правила. Версия расширения отсекает коды, записанные сборкой с другой
-/// раскладкой старших битов.
-const EXT_VERSION_BASE: u8 = 1;
-
-/// Старшие 10 бит 9-символьного кода: версия расширения и новый флаг.
-fn ext_bits(flag: bool) -> u16 {
-    (EXT_VERSION_BASE as u16) | ((flag as u16) << 3)
-}
-
-/// Упаковывает 35-битное ядро (версия формата + payload) в base32.
-fn core_chars(bits: u64, n: usize) -> String {
-    let mut chars = vec![0u8; n];
-    for (i, c) in chars.iter_mut().enumerate() {
-        *c = ALPHABET[((bits >> (i * 5)) & 0x1F) as usize];
+    if ((bits >> 31) & 0xF) as u8 != FORMAT_VERSION {
+        return None;
     }
-    String::from_utf8_lossy(&chars).into_owned()
+    // Запас расширения (биты 41–44) — только нули: так код с будущими
+    // правилами не будет прочитан как обычный.
+    if (bits >> 41) & 0xF != 0 {
+        return None;
+    }
+    let nature_raw = ((bits >> 35) & 0x3) as u8;
+    if nature_raw > 2 {
+        return None;
+    }
+    // Поля с запасными значениями: 12..15 у длин фаз, 11..15 у максимума
+    // автосмены, 35..63 у лимита хода — в коде не встречаются.
+    let chess_raw = ((bits >> 8) & 0xF) as u64;
+    let checkers_raw = ((bits >> 12) & 0xF) as u64;
+    let auto_raw = ((bits >> 16) & 0xF) as u64;
+    let mtl_raw = ((bits >> 20) & 0x3F) as u64;
+    if chess_raw > 11 || checkers_raw > 11 || auto_raw > 10 || mtl_raw > 34 {
+        return None;
+    }
+    let chess_moves = ((((bits >> 6) & 0x3) | (((bits >> 27) & 1) << 2)) as u8) + 1;
+    let checkers_moves = (((bits >> 28) & 0x7) as u8) + 1;
+    Some(Rules {
+        nature: Nature::from_u8(nature_raw),
+        capture_forward_only: (bits >> 37) & 1 != 0,
+        no_move_loss: (bits >> 38) & 1 != 0,
+        twilight_by_moves: bits & 1 != 0,
+        auto_phase: (bits >> 1) & 1 != 0,
+        promotion_choice: (bits >> 2) & 1 != 0,
+        mandatory_capture: (bits >> 3) & 1 != 0,
+        crown_non_pawns: (bits >> 4) & 1 != 0,
+        max_chain: (bits >> 5) & 1 != 0,
+        king_escape: (bits >> 26) & 1 != 0,
+        damka_pawn_queen: (bits >> 39) & 1 != 0,
+        hide_switch_hint: (bits >> 40) & 1 != 0,
+        chess_moves,
+        checkers_moves,
+        chess_len: (chess_raw as f32) * 5.0 + 5.0,
+        checkers_len: (checkers_raw as f32) * 5.0 + 5.0,
+        auto_max: (auto_raw as f32) * 5.0 + 10.0,
+        move_time_limit: (mtl_raw as f32) * 5.0 + 10.0,
+    })
 }
 
-/// Кодирует правила в строку вида `XXXX-XXX` (7 символов) или `XXXX-XXXXX`
-/// (9 символов — когда включён чип «Пешка-дамка → ферзь»).
-///
-/// Шаги: payload 31 бит | версия в битах 31–34 → 35-битное ядро → 7 групп
-/// по 5 бит. Если новый флаг включён, сверху добавляются 10 бит расширения
-/// (версия расширения + флаг) — получается 45 бит и 9 символов. При
-/// выключенном флаге выдаётся старый 7-символьный код: его понимают и
-/// прежние сборки.
+/// Кодирует правила в строку `XXXX-XXXXX` — всегда 9 символов.
 pub fn encode(r: &Rules) -> String {
-    let core = (pack(r) as u64) | ((code_version(r) as u64) << 31);
-    if r.damka_pawn_queen {
-        let bits = core | ((ext_bits(true) as u64) << 35);
-        let s = core_chars(bits, 9);
-        return format!("{}-{}", &s[..4], &s[4..]);
+    let bits = bits_of(r);
+    let mut s = String::with_capacity(10);
+    for i in 0..9 {
+        s.push(ALPHABET[((bits >> (i * 5)) & 0x1F) as usize] as char);
     }
-    let s = core_chars(core, 7);
     format!("{}-{}", &s[..4], &s[4..])
 }
 
-/// Байты правил для провода: версия формата, 31-битный payload и байт
-/// расширения (версия расширения + чип «Пешка-дамка → ферзь»).
+/// Байты правил для провода — те же 45 бит, что и в коде: 6 байт
+/// little-endian, старшие три бита последнего байта — нули.
 ///
 /// По сети правила едут бинарно: канал уже шифруется и аутентифицируется
 /// (Noise_XX), поэтому контрольная сумма для обнаружения порчи не нужна.
-/// Текстовый код с CRC остаётся там, где его читает человек: в логах,
-/// в поле «код правил» и в приглашении.
+/// Текстовый код остаётся там, где его читает человек: в логах, в поле
+/// «код правил» и в списке «игроки рядом».
 pub fn to_bytes(r: &Rules) -> [u8; 6] {
-    let payload = pack(r);
-    [
-        code_version(r),
-        payload as u8,
-        (payload >> 8) as u8,
-        (payload >> 16) as u8,
-        (payload >> 24) as u8,
-        ext_bits(r.damka_pawn_queen) as u8,
-    ]
+    let bits = bits_of(r);
+    let mut out = [0u8; 6];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = ((bits >> (i * 8)) & 0xFF) as u8;
+    }
+    out
 }
 
-/// Разбирает байты правил. None — чужая версия формата или мусор.
-///
-/// Принимает 5 байт (старый формат без расширения — новый флаг выключен)
-/// и 6 байт (с байтом расширения). Версия в байтах заменяет проверку CRC:
-/// сборка с другой раскладкой битов не примет приветствие вместо того,
-/// чтобы начать партию с другими правилами.
+/// Разбирает байты правил (ровно 6 байт — те же 45 бит). None — чужая версия
+/// формата или мусор.
 pub fn from_bytes(bytes: &[u8]) -> Option<Rules> {
-    if bytes.len() != 5 && bytes.len() != 6 {
+    if bytes.len() != 6 {
         return None;
     }
-    let (nature, forward_only, no_move_loss) = unpack_version(bytes[0])?;
-    let payload = u32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
-    if payload >> 31 != 0 {
-        return None;
+    let mut bits: u64 = 0;
+    for (i, &b) in bytes.iter().enumerate() {
+        bits |= (b as u64) << (i * 8);
     }
-    let ext = if bytes.len() == 6 {
-        bytes[5] as u16
-    } else {
-        // Старый формат: расширения нет, новый флаг выключен.
-        ext_bits(false)
-    };
-    if ext != ext_bits(false) && ext != ext_bits(true) {
-        return None;
-    }
-    let mut rules = unpack(payload);
-    rules.nature = nature;
-    rules.capture_forward_only = forward_only;
-    rules.no_move_loss = no_move_loss;
-    rules.damka_pawn_queen = ext == ext_bits(true);
-    Some(rules)
-}
-
-/// Красивый вид сетевого кода: `XXXX+XXXX`. В отличие от игрового
-/// (7 или 9 символов) плюс сразу показывает, что это код рукопожатия.
-///
-/// Разделители любого вида выкидываются, поэтому функция идемпотентна:
-/// повторный вызов на уже красивом коде ничего не меняет. Код другой длины
-/// возвращается как есть — портить чужую строку незачем.
-pub fn pretty(code: &str) -> String {
-    let chars: Vec<char> = code.chars().filter(|c| *c != '-' && *c != '+' && *c != ' ').collect();
-    if chars.len() == 8 {
-        let head: String = chars[..4].iter().collect();
-        let tail: String = chars[4..].iter().collect();
-        format!("{head}+{tail}")
-    } else {
-        code.to_string()
-    }
+    rules_from_bits(bits)
 }
 
 /// Нормализует введённый код: верхний регистр, O→0, I→1, L→1,
-/// дефисы, плюсы и пробелы удаляются. Возвращает None, если остались
-/// посторонние символы или длина не 7 и не 9.
+/// дефисы, плюсы и пробелы удаляются. None — посторонние символы или
+/// не 9 значащих символов.
 ///
 /// Замены не случайны: человек, диктующий код, путает 0 и O, 1 и I/L.
 /// Поэтому оба варианта сводятся к цифрам, и код, набранный «как услышал»,
@@ -449,23 +339,18 @@ fn normalize(input: &str) -> Option<Vec<u8>> {
             _ => return None,
         }
     }
-    if n == 7 || n == 9 {
-        Some(out[..n].to_vec())
+    if n == 9 {
+        Some(out.to_vec())
     } else {
         None
     }
 }
 
-/// Декодирует код в правила. None — код повреждён или неверной длины.
+/// Декодирует код в правила. None — неверная длина, посторонний символ,
+/// чужая версия формата, ненулевой запас или поле вне диапазона.
 ///
-/// Проверки: все символы есть в алфавите (иначе None) и версия формата
-/// наша. Контрольной суммы нет — опечатка обычно даёт чужую версию и код
-/// отвергается; payload распаковывается только после этого. 7-символьный
-/// код читается как старый (новый флаг выключен), 9-символьный несёт
-/// расширение с флагом «Пешка-дамка → ферзь».
-// Разбор полного кода нужен тестам формата: по сети правила едут байтами,
-// а строка остаётся для логов и для людей.
-#[allow(dead_code)]
+/// Контрольной суммы нет — опечатка почти всегда даёт чужую версию или
+/// значение вне диапазона, и код отвергается, не меняя правила.
 pub fn decode(input: &str) -> Option<Rules> {
     let chars = normalize(input)?;
     let mut bits: u64 = 0;
@@ -473,20 +358,7 @@ pub fn decode(input: &str) -> Option<Rules> {
         let pos = ALPHABET.iter().position(|&a| a == c)?;
         bits |= (pos as u64) << (i * 5);
     }
-    // Версия формата занимает биты 31–34: код другой раскладки не принимаем.
-    let (nature, forward_only, no_move_loss) = unpack_version(((bits >> 31) & 0xF) as u8)?;
-    let mut rules = unpack((bits & 0x7FFF_FFFF) as u32);
-    rules.nature = nature;
-    rules.capture_forward_only = forward_only;
-    rules.no_move_loss = no_move_loss;
-    if chars.len() == 9 {
-        let ext = ((bits >> 35) & 0x3FF) as u16;
-        if ext != ext_bits(false) && ext != ext_bits(true) {
-            return None;
-        }
-        rules.damka_pawn_queen = ext == ext_bits(true);
-    }
-    Some(rules)
+    rules_from_bits(bits)
 }
 
 /// Кодирует произвольные байты в base32 (Crockford-алфавит, без паддинга).
@@ -559,10 +431,6 @@ pub fn decode_id(input: &str) -> Option<[u8; 5]> {
 // Идентификатор игрока — 40 бит ключа в 8 символах
 // ---------------------------------------------------------------------------
 
-
-
-
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -573,88 +441,81 @@ mod tests {
         Rules::from_game(&g)
     }
 
-    #[test]
-    fn king_escape_rides_in_codes() {
-        let mut r = default_rules();
-        r.king_escape = false;
-        assert!(!decode(&encode(&r)).unwrap().king_escape);
-        r.king_escape = true;
-        assert!(decode(&encode(&r)).unwrap().king_escape);
-    }
-
+    /// Код всегда 9 символов `XXXX-XXXXX` — и с чипом, и без.
     #[test]
     fn code_roundtrip_defaults() {
-        // По умолчанию чип «Пешка-дамка → ферзь» включён: код 9-символьный.
         let r = default_rules();
-        assert!(r.damka_pawn_queen);
+        assert!(r.damka_pawn_queen, "по умолчанию чип включён");
         let code = encode(&r);
         assert_eq!(code.len(), 10, "код XXXX-XXXXX");
+        assert_eq!(code.chars().filter(|c| *c != '-').count(), 9);
         let back = decode(&code).expect("код по умолчанию декодируется");
         assert_eq!(back, r);
         assert!(back.damka_pawn_queen);
     }
 
-    /// Выключенный чип — старый 7-символьный код; включённый — 9 символов.
+    /// Чип — обычный бит 39: включён и выключен — код всё равно 9 символов.
     #[test]
-    fn damka_pawn_queen_rides_in_codes() {
+    fn chip_is_a_normal_bit() {
         let mut r = default_rules();
         r.damka_pawn_queen = false;
-        let old = encode(&r);
-        assert_eq!(old.len(), 8, "без чипа — старый код XXXX-XXX");
-        let back = decode(&old).expect("старый код читается");
-        assert!(!back.damka_pawn_queen, "старый код — чип выключен");
+        let off = encode(&r);
+        assert_eq!(off.len(), 10, "без чипа код тоже 9 символов");
+        let back = decode(&off).expect("читается");
+        assert!(!back.damka_pawn_queen, "бит чипа снят");
         assert_eq!(back, r);
 
         r.damka_pawn_queen = true;
-        let new = encode(&r);
-        assert_eq!(new.len(), 10, "с чипом — код XXXX-XXXXX");
-        let back = decode(&new).expect("новый код читается");
-        assert!(back.damka_pawn_queen);
-        assert_eq!(back, r);
+        let on = encode(&r);
+        assert_ne!(on, off, "код с чипом отличается");
+        assert!(decode(&on).unwrap().damka_pawn_queen);
     }
 
-    /// Старый 7-символьный код по-прежнему значит «чип выключен».
+    /// Все правила и их сочетания переживают код бит в бит.
     #[test]
-    fn old_codes_mean_flag_off() {
-        let mut r = default_rules();
-        r.damka_pawn_queen = false;
-        r.twilight_by_moves = true;
-        r.chess_moves = 4;
-        r.checkers_moves = 4;
-        let old = encode(&r);
-        assert_eq!(old.len(), 8);
-        let back = decode(&old).expect("старый код читается");
-        assert!(!back.damka_pawn_queen);
-        assert_eq!(back, r);
+    fn all_rules_roundtrip() {
+        for nature in [Nature::Hybrid, Nature::Chess, Nature::Checkers] {
+            for forward in [false, true] {
+                for no_move in [false, true] {
+                    for chip in [false, true] {
+                        for hide in [false, true] {
+                            let mut r = default_rules();
+                            r.nature = nature;
+                            r.capture_forward_only = forward;
+                            r.no_move_loss = no_move;
+                            r.damka_pawn_queen = chip;
+                            r.hide_switch_hint = hide;
+                            let back = decode(&encode(&r)).expect("код правил");
+                            assert_eq!(
+                                back, r,
+                                "природа {nature:?}, вперёд {forward}, нет хода {no_move}, чип {chip}, подсказка {hide}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
-
     #[test]
-    fn codes_carry_new_rules() {
-        let r = Rules {
-            nature: crate::game::Nature::Hybrid,
-            capture_forward_only: false,
-            no_move_loss: true,
-            twilight_by_moves: true,
-            auto_phase: false,
-            chess_len: 20.0,
-            checkers_len: 20.0,
-            auto_max: 60.0,
-            move_time_limit: 60.0,
-            promotion_choice: false,
-            mandatory_capture: true,
-            crown_non_pawns: true,
-            max_chain: false,
-            king_escape: true,
-            damka_pawn_queen: true,
-            chess_moves: 4,
-                checkers_moves: 4,
-                hide_switch_hint: false,
-        };
-        let full = decode(&encode(&r)).expect("код правил");
-        assert_eq!(full.chess_moves, 4);
-        assert_eq!(full.checkers_moves, 4);
-        assert!(!full.max_chain);
+    fn all_checkers_flags_roundtrip() {
+        let flags: [(&str, fn(&mut Rules)); 9] = [
+            ("twilight_by_moves", |r| r.twilight_by_moves = !r.twilight_by_moves),
+            ("auto_phase", |r| r.auto_phase = !r.auto_phase),
+            ("promotion_choice", |r| r.promotion_choice = !r.promotion_choice),
+            ("mandatory_capture", |r| r.mandatory_capture = !r.mandatory_capture),
+            ("crown_non_pawns", |r| r.crown_non_pawns = !r.crown_non_pawns),
+            ("max_chain", |r| r.max_chain = !r.max_chain),
+            ("king_escape", |r| r.king_escape = !r.king_escape),
+            ("damka_pawn_queen", |r| r.damka_pawn_queen = !r.damka_pawn_queen),
+            ("hide_switch_hint", |r| r.hide_switch_hint = !r.hide_switch_hint),
+        ];
+        for (name, flip) in flags {
+            let mut r = default_rules();
+            flip(&mut r);
+            let back = decode(&encode(&r)).expect("код правил");
+            assert_eq!(back, r, "флаг {name}");
+        }
     }
 
     /// Код вмещает любые допустимые длины фаз — 1..8 для шахмат и шашек.
@@ -676,20 +537,47 @@ mod tests {
         }
     }
 
-
+    /// Длительности фаз, максимум автосмены и лимит хода — во всех
+    /// допустимых значениях с шагом 5 с.
     #[test]
-    fn code_carries_hide_switch_hint() {
-        for (by_moves, auto) in [(true, false), (false, true), (false, false)] {
-            let mut r = default_rules();
-            r.twilight_by_moves = by_moves;
-            r.auto_phase = auto;
-            r.hide_switch_hint = true;
-            let full = decode(&encode(&r)).expect("код правил");
-            assert!(full.hide_switch_hint, "флаг скрытия потерян");
-            let mut off = r;
-            off.hide_switch_hint = false;
-            let plain = decode(&encode(&off)).expect("код правил");
-            assert!(!plain.hide_switch_hint, "флаг появился сам");
+    fn code_carries_time_fields() {
+        let mut r = default_rules();
+        for step in 0..=11u32 {
+            r.chess_len = 5.0 + step as f32 * 5.0;
+            r.checkers_len = 60.0 - step as f32 * 5.0;
+            let back = decode(&encode(&r)).unwrap();
+            assert_eq!((back.chess_len, back.checkers_len), (r.chess_len, r.checkers_len));
+        }
+        for step in 0..=10u32 {
+            r.auto_max = 10.0 + step as f32 * 5.0;
+            let back = decode(&encode(&r)).unwrap();
+            assert_eq!(back.auto_max, r.auto_max);
+        }
+        for step in 0..=34u32 {
+            r.move_time_limit = 10.0 + step as f32 * 5.0;
+            let back = decode(&encode(&r)).unwrap();
+            assert_eq!(back.move_time_limit, r.move_time_limit);
+        }
+    }
+
+    /// «Подсказка до смены» — свой бит расширения, а не запасное значение:
+    /// не зависит от режима смены фаз и от природы.
+    #[test]
+    fn hide_switch_hint_rides_in_extension() {
+        for (by_moves, auto) in [(true, false), (false, true), (false, false), (true, true)] {
+            for nature in [Nature::Hybrid, Nature::Chess, Nature::Checkers] {
+                let mut r = default_rules();
+                r.twilight_by_moves = by_moves;
+                r.auto_phase = auto;
+                r.nature = nature;
+                r.hide_switch_hint = true;
+                let full = decode(&encode(&r)).expect("код правил");
+                assert!(full.hide_switch_hint, "флаг скрытия потерян");
+                let mut off = r;
+                off.hide_switch_hint = false;
+                let plain = decode(&encode(&off)).expect("код правил");
+                assert!(!plain.hide_switch_hint, "флаг появился сам");
+            }
         }
     }
 
@@ -697,9 +585,9 @@ mod tests {
     fn code_roundtrip_all_variants() {
         let variants = [
             Rules {
-            nature: crate::game::Nature::Hybrid,
-            capture_forward_only: false,
-            no_move_loss: true,
+                nature: Nature::Hybrid,
+                capture_forward_only: false,
+                no_move_loss: true,
                 twilight_by_moves: false,
                 auto_phase: false,
                 chess_len: 5.0,
@@ -717,9 +605,9 @@ mod tests {
                 hide_switch_hint: false,
             },
             Rules {
-            nature: crate::game::Nature::Hybrid,
-            capture_forward_only: false,
-            no_move_loss: true,
+                nature: Nature::Hybrid,
+                capture_forward_only: true,
+                no_move_loss: false,
                 twilight_by_moves: true,
                 auto_phase: true,
                 chess_len: 60.0,
@@ -731,15 +619,15 @@ mod tests {
                 crown_non_pawns: true,
                 max_chain: true,
                 king_escape: true,
-                damka_pawn_queen: true,
-                chess_moves: 6,
-                checkers_moves: 6,
-                hide_switch_hint: false,
+                damka_pawn_queen: false,
+                chess_moves: 1,
+                checkers_moves: 8,
+                hide_switch_hint: true,
             },
             Rules {
-            nature: crate::game::Nature::Hybrid,
-            capture_forward_only: false,
-            no_move_loss: true,
+                nature: Nature::Checkers,
+                capture_forward_only: false,
+                no_move_loss: true,
                 twilight_by_moves: false,
                 auto_phase: true,
                 chess_len: 35.0,
@@ -752,37 +640,111 @@ mod tests {
                 max_chain: true,
                 king_escape: true,
                 damka_pawn_queen: false,
-                chess_moves: 6,
-                checkers_moves: 6,
+                chess_moves: 8,
+                checkers_moves: 3,
+                hide_switch_hint: false,
+            },
+            Rules {
+                nature: Nature::Chess,
+                capture_forward_only: false,
+                no_move_loss: true,
+                twilight_by_moves: false,
+                auto_phase: false,
+                chess_len: 20.0,
+                checkers_len: 10.0,
+                auto_max: 15.0,
+                move_time_limit: 60.0,
+                promotion_choice: true,
+                mandatory_capture: true,
+                crown_non_pawns: true,
+                max_chain: false,
+                king_escape: true,
+                damka_pawn_queen: false,
+                chess_moves: 4,
+                checkers_moves: 4,
                 hide_switch_hint: false,
             },
         ];
         for r in variants {
             let code = encode(&r);
             let back = decode(&code).expect("декодируется");
-            assert_eq!(back, r, "код {}", code);
+            assert_eq!(back, r, "код {code}");
         }
     }
 
-    /// Код, записанный другой версией формата, не принимается: версия
-    /// занимает биты 31–34 и проверяется вместо контрольной суммы.
+    /// Собирает 45-битное слово из кода и обратно — для проверки отказов.
+    fn bits_of_code(code: &str) -> u64 {
+        let plain: Vec<char> = code.chars().filter(|c| *c != '-').collect();
+        let mut bits: u64 = 0;
+        for (i, &c) in plain.iter().enumerate() {
+            let pos = ALPHABET.iter().position(|&a| a == c as u8).unwrap() as u64;
+            bits |= pos << (i * 5);
+        }
+        bits
+    }
+
+    fn code_of_bits(bits: u64) -> String {
+        let mut s = String::new();
+        for i in 0..9 {
+            s.push(ALPHABET[((bits >> (i * 5)) & 0x1F) as usize] as char);
+        }
+        s
+    }
+
+    /// Старый 7-символьный код — просто неверный код: другой длины,
+    /// и никакой «старой раскладки» больше нет.
+    #[test]
+    fn old_seven_char_codes_are_rejected() {
+        let nine = encode(&default_rules());
+        let plain: String = nine.chars().filter(|c| *c != '-').collect();
+        assert!(decode(&plain[..7]).is_none(), "7 значимых символов");
+        assert!(decode(&plain[..8]).is_none(), "8 значимых символов");
+        assert!(decode(&plain[..6]).is_none(), "6 значимых символов");
+        assert!(decode(&format!("{plain}0")).is_none(), "10 значимых символов");
+        assert!(decode(&format!("{plain}#")).is_none(), "посторонний символ");
+        // Классический пример старого формата.
+        assert!(decode("S3HW-5RT").is_none(), "старый 7-символьный код");
+    }
+
+    /// Версия формата (биты 31–34) — наша; иначе код не принимается.
     #[test]
     fn code_rejects_foreign_version() {
-        // И старый 7-символьный, и новый 9-символьный код отвергают чужую
-        // версию формата: она занимает биты 31–34 (значения 4..=15 — наша
-        // раскладка), поэтому «чужая версия» — выставленный старший бит.
-        for flag in [false, true] {
-            let mut r = default_rules();
-            r.damka_pawn_queen = flag;
-            let code = encode(&r);
-            let plain: Vec<char> = code.chars().filter(|c| *c != '-').collect();
-            let mut vals: Vec<u8> = plain
-                .iter()
-                .map(|c| ALPHABET.iter().position(|&a| a == *c as u8).unwrap() as u8)
-                .collect();
-            vals[6] ^= 0b10000;
-            let broken: String = vals.iter().map(|v| ALPHABET[*v as usize] as char).collect();
-            assert!(decode(&broken).is_none(), "код чужой версии не принимается (чип={flag})");
+        let bits = bits_of_code(&encode(&default_rules()));
+        assert_eq!((bits >> 31) & 0xF, FORMAT_VERSION as u64);
+        // Версия 2 и 0 — чужие.
+        assert!(decode(&code_of_bits((bits & !(0xF << 31)) | (2 << 31))).is_none(), "версия 2");
+        assert!(decode(&code_of_bits(bits & !(1 << 31))).is_none(), "версия 0");
+    }
+
+    /// Запас расширения (биты 41–44) и запасное значение природы (3)
+    /// не принимаются — код с будущими правилами не должен читаться как наш.
+    #[test]
+    fn code_rejects_reserved_and_bad_nature() {
+        let bits = bits_of_code(&encode(&default_rules()));
+        for b in 41..=44 {
+            assert!(decode(&code_of_bits(bits | (1 << b))).is_none(), "запасной бит {b}");
+        }
+        assert!(decode(&code_of_bits(bits | (3 << 35))).is_none(), "природа 3");
+    }
+
+    /// Поля с запасными значениями (12..15 у длин, 11..15 у максимума,
+    /// 35..63 у лимита хода) отвергаются: запасных значений больше нет.
+    #[test]
+    fn code_rejects_spare_field_values() {
+        let bits = bits_of_code(&encode(&default_rules()));
+        let with = |shift: u32, width: u32, value: u64| -> u64 {
+            let mask = ((1u64 << width) - 1) << shift;
+            (bits & !mask) | (value << shift)
+        };
+        for raw in 12..=15u64 {
+            assert!(decode(&code_of_bits(with(8, 4, raw))).is_none(), "chess_len {raw}");
+            assert!(decode(&code_of_bits(with(12, 4, raw))).is_none(), "checkers_len {raw}");
+        }
+        for raw in 11..=15u64 {
+            assert!(decode(&code_of_bits(with(16, 4, raw))).is_none(), "auto_max {raw}");
+        }
+        for raw in 35..=63u64 {
+            assert!(decode(&code_of_bits(with(20, 6, raw))).is_none(), "move_time {raw}");
         }
     }
 
@@ -815,10 +777,32 @@ mod tests {
         assert_eq!(back, r);
     }
 
+    /// Байты правил — те же 45 бит: 6 байт, разбираются обратно; старые
+    /// 5-байтные и 7-байтные формы не принимаются.
+    #[test]
+    fn bytes_roundtrip() {
+        let r = default_rules();
+        let bytes = to_bytes(&r);
+        assert_eq!(bytes.len(), 6);
+        assert_eq!(from_bytes(&bytes), Some(r), "байты → правила");
+        assert_eq!(
+            from_bytes(&bytes),
+            decode(&encode(&r)),
+            "байты и текстовый код — одно и то же"
+        );
+        assert!(from_bytes(&bytes[..5]).is_none(), "5 байт (старый формат)");
+        assert!(from_bytes(&[0u8; 7]).is_none(), "7 байт");
+        // Испорченная версия формата — отказ.
+        let mut bad = bytes;
+        bad[3] &= 0x7F; // бит 31 — младший бит версии
+        assert!(from_bytes(&bad).is_none(), "чужая версия формата");
+    }
+
     #[test]
     fn code_apply_matches_game() {
         let mut g = Game::new(20.0);
         g.checkers_len = 10.0;
+        g.hide_switch_hint = true;
         let r = Rules::from_game(&g);
         assert!(r.damka_pawn_queen, "по умолчанию чип включён");
         let code = encode(&r);
@@ -830,59 +814,31 @@ mod tests {
         other.mandatory_capture = false;
         other.crown_non_pawns = false;
         other.move_time_limit = 180.0;
+        other.hide_switch_hint = false;
         let back = decode(&code).unwrap();
         back.apply(&mut other);
         assert_eq!(Rules::from_game(&other), r, "после применения код совпадает");
+        assert!(other.hide_switch_hint, "подсказка до смены применилась");
     }
 
+    /// В классических режимах чип и подсказка не действуют — в правила
+    /// партии они не попадают (и код у них без этих битов).
     #[test]
-    fn code_rejects_wrong_length() {
-        // Старый 7-символьный код: длины 6, 8 и 9 значимых символов — мимо.
-        let mut r = default_rules();
-        r.damka_pawn_queen = false;
-        let old = encode(&r);
-        assert!(decode(&old[..7]).is_none(), "6 значимых символов");
-        assert!(decode(&format!("{old}X")).is_none(), "8 значимых символов");
-        assert!(decode(&format!("{old}XX")).is_none(), "9 значимых у старого кода");
-        assert!(decode(&format!("{old}#X")).is_none(), "посторонний символ");
-
-        // Новый 9-символьный код: 8 и 10 значимых символов — мимо.
-        let new = encode(&default_rules());
-        let plain: String = new.chars().filter(|c| *c != '-').collect();
-        assert_eq!(plain.len(), 9);
-        assert!(decode(&plain[..8]).is_none(), "8 значимых");
-        assert!(decode(&format!("{plain}0")).is_none(), "10 значимых");
-        assert!(decode(&format!("{plain}#")).is_none(), "посторонний символ");
-    }
-
-    /// Расширение 9-символьного кода проверяется версией: чужую версию
-    /// расширения и ненулевые зарезервированные биты код не принимает.
-    #[test]
-    fn code_rejects_foreign_extension() {
-        let code = encode(&default_rules());
-        let plain: Vec<char> = code.chars().filter(|c| *c != '-').collect();
-        assert_eq!(plain.len(), 9);
-        // Собираем 45-битное слово и правим старшие биты напрямую:
-        // биты 35–37 — версия расширения (1), бит 38 — чип, 39–44 — запас.
-        let mut bits: u64 = 0;
-        for (i, &c) in plain.iter().enumerate() {
-            let pos = ALPHABET.iter().position(|&a| a == c as u8).unwrap() as u64;
-            bits |= pos << (i * 5);
+    fn classic_modes_clear_twilight_only_flags() {
+        for nature in [Nature::Chess, Nature::Checkers] {
+            let mut g = Game::new(20.0);
+            g.nature = nature;
+            g.damka_pawn_queen = true;
+            g.hide_switch_hint = true;
+            let r = Rules::from_game(&g);
+            assert!(!r.damka_pawn_queen, "чип — только сумерки");
+            assert!(!r.hide_switch_hint, "подсказка — только сумерки");
+            let back = decode(&encode(&r)).unwrap();
+            let mut o = Game::new(20.0);
+            back.apply(&mut o);
+            assert!(!o.damka_pawn_queen);
+            assert!(!o.hide_switch_hint);
         }
-        let render = |bits: u64| -> String {
-            let mut s = String::new();
-            for i in 0..9 {
-                s.push(ALPHABET[((bits >> (i * 5)) & 0x1F) as usize] as char);
-            }
-            s
-        };
-        // Чужая версия расширения: 1 → 3 (бит 36).
-        assert!(decode(&render(bits ^ (1 << 36))).is_none(), "чужая версия расширения");
-        // Зарезервированный бит 39 не должен быть выставлен.
-        assert!(decode(&render(bits | (1 << 39))).is_none(), "зарезервированный бит");
-        // А без чипа (бит 38 снят) 9-символьный код читается как «выключен».
-        let off = decode(&render(bits & !(1 << 38))).expect("девятисимвольный без чипа");
-        assert!(!off.damka_pawn_queen);
     }
 
     #[test]

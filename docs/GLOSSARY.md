@@ -38,7 +38,7 @@
 | пат | stalemate | Patt | ahogado | pat | pat | ходов нет, но шаха нет; здесь не ничья, а повод для сумерек |
 | пропуск | pass | Zug wird übersprungen | se pasa | passe | pas | в шашках нечем ходить — очередь переходит сопернику |
 | ничья | draw | Remis | tablas | nulle | beraberlik | результат без победителя |
-| код правил | rules code | Regeln-Code | código de reglas | code des règles | kurallar kodu | 7 символов `XXXX-XXX` (9 — с чипом «Пешка-дамка → ферзь»); полный, без контрольной суммы, версия формата в старших битах |
+| код правил | rules code | Regeln-Code | código de reglas | code des règles | kurallar kodu | всегда 9 символов `XXXX-XXXXX` (45 бит); полный, без контрольной суммы, версия формата в битах 31–34; старые 7-символьные не принимаются |
 | приглашение | invite code | Einladungscode | código de invitación | code d'invitation | davet kodu | 8 символов — только ID игрока; правила видны из маяка |
 | журнал партии | game log | Partie-Log | registro de la partida | journal de la partie | parti günlüğü | файл с записью ходов и правил |
 | лог (короткая подпись) | log | Log | registro | journal | günlük | то же, что журнал партии: короткое слово в интерфейсе (кнопки, поля отчёта) |

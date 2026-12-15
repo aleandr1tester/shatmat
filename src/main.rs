@@ -2843,7 +2843,7 @@ impl App {
             // удобно, как настоящие.
             if !self.demo_logged {
                 self.demo_logged = true;
-                let code = rulecode::pretty(&rulecode::encode(&rulecode::Rules::from_game(&self.demo)));
+                let code = rulecode::encode(&rulecode::Rules::from_game(&self.demo));
                 let start = self
                     .demo_start
                     .clone()
@@ -8878,10 +8878,10 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         }
         group_title(painter, right_x, ry, "Код правил партии", pal.accent);
         ry += 22.0;
-        // Код правил один и полный: 7 символов `XXXX-XXX`, а с чипом
-        // «Пешка-дамка → ферзь» — 9 символов `XXXX-XXXXX`. Тот же код едет
-        // в приглашении и пишется в логи, поэтому настройки восстанавливаются
-        // бит в бит.
+        // Код правил один и полный: всегда 9 символов `XXXX-XXXXX` (45 бит),
+        // с чипом «Пешка-дамка → ферзь» и без. Тот же код пишется в логи,
+        // а правила для соседа едут в маяке и рукопожатии, поэтому настройки
+        // восстанавливаются бит в бит.
         let code = rulecode::encode(&rulecode::Rules::from_game(&self.game));
         // Одна строка, как в сетевом окне: код с копированием, поле ввода
         // и «Применить» — все одной высоты и в одном ритме. Если места мало,
@@ -8957,7 +8957,7 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             .font(FontId::proportional(12.0))
             .text_color(pal.text)
             .frame(false)
-            .hint_text("XXXX-XXX / XXXX-XXXXX");
+            .hint_text("XXXX-XXXXX");
         ui.put(input_rect.shrink2(Vec2::new(8.0, 0.0)), code_field);
         // «Применить» — нейтральная кнопка: без жёлтой заливки, но на всю
         // высоту ряда.

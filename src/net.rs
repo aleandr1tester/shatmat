@@ -60,13 +60,10 @@ const BEACON_EVERY: Duration = Duration::from_millis(900);
 const PEER_TTL: Duration = Duration::from_secs(6);
 
 const NOISE_PATTERN: &str = "Noise_XX_25519_ChaChaPoly_BLAKE2s";
-const GREETING_VERSION: u8 = 1;
-/// Версия приветствия с расширенными правилами: после 5 байт кода правил
-/// идёт 6-й байт — версия расширения и чип «Пешка-дамка → ферзь». Старые
-/// сборки эту версию не принимают, и это правильно: правило меняет ход игры.
-/// При выключенном чипе новая сборка шлёт старое приветствие версии 1 —
-/// тогда старые и новые сборки по-прежнему понимают друг друга.
-const GREETING_VERSION_EXT: u8 = 2;
+/// Версия приветствия: 2 — правила едут 6 байтами (45 бит — те же, что в
+/// 9-символьном коде). Других версий нет: совместимости со старыми
+/// сборками не держим, а чужие версии честно отвергаются.
+const GREETING_VERSION: u8 = 2;
 
 /// Коды сообщений протокола. Значения стабильны: их видят обе стороны,
 /// и смена числа сломала бы совместимость. Числа 0, 1 и 7 не используются
@@ -454,11 +451,8 @@ fn discovery_loop(
 
 /// Маяк: магия, 8 символов ID, код правил, порт TCP в big-endian.
 ///
-/// Код правил — 7 символов (старый формат, чип «Пешка-дамка → ферзь»
-/// выключен) или 9 символов (с чипом). Поэтому маяк занимает 21 или 23
-/// байта: старые сборки принимают только 21 байт и просто не видят соседа
-/// с включённым чипом, а при выключенном чипе получают привычный маяк и
-/// работают как раньше.
+/// Код правил — всегда 9 символов `XXXX-XXXXX` (без разделителя). Маяк
+/// занимает 23 байта.
 ///
 /// Формат намеренно простой: маяк летит широковещательно, и каждая копия
 /// игры должна отбросить чужой UDP-трафик по магии — поэтому первые четыре
@@ -466,20 +460,19 @@ fn discovery_loop(
 /// рядом» сразу показывал условия партии, а код приглашения оставался
 /// коротким — только ID.
 fn encode_beacon(id: &str, rules: &str, tcp_port: u16) -> Vec<u8> {
-    // Код правил в маяке — без разделителя: 9 символов у нового формата,
-    // 7 у старого. Пока настройки ещё не передали (сразу после старта) шлём
-    // нули: такой код не разберётся, и сосед просто не увидит правил — это
-    // лучше паники в фоновом потоке.
+    // Код правил в маяке — без разделителя, всегда 9 символов. Пока
+    // настройки ещё не передали (сразу после старта) шлём нули: такой код
+    // не разберётся, и сосед просто не увидит правил — это лучше паники в
+    // фоновом потоке.
     let src: Vec<u8> = rules
         .bytes()
         .filter(|b| *b != b'-' && *b != b'+')
         .collect();
-    let code_len = if src.len() == 9 { 9 } else { 7 };
-    let mut code = vec![b'0'; code_len];
+    let mut code = [b'0'; 9];
     for (slot, byte) in code.iter_mut().zip(src.iter()) {
         *slot = *byte;
     }
-    let mut b = Vec::with_capacity(4 + 8 + code_len + 2);
+    let mut b = Vec::with_capacity(4 + 8 + 9 + 2);
     b.extend_from_slice(MAGIC);
     b.extend_from_slice(id.as_bytes());
     b.extend_from_slice(&code);
@@ -487,25 +480,21 @@ fn encode_beacon(id: &str, rules: &str, tcp_port: u16) -> Vec<u8> {
     b
 }
 
-/// Разбирает маяк. Строгая длина (21 или 23 байта) и проверка ID отсекают
+/// Разбирает маяк. Строгая длина (23 байта) и проверка ID отсекают
 /// случайные пакеты: мусор в широковещательном порту — обычное дело, и он
-/// не должен попадать в список игроков.
+/// не должен попадать в список игроков. Код правил показываем в привычном
+/// виде с дефисом; нечитаемый код — «правил нет».
 fn parse_beacon(bytes: &[u8]) -> Option<(String, Option<String>, u16)> {
-    if (bytes.len() != 21 && bytes.len() != 23) || &bytes[..4] != MAGIC {
+    if bytes.len() != 23 || &bytes[..4] != MAGIC {
         return None;
     }
     let id = std::str::from_utf8(&bytes[4..12]).ok()?;
     if !valid_id(id) {
         return None;
     }
-    let tail = &bytes[12..];
-    let code_len = tail.len() - 2;
-    let rules = std::str::from_utf8(&tail[..code_len]).ok()?;
-    // Показываем код в привычном виде с дефисом: раскладка и версия те же.
-    // Старый 7-символьный код читается как «чип выключен» и остаётся старым;
-    // новый 9-символьный — как есть.
+    let rules = std::str::from_utf8(&bytes[12..21]).ok()?;
     let rules = rulecode::decode(rules).map(|r| rulecode::encode(&r));
-    let port = u16::from_be_bytes([tail[code_len], tail[code_len + 1]]);
+    let port = u16::from_be_bytes([bytes[21], bytes[22]]);
     Some((id.to_string(), rules, port))
 }
 
@@ -533,11 +522,9 @@ pub struct Greeting {
 
 /// Собирает приветствие для рукопожатия.
 ///
-/// Раскладка версии 1: версия (1 байт), ID (8), правила (5: версия формата
-/// и payload), длина текста (2, little-endian), текст, флаги настроек (1).
-/// Версия 2 (чип «Пешка-дамка → ферзь» включён): то же самое, но правила
-/// занимают 6 байт — пятый байт ядра и байт расширения. Старые сборки
-/// отвергают версию 2, а при выключенном чипе новая сборка шлёт версию 1.
+/// Раскладка: версия (1 байт), ID (8), правила (6 байт — те же 45 бит,
+/// что в коде), длина текста (2, little-endian), текст, флаги настроек (1).
+/// Версия одна — 2; чужие версии отвергаются.
 ///
 /// Правила едут байтами, а не текстовым кодом: канал уже шифруется и
 /// аутентифицируется, так что CRC для обнаружения порчи не нужен, а версия
@@ -545,12 +532,10 @@ pub struct Greeting {
 /// с контрольной суммой остаётся для людей — в логах и в поле «код правил».
 fn encode_greeting(g: &Greeting) -> Vec<u8> {
     let rules = rulecode::to_bytes(&g.rules);
-    let ext = g.rules.damka_pawn_queen;
-    let rules_len = if ext { 6 } else { 5 };
     let mut b = Vec::with_capacity(18 + MAX_TEXT + 1);
-    b.push(if ext { GREETING_VERSION_EXT } else { GREETING_VERSION });
+    b.push(GREETING_VERSION);
     b.extend_from_slice(g.id.as_bytes());
-    b.extend_from_slice(&rules[..rules_len]);
+    b.extend_from_slice(&rules);
     let text = truncate_utf8(&g.text, MAX_TEXT);
     b.extend_from_slice(&(text.len() as u16).to_le_bytes());
     b.extend_from_slice(text);
@@ -563,20 +548,18 @@ fn encode_greeting(g: &Greeting) -> Vec<u8> {
 /// границы текста. Любое несоответствие — ошибка соединения, а не паника:
 /// приветствие приходит из сети и может быть чем угодно.
 fn decode_greeting(bytes: &[u8]) -> io::Result<Greeting> {
-    // Версия 1: правила 5 байт; версия 2: правила 6 байт (с расширением).
-    if bytes.len() < 16 {
+    // Одна версия — 2: версия (1) + ID (8) + правила (6) + длина текста (2).
+    if bytes.len() < 17 {
         return Err(bad("приветствие"));
     }
-    let rules_len = match bytes[0] {
-        GREETING_VERSION => 5,
-        GREETING_VERSION_EXT => 6,
-        _ => return Err(bad("приветствие")),
-    };
+    if bytes[0] != GREETING_VERSION {
+        return Err(bad("приветствие"));
+    }
     let id = std::str::from_utf8(&bytes[1..9]).map_err(|_| bad("ID"))?;
     if !valid_id(id) {
         return Err(bad("ID"));
     }
-    let head = 9 + rules_len;
+    let head = 9 + 6;
     if bytes.len() < head + 2 {
         return Err(bad("приветствие"));
     }
@@ -1684,36 +1667,30 @@ mod tests {
 
     #[test]
     fn beacon_roundtrip() {
-        // По умолчанию чип «Пешка-дамка → ферзь» включён: код 9-символьный,
-        // маяк — 23 байта.
         let rules = rulecode::encode(&sample_rules());
         assert_eq!(rules.len(), 10, "код XXXX-XXXXX");
         let bytes = encode_beacon("ABCD1234", &rules, TCP_PORT);
-        assert_eq!(bytes.len(), 23, "маяк с 9-символьным кодом");
+        assert_eq!(bytes.len(), 23, "маяк — 23 байта");
         let (id, parsed_rules, port) = parse_beacon(&bytes).expect("маяк читается");
         assert_eq!(id, "ABCD1234");
         assert_eq!(port, TCP_PORT);
         assert_eq!(parsed_rules.as_deref(), Some(rules.as_str()));
     }
 
-    /// Старый 7-символьный код (чип выключен) даёт прежний маяк из 21 байта.
+    /// Пока правила не передали (пустой код), маяк всё равно 23 байта,
+    /// а правил у соседа просто нет.
     #[test]
-    fn beacon_roundtrip_old_code() {
-        let mut r = sample_rules();
-        r.damka_pawn_queen = false;
-        let rules = rulecode::encode(&r);
-        assert_eq!(rules.len(), 8, "старый код XXXX-XXX");
-        let bytes = encode_beacon("ABCD1234", &rules, TCP_PORT);
-        assert_eq!(bytes.len(), 21, "старый маяк");
+    fn beacon_without_rules_has_no_rules() {
+        let bytes = encode_beacon("ABCD1234", "", TCP_PORT);
+        assert_eq!(bytes.len(), 23);
         let (id, parsed_rules, port) = parse_beacon(&bytes).expect("маяк читается");
         assert_eq!(id, "ABCD1234");
         assert_eq!(port, TCP_PORT);
-        assert_eq!(parsed_rules.as_deref(), Some(rules.as_str()));
+        assert_eq!(parsed_rules, None, "нулевой код не читается — правил нет");
     }
 
-    /// Маяк мусорной длины не принимается. Усечение 23 → 21 — это уже
-    /// корректный старый маяк: его 7-символьный код равен ядру нового
-    /// (чип выключен), и так и должно читаться — а вот 22 и 24 байта мимо.
+    /// Маяк мусорной длины не принимается: 21 байт — старый формат, его
+    /// больше нет; 22 и 24 — мимо.
     #[test]
     fn beacon_rejects_bad_length() {
         let rules = rulecode::encode(&sample_rules());
@@ -1721,59 +1698,56 @@ mod tests {
         assert_eq!(good.len(), 23);
         assert!(parse_beacon(&good[..good.len() - 1]).is_none(), "22 байта");
         assert!(parse_beacon(&[&good[..], &[0u8][..]].concat()).is_none(), "24 байта");
+        assert!(parse_beacon(&good[..21]).is_none(), "21 байт — старый формат");
         assert!(parse_beacon(&good[..19]).is_none(), "19 байт");
     }
 
-    /// Приветствие: с включённым чипом — версия 2 и 6 байт правил,
-    /// с выключенным — старые версия 1 и 5 байт (совместимость со старыми
-    /// сборками).
+    /// Приветствие всегда версии 2 и с 6 байтами правил — с чипом и без.
     #[test]
-    fn greeting_old_and_new_versions() {
+    fn greeting_roundtrip_all_rules() {
         let mut rules = sample_rules();
-        let g = Greeting {
-            id: "ABCD1234".into(),
-            rules,
-            text: "привет".into(),
-            settings: 0b10,
-        };
-        let bytes = encode_greeting(&g);
-        assert_eq!(bytes[0], GREETING_VERSION_EXT, "чип включён — версия 2");
-        let back = decode_greeting(&bytes).expect("читается");
-        assert_eq!(back.rules, rules);
-        assert!(back.rules.damka_pawn_queen);
-
-        rules.damka_pawn_queen = false;
-        let g = Greeting { rules, ..g };
-        let bytes = encode_greeting(&g);
-        assert_eq!(bytes[0], GREETING_VERSION, "чип выключен — старая версия 1");
-        let back = decode_greeting(&bytes).expect("читается");
-        assert_eq!(back.rules, rules);
-        assert!(!back.rules.damka_pawn_queen);
+        for chip in [true, false] {
+            rules.damka_pawn_queen = chip;
+            let g = Greeting {
+                id: "ABCD1234".into(),
+                rules,
+                text: "привет".into(),
+                settings: 0b10,
+            };
+            let bytes = encode_greeting(&g);
+            assert_eq!(bytes[0], GREETING_VERSION, "версия 2");
+            let back = decode_greeting(&bytes).expect("читается");
+            assert_eq!(back.rules, rules);
+            assert_eq!(back.rules.damka_pawn_queen, chip);
+        }
     }
 
-    /// Старое приветствие версии 1 (5 байт правил) читается новой сборкой
-    /// как «чип выключен»; версия 2 с испорченным байтом расширения — нет.
+    /// Старое приветствие версии 1 (5 байт правил) и чужие версии
+    /// приветствия не принимаются; испорченная версия формата правил — тоже.
     #[test]
-    fn greeting_foreign_extension_rejected() {
-        let rules = sample_rules();
+    fn greeting_rejects_old_and_foreign() {
         let g = Greeting {
             id: "ABCD1234".into(),
-            rules,
+            rules: sample_rules(),
             text: String::new(),
             settings: 0,
         };
-        let mut bytes = encode_greeting(&g);
-        bytes[14] = 0x7F; // версия расширения 7 — чужая
-        assert!(decode_greeting(&bytes).is_err(), "чужая версия расширения");
-        // А старое приветствие v1 (5 байт правил) — принимается.
-        let mut old = vec![GREETING_VERSION];
+        let bytes = encode_greeting(&g);
+        // Старое приветствие v1: версия 1 и 5 байт правил.
+        let mut old = vec![1u8];
         old.extend_from_slice(b"ABCD1234");
-        old.extend_from_slice(&rulecode::to_bytes(&sample_rules())[..5]);
+        old.extend_from_slice(&[0u8; 5]);
         old.extend_from_slice(&0u16.to_le_bytes());
         old.push(0);
-        let back = decode_greeting(&old).expect("старое приветствие читается");
-        assert!(!back.rules.damka_pawn_queen);
-        assert_eq!(back.id, "ABCD1234");
+        assert!(decode_greeting(&old).is_err(), "старое приветствие v1");
+        // Чужая версия приветствия.
+        let mut bad = bytes.clone();
+        bad[0] = 3;
+        assert!(decode_greeting(&bad).is_err(), "чужая версия приветствия");
+        // Версия формата правил (бит 31 — младший бит версии в байте 12).
+        let mut bad = bytes.clone();
+        bad[12] &= 0x7F;
+        assert!(decode_greeting(&bad).is_err(), "чужая версия формата правил");
     }
 
     #[test]

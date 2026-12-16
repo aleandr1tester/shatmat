@@ -224,31 +224,35 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   variation does not "pre-order" a stone); once a stone appears, placements and
   threat evaluation turn on. The quiet search beyond the horizon only looks at
   captures.
-- **In the interface:** stones are small white and black tokens on the
-  intersections. In the checkers phase: a mine is a line between its stones,
-  an amber ring marks a threatened piece (the opponent has a stone in hand),
-  and dots show where a stone can be placed. In the chess phase the stones
-  sleep — the board shows **only the stones themselves**, with no mine lines,
-  rings or dots.
+- **In the interface (checkers phase only).** A complete mine is a thin
+  outline of the cell in the owner's colour (outline only, no background
+  fill): two of your stones on the cell's diagonal slowly melt (≈1.2 s) into
+  that outline. The danger zone remains, but the stones are no longer
+  visible; you can still walk through it. Single stones that are not part of
+  any mine stay visible as small tokens on the intersections. An amber ring
+  marks a threatened piece (the opponent has a stone in hand), and dots show
+  where a stone can be placed. In the chess phase there are no stones on the
+  board at all: no stones, no outlines, no rings — only pieces.
 - **How many stones and where from.** The panel has a "STONES" block: for each
   side "in hand" (how many can be spent; they can only be spent in the
   checkers phase and when no capture is forced), "earned" (the weight of all
   captured pieces: a pawn or a man — 1, a strong piece or a checker king — 2,
   the king and a piece taken by a mine — 0) and "spent" (placed and fired
   stones); earned = in hand + spent. The block is shown in the checkers phase
-  only: in chess the stones sleep, so the panel has no block and only the
-  stones themselves remain on the board (no mine lines, rings or dots).
+  only: in chess the stones sleep, so the panel has no block, and the board
+  shows no stones, outlines or rings at all — just the pieces.
   Next to each captured piece by the board
   there is a badge: 1–2 gems (how many stones it gave **its owner**) or a
   crossed coin — the piece was taken by a mine and gave no stones. The badge
   sits in the middle of the piece's bottom edge and is shown in the checkers
   phase only (on a dark capsule); in the chess phase there are no badges at
-  all — the stones sleep and only the stones themselves stay on the board. A checker
+  all — the stones sleep and are not shown on the board. A checker
   king and a crowned pawn give 2 stones (a crown in checkers; in chess a
   crowned pawn looks like a pawn but has two gems). Pieces taken by a mine
   (and the victims of mines that fire on the phase flip) fade exactly like
   ordinary captures; the ring of the last stone move goes out once the mine
-  has fired and the stone is no longer on that point.
+  has fired (the stone is gone) or fades with the stone as its pair turns
+  into an outline.
 - **Network:** the protocol carries stones, the pool and the stone move, but
   network play with traps has not been tested yet. `--demo traps` is a demo
   position for checking.

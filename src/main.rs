@@ -4118,6 +4118,9 @@ impl App {
         self.game.go_pool = snap.go_pool;
         self.game.go_traps = snap.go_traps;
         self.game.move_anim = 0.0;
+        self.game.zone_anim = 1.0;
+        self.game.zone_anim_cells = 0;
+        self.game.zone_anim_stones = [0, 0];
         self.game.status = game::Status::Playing;
         self.game.selected = None;
         self.game.legal.clear();
@@ -4153,6 +4156,9 @@ impl App {
         self.game.go_pool = snap.go_pool;
         self.game.go_traps = snap.go_traps;
         self.game.move_anim = 0.0;
+        self.game.zone_anim = 1.0;
+        self.game.zone_anim_cells = 0;
+        self.game.zone_anim_stones = [0, 0];
         self.game.selected = None;
         self.game.legal.clear();
         self.game.chain = None;
@@ -4729,11 +4735,16 @@ impl App {
         tex
     }
 
-    /// Камни «Ловушек» (прототип): линии мин, камни на пересечениях,
-    /// кольца угроз и точки постановки. Точки показываются, только когда
-    /// камень сейчас — законный ход (шашечная фаза, пул не пуст, бой не
-    /// обязателен) и никакая фигура не выбрана: при выбранной фигуре клики
-    /// по клеткам — ходы.
+    /// Камни «Ловушек»: зоны мин (тонкий контур клетки цвета владельца),
+    /// видимые камни-полумины, кольца угроз и точки постановки. Полная мина —
+    /// уже не камни, а контур: камни её пары растворяются в него (`zone_anim`),
+    /// поэтому «опасная зона» остаётся, а камней не видно. Точки показываются,
+    /// только когда камень сейчас — законный ход (шашечная фаза, пул не пуст,
+    /// бой не обязателен) и никакая фигура не выбрана: при выбранной фигуре
+    /// клики по клеткам — ходы.
+    ///
+    /// В шахматной фазе камни спят и не показываются вовсе: ни камней, ни
+    /// контуров, ни колец — только фигуры. Зоны видны только в сумерках.
     fn paint_go(
         &self,
         ctx: &egui::Context,
@@ -4742,6 +4753,9 @@ impl App {
         g: &Game,
         pal: &Palette,
     ) {
+        if !g.traps_active() {
+            return;
+        }
         let cell = layout.cell;
         let vpos = |v: usize| -> Pos2 {
             let (i, j) = traps::vertex_sq(v);
@@ -4750,93 +4764,124 @@ impl App {
                 layout.board.bottom() - j as f32 * cell,
             )
         };
-        // 1) Мины: полная пара своих камней на диагонали клетки — тонкая
-        // линия между ними; видно, какие клетки заминированы. Только в
-        // шашечной фазе: в шахматной камни спят — остаются только сами камни.
-        if g.traps_active() {
-            // 1) Мины: полная пара своих камней на диагонали клетки — тонкая
-            // линия между ними; видно, какие клетки заминированы.
-            for (f, r) in traps::trappable_cells() {
-                for pair in traps::mines_on(&g.go_stones, Side::White, (f, r)) {
-                    painter.line_segment(
-                        [vpos(pair[0]), vpos(pair[1])],
-                        Stroke::new(1.6_f32, alpha(Color32::from_rgb(246, 240, 228), 0.50)),
-                    );
-                }
-                for pair in traps::mines_on(&g.go_stones, Side::Black, (f, r)) {
-                    painter.line_segment(
-                        [vpos(pair[0]), vpos(pair[1])],
-                        Stroke::new(1.6_f32, alpha(Color32::from_rgb(38, 34, 52), 0.60)),
-                    );
-                }
-            }
-        }
-
-        // 2) Камни — маленькие шашки по цвету: белые и чёрные.
-        for v in 0..traps::VERTICES {
-            let Some(side) = traps::stone_owner(&g.go_stones, v) else {
-                continue;
-            };
-            let c = vpos(v);
-            let rr = cell * 0.16;
-            painter.circle_filled(
-                c + Vec2::new(0.0, rr * 0.35),
-                rr * 1.05,
-                Color32::from_black_alpha(64),
-            );
-            match side {
-                Side::White => {
-                    painter.circle_filled(c, rr, Color32::from_rgb(242, 236, 224));
-                    painter.circle_stroke(c, rr, Stroke::new(1.2_f32, Color32::from_rgb(50, 44, 58)));
-                    painter.circle_filled(
-                        c + Vec2::new(-rr * 0.30, -rr * 0.30),
-                        rr * 0.34,
-                        alpha(Color32::WHITE, 0.55),
-                    );
-                }
-                Side::Black => {
-                    painter.circle_filled(c, rr, Color32::from_rgb(38, 34, 50));
-                    painter.circle_stroke(
-                        c,
-                        rr,
-                        Stroke::new(1.2_f32, Color32::from_rgb(206, 198, 212)),
-                    );
-                    painter.circle_filled(
-                        c + Vec2::new(-rr * 0.30, -rr * 0.30),
-                        rr * 0.30,
-                        alpha(Color32::WHITE, 0.16),
-                    );
-                }
-            }
-        }
-        // В шахматной фазе камни спят: на поле остаются только сами камни —
-        // без линий мин, колец угроз и последнего хода-камня, без точек
-        // постановки. Вся «ловушечная» графика — только в шашечной фазе.
-        if !g.traps_active() {
-            return;
-        }
-        // 2b) Последний ход-камень: мягкое кольцо на точке, куда его поставили.
-        // У камня нет клетки «откуда/куда» — клетку не подсвечиваем. Если
-        // мина сработала, камня на точке уже нет — и кольца быть не должно.
-        if let Some((a, b)) = g.last_move {
-            if a == b {
-                if let Some(v) = traps::vertex_of_sq(a) {
-                    if traps::stone_owner(&g.go_stones, v).is_some() {
-                        let c = vpos(v);
-                        painter.circle_filled(c, cell * 0.24, alpha(pal.accent, 0.14));
-                        painter.circle_stroke(
-                            c,
-                            cell * 0.24,
-                            Stroke::new(2.0_f32, alpha(pal.accent, 0.90)),
-                        );
+        // Анимация «камни → контур»: zone_t 0→1; вне её всё статично (1.0).
+        let animating = g.zone_anim < 1.0;
+        let zone_t = if animating { smooth(g.zone_anim) } else { 1.0 };
+        // Что сейчас камни, а что растворено в минах: камни новой пары
+        // (`zone_anim_stones`) ещё видны и тают; камни старых мин скрыты.
+        let mut hidden_old: [u64; 2] = [0, 0];
+        let mut fading: [u64; 2] = [0, 0];
+        for (f, r) in traps::trappable_cells() {
+            let anim_cell =
+                animating && g.zone_anim_cells & (1u64 << (r * 8 + f)) != 0;
+            for side in [Side::White, Side::Black] {
+                let idx = traps::side_idx(side);
+                for pair in traps::mines_on(&g.go_stones, side, (f, r)) {
+                    let bits = (1u64 << pair[0]) | (1u64 << pair[1]);
+                    let new_pair =
+                        anim_cell && bits & g.zone_anim_stones[idx] == bits;
+                    if new_pair {
+                        fading[idx] |= bits;
+                    } else {
+                        hidden_old[idx] |= bits;
                     }
                 }
             }
         }
-        // 3) Угрозы. В шашках: у фигуры есть полумина врага (камень на углу,
+        let fading = [
+            fading[0] & !hidden_old[0],
+            fading[1] & !hidden_old[1],
+        ];
+        let visible = [
+            g.go_stones[0] & !(hidden_old[0] | fading[0]),
+            g.go_stones[1] & !(hidden_old[1] | fading[1]),
+        ];
+
+        // 1) Зоны: тонкий контур клетки цвета владельца мины, только контур —
+        // фон не меняется. Новая мина: контур проявляется (zone_t), пока
+        // камни её пары медленно тают.
+        for (f, r) in traps::trappable_cells() {
+            let white =
+                !traps::mines_on(&g.go_stones, Side::White, (f, r)).is_empty();
+            let black =
+                !traps::mines_on(&g.go_stones, Side::Black, (f, r)).is_empty();
+            if !white && !black {
+                continue;
+            }
+            let a = if animating && g.zone_anim_cells & (1u64 << (r * 8 + f)) != 0
+            {
+                zone_t
+            } else {
+                1.0
+            };
+            let rect = layout.square_rect((f, r)).shrink(cell * 0.075);
+            if white {
+                paint_zone_outline(painter, rect, true, a);
+            }
+            if black {
+                // Мины обеих сторон на одной клетке: чёрный контур чуть внутри.
+                let r2 = if white { rect.shrink(4.0) } else { rect };
+                paint_zone_outline(painter, r2, false, a);
+            }
+        }
+
+        // 2) Видимые камни — маленькие шашки по цвету: белые и чёрные.
+        // Камни, составляющие полную мину, не рисуются — они стали контуром.
+        for idx in 0..2 {
+            let side = if idx == 0 { Side::White } else { Side::Black };
+            for v in 0..traps::VERTICES {
+                if visible[idx] & (1u64 << v) != 0 {
+                    paint_go_stone(painter, vpos(v), side, cell, 1.0);
+                }
+            }
+            // Тающие камни новой пары: медленно исчезают вместе с контуром.
+            if animating {
+                let a = 1.0 - zone_t;
+                for v in 0..traps::VERTICES {
+                    if fading[idx] & (1u64 << v) != 0 {
+                        paint_go_stone(painter, vpos(v), side, cell, a);
+                    }
+                }
+            }
+        }
+
+        // 2b) Последний ход-камень: мягкое кольцо на точке, куда его поставили.
+        // У камня нет клетки «откуда/куда» — клетку не подсвечиваем. Если
+        // мина сработала (камня нет) — кольца нет; если камень растворился в
+        // контуре — кольцо тает вместе с ним; видимый камень — кольцо горит.
+        if let Some((a, b)) = g.last_move {
+            if a == b {
+                if let Some(v) = traps::vertex_of_sq(a) {
+                    if let Some(side) = traps::stone_owner(&g.go_stones, v) {
+                        let idx = traps::side_idx(side);
+                        let bit = 1u64 << v;
+                        let op = if visible[idx] & bit != 0 {
+                            1.0
+                        } else if fading[idx] & bit != 0 {
+                            1.0 - zone_t
+                        } else {
+                            0.0
+                        };
+                        if op > 0.01 {
+                            let c = vpos(v);
+                            painter.circle_filled(
+                                c,
+                                cell * 0.24,
+                                alpha(pal.accent, 0.14 * op),
+                            );
+                            painter.circle_stroke(
+                                c,
+                                cell * 0.24,
+                                Stroke::new(2.0_f32, alpha(pal.accent, 0.90 * op)),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        // 3) Угрозы: у фигуры есть полумина врага (камень на углу,
         // противоположный угол свободен) и у врага есть камень в руке —
-        // янтарное кольцо. В шахматах: под фигурой уже собранная мина врага
-        // (спит до переворота) — красноватое кольцо.
+        // янтарное кольцо.
         for r in 0..8 {
             for f in 0..8 {
                 let Some(p) = g.board[r][f] else { continue };
@@ -4844,24 +4889,16 @@ impl App {
                     continue;
                 }
                 let enemy = p.side.other();
-                let threat = if g.traps_active() {
-                    // Угроза реальна, если мину можно замкнуть (угол не в толпе
-                    // и не на стартовом поле) и фигура уже выходила со старта.
-                    g.go_pool[traps::side_idx(enemy)] > 0
-                        && !g.is_fresh(p.side, (f, r))
-                        && traps::completing_vertex(&g.board, &g.go_stones, enemy, (f, r))
-                            .is_some()
-                } else {
-                    !traps::mines_on(&g.go_stones, enemy, (f, r)).is_empty()
-                };
+                // Угроза реальна, если мину можно замкнуть (угол не в толпе
+                // и не на стартовом поле) и фигура уже выходила со старта.
+                let threat = g.go_pool[traps::side_idx(enemy)] > 0
+                    && !g.is_fresh(p.side, (f, r))
+                    && traps::completing_vertex(&g.board, &g.go_stones, enemy, (f, r))
+                        .is_some();
                 if threat {
                     let c = layout.square_rect((f, r)).center();
                     let t = 0.5 + 0.5 * (self.time * 3.6).sin();
-                    let col = if g.traps_active() {
-                        Color32::from_rgb(255, 196, 92)
-                    } else {
-                        Color32::from_rgb(255, 122, 96)
-                    };
+                    let col = Color32::from_rgb(255, 196, 92);
                     painter.circle_stroke(
                         c,
                         cell * 0.44,
@@ -13082,6 +13119,82 @@ fn lerp_pos(a: Pos2, b: Pos2, t: f32) -> Pos2 {
     Pos2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
 }
 
+/// Контур заминированной клетки («зона»): тонкая рамка цвета владельца,
+/// только контур — без заливки фона. Белый — со слабой тёмной подложкой,
+/// чтобы читался на светлой клетке; чёрный — тёмный, как чёрные камни.
+/// `a` — прозрачность: контур проявляется, пока камни пары тают (zone_anim).
+fn paint_zone_outline(painter: &egui::Painter, rect: Rect, white: bool, a: f32) {
+    let a = a.clamp(0.0, 1.0);
+    if a <= 0.01 {
+        return;
+    }
+    let radius = rect.width() * 0.085;
+    if white {
+        painter.rect_stroke(
+            rect,
+            radius,
+            Stroke::new(3.6_f32, alpha(Color32::from_rgb(30, 34, 52), 0.32 * a)),
+            egui::StrokeKind::Inside,
+        );
+        painter.rect_stroke(
+            rect.shrink(1.0),
+            (radius - 1.0).max(0.0),
+            Stroke::new(1.9_f32, alpha(Color32::from_rgb(250, 245, 232), 0.96 * a)),
+            egui::StrokeKind::Inside,
+        );
+    } else {
+        painter.rect_stroke(
+            rect,
+            radius,
+            Stroke::new(2.2_f32, alpha(Color32::from_rgb(26, 22, 40), 0.92 * a)),
+            egui::StrokeKind::Inside,
+        );
+    }
+}
+
+/// Маленький камень «Ловушек» на пересечении: `a` — прозрачность (медленно
+/// тает, когда пара камней превращается в контур зоны).
+fn paint_go_stone(painter: &egui::Painter, c: Pos2, side: Side, cell: f32, a: f32) {
+    let a = a.clamp(0.0, 1.0);
+    if a <= 0.01 {
+        return;
+    }
+    let rr = cell * 0.16;
+    painter.circle_filled(
+        c + Vec2::new(0.0, rr * 0.35),
+        rr * 1.05,
+        Color32::from_black_alpha((64.0 * a).round() as u8),
+    );
+    match side {
+        Side::White => {
+            painter.circle_filled(c, rr, alpha(Color32::from_rgb(242, 236, 224), a));
+            painter.circle_stroke(
+                c,
+                rr,
+                Stroke::new(1.2_f32, alpha(Color32::from_rgb(50, 44, 58), a)),
+            );
+            painter.circle_filled(
+                c + Vec2::new(-rr * 0.30, -rr * 0.30),
+                rr * 0.34,
+                alpha(Color32::WHITE, 0.55 * a),
+            );
+        }
+        Side::Black => {
+            painter.circle_filled(c, rr, alpha(Color32::from_rgb(38, 34, 50), a));
+            painter.circle_stroke(
+                c,
+                rr,
+                Stroke::new(1.2_f32, alpha(Color32::from_rgb(206, 198, 212), a)),
+            );
+            painter.circle_filled(
+                c + Vec2::new(-rr * 0.30, -rr * 0.30),
+                rr * 0.30,
+                alpha(Color32::WHITE, 0.16 * a),
+            );
+        }
+    }
+}
+
 /// Пунктирная рамка по периметру прямоугольника — «план» хода компьютера.
 ///
 /// Сейчас не вызывается: штрихи предпросмотра убрали по просьбе — они
@@ -13638,6 +13751,10 @@ fn anim_segment_from(history: &[game::MoveRecord], last_move: (Square, Square)) 
 
 /// Демо-позиции для скриншотов и ручной проверки.
 fn apply_demo(game: &mut Game, demo: Option<&str>) {
+    // Демо-позиции статичны: уже стоящие мины — сразу зоны, без анимации.
+    game.zone_anim = 1.0;
+    game.zone_anim_cells = 0;
+    game.zone_anim_stones = [0, 0];
     match demo {
         Some("checkers") => {
             game.phase = Phase::Checkers;
@@ -13653,10 +13770,10 @@ fn apply_demo(game: &mut Game, demo: Option<&str>) {
             game.log.push("демо: шашечная фаза".into());
         }
         Some("traps") => {
-            // «Ловушки» (демо-позиция): белый камень на углу d5 (полумина — угроза
-            // чёрной шашке), белый камень на углу f6 (угроза коню), чёрная
-            // мина на пустой клетке e4, чёрный камень на углу c7 (угроза
-            // белой шашке) и камни в руке у обеих сторон.
+            // «Ловушки» (демо-позиция): белая мина на c4 (контур, камни
+            // растворились) и белый камень на углу f6 (угроза коню), чёрная
+            // мина на пустой клетке e4 (контур) и чёрный камень на углу c7
+            // (угроза белой шашке) и камни в руке у обеих сторон.
             game.nature = Nature::Hybrid;
             game.phase = Phase::Checkers;
             game.go_traps = true;
@@ -13674,17 +13791,18 @@ fn apply_demo(game: &mut Game, demo: Option<&str>) {
             game.board[4][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d5
             game.board[5][5] = Some(Piece::new(Side::Black, Kind::Knight)); // f6
             let v = |i: usize, j: usize| 1u64 << crate::traps::vertex(i, j).unwrap();
-            // Белые камни: (3,4) — угол d5; (6,6) — угол f6.
-            game.go_stones[0] = v(3, 4) | v(6, 6);
+            // Белые: (2,3)+(3,4) — мина на c4 (её камни не видны — контур);
+            // (6,6) — угол f6 (угроза коню).
+            game.go_stones[0] = v(2, 3) | v(3, 4) | v(6, 6);
             // Чёрные: (4,3)+(5,4) — мина на e4; (2,7) — угол c7.
             game.go_stones[1] = v(4, 3) | v(5, 4) | v(2, 7);
-            // Счёт камней сходится с доской: белые потратили 2 камня (оба на
-            // доске), чёрные — 3 (мина e4 и угол c7); в руке у них 2 и 3.
+            // Счёт камней сходится с доской: белые потратили 3 камня (мина c4
+            // и угол f6), чёрные — 3 (мина e4 и угол c7); в руке у них 1 и 3.
             // Получено за срубленные: белые — 4 (пешка, пешка, дамка; ещё
             // одна пешка снята миной и камней не дала), чёрные — 6 (пешка,
             // пешка, конь, слон).
-            game.go_pool = [2, 3];
-            game.go_spent = [2, 3];
+            game.go_pool = [1, 3];
+            game.go_spent = [3, 3];
             game.go_caught = [0, 1]; // мина чёрных поймала белую пешку
             game.captured_by_white = 4; // срублено белыми (чёрные фигуры)
             game.captured_by_black = 4; // срублено чёрными (белые фигуры)
@@ -14485,7 +14603,7 @@ mod tests {
             let on_board = g.go_stones[traps::side_idx(side)].count_ones();
             assert_eq!(spent(side), on_board, "потраченные камни — на доске");
         }
-        assert_eq!(held(Side::White), 2);
+        assert_eq!(held(Side::White), 1);
         assert_eq!(held(Side::Black), 3);
         let mine_notes = g.capture_log.iter().filter(|n| n.mine).count();
         assert_eq!(mine_notes, 1, "одна фигура снята миной — камней не дала");
@@ -14558,9 +14676,9 @@ mod tests {
         g.capture_log.clear();
         apply_demo(&mut g, Some("traps"));
         assert!(g.go_traps && g.nature == Nature::Hybrid, "ловушки снова включены");
-        assert_eq!(g.go_stones[0].count_ones(), 2, "белые камни на доске");
+        assert_eq!(g.go_stones[0].count_ones(), 3, "белые камни на доске");
         assert_eq!(g.go_stones[1].count_ones(), 3, "чёрные камни на доске");
-        assert_eq!(g.go_pool, [2, 3], "камни в руке");
+        assert_eq!(g.go_pool, [1, 3], "камни в руке");
         assert_eq!(g.capture_log.len(), 8, "журнал снятий на месте");
         assert_eq!(g.captured_by_white, 4);
         assert_eq!(g.captured_by_black, 4);

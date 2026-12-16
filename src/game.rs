@@ -31,6 +31,9 @@ use crate::traps;
 // превращается в ожидание.
 pub const TRANS_SECS: f32 = 1.7;
 pub const MOVE_ANIM_SECS: f32 = 0.50;
+/// «Камни → контур зоны»: сколько секунд камни пары медленно тают, а контур
+/// клетки проявляется после постановки, замкнувшей мину.
+pub const ZONE_MORPH_SECS: f32 = 1.20;
 pub const MIN_PHASE: f32 = 5.0;
 pub const MAX_PHASE: f32 = 60.0;
 pub const MIN_AUTO_SECS: f32 = 10.0;
@@ -410,6 +413,14 @@ pub struct Game {
     pub flip_anim: f32,
     /// С какого места `capture_log` начинаются жертвы этой вспышки.
     pub flip_anim_from: usize,
+    /// Анимация «камни → контур зоны» после постановки, замкнувшей мину:
+    /// 0 — только что замкнули, 1 — закончена (или не идёт).
+    pub zone_anim: f32,
+    /// Клетки (ряд * 8 + файл), где только что замкнули мину: их контур
+    /// проявляется, а камни новых пар тают.
+    pub zone_anim_cells: u64,
+    /// Камни (маска по точкам, [белые, чёрные]), которые тают в этой анимации.
+    pub zone_anim_stones: [u64; 2],
     pub log: Vec<String>,
     /// Структурированная история полуходов для файла лога.
     pub history: Vec<MoveRecord>,
@@ -570,6 +581,9 @@ impl Game {
             move_anim_secs: MOVE_ANIM_SECS,
             flip_anim: 1.0,
             flip_anim_from: 0,
+            zone_anim: 1.0,
+            zone_anim_cells: 0,
+            zone_anim_stones: [0, 0],
             log: Vec::new(),
             history: Vec::new(),
             capture_log: Vec::new(),
@@ -1160,6 +1174,7 @@ impl Game {
             return false;
         }
         let idx = traps::side_idx(me);
+        let stones_before = self.go_stones;
         self.go_pool[idx] -= 1;
         self.go_stones[idx] |= 1u64 << v;
         self.move_anim = 0.0;
@@ -1181,6 +1196,29 @@ impl Game {
                 ply: self.history.len() + 1,
                 sq: *cell,
             });
+        }
+        // Мины, которые только что замкнулись и не сработали (жертвы нет):
+        // их камни медленно тают, а на клетках проявляются контуры зон
+        // (`zone_anim`). Сработавшая мина камней не оставляет — зоны нет.
+        let mut new_zones: u64 = 0;
+        let mut new_stones: [u64; 2] = [0, 0];
+        for (f, r) in traps::vertex_cells(v) {
+            if !traps::mines_on(&stones_before, me, (f, r)).is_empty() {
+                continue; // такая мина уже была до этого камня
+            }
+            let pairs = traps::mines_on(&self.go_stones, me, (f, r));
+            if pairs.is_empty() {
+                continue; // мина сработала и камни ушли вместе с жертвой
+            }
+            new_zones |= 1u64 << (r * 8 + f);
+            for pair in pairs {
+                new_stones[idx] |= (1u64 << pair[0]) | (1u64 << pair[1]);
+            }
+        }
+        if new_zones != 0 {
+            self.zone_anim = 0.0;
+            self.zone_anim_cells = new_zones;
+            self.zone_anim_stones = new_stones;
         }
         let mut captured_info: Option<(Side, Kind)> = None;
         if let Some((_, p)) = killed.first() {
@@ -1607,6 +1645,9 @@ impl Game {
         self.capture_log.clear();
         self.flip_anim = 1.0;
         self.flip_anim_from = 0;
+        self.zone_anim = 1.0;
+        self.zone_anim_cells = 0;
+        self.zone_anim_stones = [0, 0];
         self.pending.clear();
     }
 
@@ -2293,6 +2334,13 @@ impl Game {
             self.flip_anim =
                 (self.flip_anim + dt / self.move_anim_secs.max(0.03)).min(1.0);
         }
+        if self.zone_anim < 1.0 {
+            self.zone_anim = (self.zone_anim + dt / ZONE_MORPH_SECS).min(1.0);
+            if self.zone_anim >= 1.0 {
+                self.zone_anim_cells = 0;
+                self.zone_anim_stones = [0, 0];
+            }
+        }
         if let Some((_, t)) = self.crowned_flash {
             let t = t - dt * 1.6;
             self.crowned_flash = if t > 0.0 {
@@ -2960,6 +3008,9 @@ impl Game {
         self.capture_log.clear();
         self.flip_anim = 1.0;
         self.flip_anim_from = 0;
+        self.zone_anim = 1.0;
+        self.zone_anim_cells = 0;
+        self.zone_anim_stones = [0, 0];
         self.anim = 0.0;
         self.move_anim = 1.0;
         self.crowned_flash = None;
@@ -5406,6 +5457,64 @@ mod tests {
         assert!(g.board[3][3].is_none(), "d4 поймана второй диагональю");
         assert_eq!(g.go_pool, [0, 0], "второй камень потрачен");
         assert_eq!(g.go_caught, [1, 0]);
+    }
+
+    /// Замкнутая мина без жертвы запускает «камни → контур зоны»: клетка
+    /// запоминается, камни пары — в `zone_anim_stones`, а по `tick` анимация
+    /// доходит до конца и обнуляется. Мина, сработавшая сразу, зоны не оставляет.
+    #[test]
+    fn stone_mine_completion_starts_zone_morph() {
+        let mut g = traps_game();
+        g.go_pool = [2, 0];
+        g.apply(stone_move(&g, 4, 3));
+        assert_eq!(
+            (g.zone_anim, g.zone_anim_cells),
+            (1.0, 0),
+            "полумина — ещё не зона"
+        );
+        g.turn = Side::White;
+        g.apply(stone_move(&g, 3, 4));
+        let cell_bit = 1u64 << (3 * 8 + 3); // d4
+        assert_eq!(g.zone_anim, 0.0, "замкнутая мина запускает анимацию");
+        assert_eq!(g.zone_anim_cells, cell_bit, "зона — клетка d4");
+        let pair = (1u64 << trap_v(4, 3)) | (1u64 << trap_v(3, 4));
+        assert_eq!(g.zone_anim_stones, [pair, 0], "тают камни новой пары");
+        assert!(
+            !traps::mines_on(&g.go_stones, Side::White, (3, 3)).is_empty(),
+            "мина на d4 осталась в логике"
+        );
+        for _ in 0..3 {
+            g.tick(0.1);
+        }
+        assert!(
+            g.zone_anim > 0.0 && g.zone_anim < 1.0,
+            "анимация идёт: {}",
+            g.zone_anim
+        );
+        for _ in 0..20 {
+            g.tick(0.1);
+        }
+        assert_eq!(g.zone_anim, 1.0, "анимация дошла до конца");
+        assert_eq!(
+            (g.zone_anim_cells, g.zone_anim_stones),
+            (0, [0, 0]),
+            "состояние анимации очищено"
+        );
+
+        // Мина с жертвой (чёрная пешка на d4): камни ушли вместе с фигурой —
+        // зоны не остаётся, анимация не запускается.
+        let mut h = traps_game();
+        h.go_pool = [2, 0];
+        h.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4
+        h.apply(stone_move(&h, 4, 3));
+        h.turn = Side::White;
+        h.apply(stone_move(&h, 3, 4));
+        assert!(h.board[3][3].is_none(), "жертва снята");
+        assert_eq!(
+            (h.zone_anim, h.zone_anim_cells),
+            (1.0, 0),
+            "сработавшая мина зоны не оставляет"
+        );
     }
 
     /// Стартовое поле противника защищено: белые не ставят камни в рядах

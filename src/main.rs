@@ -4751,21 +4751,27 @@ impl App {
             )
         };
         // 1) Мины: полная пара своих камней на диагонали клетки — тонкая
-        // линия между ними; видно, какие клетки заминированы.
-        for (f, r) in traps::trappable_cells() {
-            for pair in traps::mines_on(&g.go_stones, Side::White, (f, r)) {
-                painter.line_segment(
-                    [vpos(pair[0]), vpos(pair[1])],
-                    Stroke::new(1.6_f32, alpha(Color32::from_rgb(246, 240, 228), 0.50)),
-                );
-            }
-            for pair in traps::mines_on(&g.go_stones, Side::Black, (f, r)) {
-                painter.line_segment(
-                    [vpos(pair[0]), vpos(pair[1])],
-                    Stroke::new(1.6_f32, alpha(Color32::from_rgb(38, 34, 52), 0.60)),
-                );
+        // линия между ними; видно, какие клетки заминированы. Только в
+        // шашечной фазе: в шахматной камни спят — остаются только сами камни.
+        if g.traps_active() {
+            // 1) Мины: полная пара своих камней на диагонали клетки — тонкая
+            // линия между ними; видно, какие клетки заминированы.
+            for (f, r) in traps::trappable_cells() {
+                for pair in traps::mines_on(&g.go_stones, Side::White, (f, r)) {
+                    painter.line_segment(
+                        [vpos(pair[0]), vpos(pair[1])],
+                        Stroke::new(1.6_f32, alpha(Color32::from_rgb(246, 240, 228), 0.50)),
+                    );
+                }
+                for pair in traps::mines_on(&g.go_stones, Side::Black, (f, r)) {
+                    painter.line_segment(
+                        [vpos(pair[0]), vpos(pair[1])],
+                        Stroke::new(1.6_f32, alpha(Color32::from_rgb(38, 34, 52), 0.60)),
+                    );
+                }
             }
         }
+
         // 2) Камни — маленькие шашки по цвету: белые и чёрные.
         for v in 0..traps::VERTICES {
             let Some(side) = traps::stone_owner(&g.go_stones, v) else {
@@ -4802,6 +4808,12 @@ impl App {
                     );
                 }
             }
+        }
+        // В шахматной фазе камни спят: на поле остаются только сами камни —
+        // без линий мин, колец угроз и последнего хода-камня, без точек
+        // постановки. Вся «ловушечная» графика — только в шашечной фазе.
+        if !g.traps_active() {
+            return;
         }
         // 2b) Последний ход-камень: мягкое кольцо на точке, куда его поставили.
         // У камня нет клетки «откуда/куда» — клетку не подсвечиваем. Если
@@ -5973,7 +5985,9 @@ impl App {
         };
         let pal = Palette::for_phase(src.phase);
         let checkers = src.phase == Phase::Checkers;
-        let traps_on = src.go_traps && src.nature == Nature::Hybrid;
+        // Значки камней у срубленных — только в шашечной фазе (в шахматной
+        // камни спят: в панели и у срубленных их нет, на поле — только камни).
+        let traps_on = src.go_traps && src.nature == Nature::Hybrid && src.phase == Phase::Checkers;
         // Такой же размер, как фигуры на доске; если места мало — уменьшаем.
         let board_size = layout.cell * 1.08;
         let frame = layout.frame;
@@ -6010,9 +6024,10 @@ impl App {
     /// Срубленные фигуры одной стороны вдоль края доски.
     ///
     /// Ряд выравнивается к нужному краю и центрируется по вертикали: список
-    /// не должен «прилипать» к верху, даже если фигур мало. Если включены
-    /// «Ловушки», у каждой фигуры — значок камней: 1–2 камешка за обычное
-    /// взятие или перечёркнутый камешек за снятую миной (камней не дала).
+    /// не должен «прилипать» к верху, даже если фигур мало. В шашечной фазе
+    /// «Ловушек» у каждой фигуры — значок камней: 1–2 камешка за обычное
+    /// взятие или перечёркнутый камешек за снятую миной (камней не дала);
+    /// в шахматной фазе значков нет (камни спят).
     #[allow(clippy::too_many_arguments)]
     fn paint_capture_side(
         &self,

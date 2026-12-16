@@ -225,10 +225,11 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   threat evaluation turn on. The quiet search beyond the horizon only looks at
   captures.
 - **In the interface:** stones are small white and black tokens on the
-  intersections, a mine is a line between its stones, an amber ring marks a
-  threatened piece (the opponent has a stone in hand), a reddish ring marks a
-  complete mine under a piece in the chess phase, and dots show where a stone
-  can be placed.
+  intersections. In the checkers phase: a mine is a line between its stones,
+  an amber ring marks a threatened piece (the opponent has a stone in hand),
+  and dots show where a stone can be placed. In the chess phase the stones
+  sleep — the board shows **only the stones themselves**, with no mine lines,
+  rings or dots.
 - **How many stones and where from.** The panel has a "STONES" block: for each
   side "in hand" (how many can be spent; they can only be spent in the
   checkers phase and when no capture is forced), "earned" (the weight of all
@@ -236,12 +237,13 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   the king and a piece taken by a mine — 0) and "spent" (placed and fired
   stones); earned = in hand + spent. The block is shown in the checkers phase
   only: in chess the stones sleep, so the panel has no block and only the
-  stones and mines themselves remain on the board.
+  stones themselves remain on the board (no mine lines, rings or dots).
   Next to each captured piece by the board
   there is a badge: 1–2 gems (how many stones it gave **its owner**) or a
   crossed coin — the piece was taken by a mine and gave no stones. The badge
-  sits in the middle of the piece's bottom edge: on a dark capsule in the
-  checkers phase, and gems only (no capsule) in the chess phase. A checker
+  sits in the middle of the piece's bottom edge and is shown in the checkers
+  phase only (on a dark capsule); in the chess phase there are no badges at
+  all — the stones sleep and only the stones themselves stay on the board. A checker
   king and a crowned pawn give 2 stones (a crown in checkers; in chess a
   crowned pawn looks like a pawn but has two gems). Pieces taken by a mine
   (and the victims of mines that fire on the phase flip) fade exactly like

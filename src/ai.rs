@@ -21,6 +21,7 @@
 //! в negamax такой ход не уменьшает глубину и не переворачивает знак.
 
 use crate::game::{Board, Game, Kind, Move, Phase, Side, Square, Status};
+use std::time::{Duration, Instant};
 
 /// Уровни сложности ИИ.
 ///
@@ -105,7 +106,53 @@ struct Clock {
     root: Side,
 }
 
-/// Лучший ход для стороны, которая сейчас ходит.
+/// Что поиск знает о позиции корня на весь перебор.
+#[derive(Clone, Copy)]
+struct Ctx {
+    clock: Clock,
+    /// Считать ли камни в переборе. Пока камней нет ни в руке, ни на доске,
+    /// поиск не ставит их и не оценивает угрозы: «думать о камнях» начинаем,
+    /// когда они действительно появились, а не с первого хода партии.
+    stones: bool,
+    /// Срок поиска (итеративное углубление); None — полный перебор.
+    deadline: Option<Instant>,
+}
+
+fn deadline_passed(deadline: Option<Instant>) -> bool {
+    match deadline {
+        Some(d) => Instant::now() >= d,
+        None => false,
+    }
+}
+
+/// Нужно ли перебору думать о камнях: они уже есть в руке или на доске.
+///
+/// В шахматной фазе камни спят, но пул и мины переходят в шашки внутри
+/// варианта, поэтому решает не фаза, а наличие камней у сторон. Свежесрубленная
+/// фигура в варианте даст камень только в реальной партии — в переборе этот
+/// камень не «предзаказывается»: пока его нет, камни не считаются.
+fn stones_in_search(g: &Game) -> bool {
+    g.traps_enabled()
+        && (g.go_pool[0] > 0
+            || g.go_pool[1] > 0
+            || g.go_stones[0] != 0
+            || g.go_stones[1] != 0)
+}
+
+/// Сколько времени даётся на ход в игре: итеративное углубление прерывается
+/// по этому сроку, и ход не затягивается на десятки секунд в шашках, где
+/// тихих ходов много. Полный перебор без срока (`best_move`) остаётся для
+/// тестов и турнира ИИ — там результат детерминирован и не зависит от
+/// скорости машины.
+pub fn time_budget(difficulty: Difficulty) -> Duration {
+    match difficulty {
+        Difficulty::Easy => Duration::from_millis(0),
+        Difficulty::Medium => Duration::from_millis(750),
+        Difficulty::Hard => Duration::from_millis(1600),
+    }
+}
+
+/// Лучший ход для стороны, которая сейчас ходит (полный перебор без срока).
 ///
 /// Порядок работы:
 /// 1. Отбрасываются ходы, после которых свой король в шашках остаётся
@@ -122,10 +169,41 @@ struct Clock {
 ///
 /// Одинаковые по оценке ходы иногда заменяются (шанс 1 из 3): иначе ИИ
 /// играл бы одну и ту же партию от одного и того же сида без вариативности.
+///
+/// Это полный перебор: в шашечной фазе с 30–60 тихими ходами он может идти
+/// секунды, поэтому в игре зовётся `best_move_budgeted` (срок + итеративное
+/// углубление). Здесь же — эталон для тестов и турнира ИИ.
 pub fn best_move(g: &Game, difficulty: Difficulty, seed: &mut u64) -> Option<Move> {
-    let all_moves = ai_moves(g);
+    best_move_impl(g, difficulty, seed, None).0
+}
+
+/// Лучший ход с ограничением времени: итеративное углубление от глубины 1
+/// до целевой; если срок вышел — берётся лучший ход последней доигранной
+/// глубины. Так ход компьютера в игре не затягивается: в шашечной фазе с
+/// 30–60 ходами полный перебор глубины 5 занимал 5–30 секунд, а со сроком
+/// 0.75–1.6 с ход укладывается в ~2 секунды вместе с паузой перед ходом.
+pub fn best_move_budgeted(
+    g: &Game,
+    difficulty: Difficulty,
+    seed: &mut u64,
+    budget: Duration,
+) -> Option<Move> {
+    best_move_impl(g, difficulty, seed, Some(Instant::now() + budget)).0
+}
+
+/// Общая часть: `deadline == None` — ровно прежний полный перебор (тот же
+/// порядок ходов, тот же жребий, те же результаты); `Some` — итеративное
+/// углубление со сроком. Возвращает ход и достигнутую глубину.
+fn best_move_impl(
+    g: &Game,
+    difficulty: Difficulty,
+    seed: &mut u64,
+    deadline: Option<Instant>,
+) -> (Option<Move>, u8) {
+    let stones = stones_in_search(g);
+    let all_moves = ai_moves_in(g, stones);
     if all_moves.is_empty() {
-        return None;
+        return (None, 0);
     }
     // В шашках король — король: не разрешаем ИИ добровольно ставить его
     // под удар, если есть хотя бы один безопасный ход.
@@ -139,7 +217,7 @@ pub fn best_move(g: &Game, difficulty: Difficulty, seed: &mut u64) -> Option<Mov
     let moves = if safe.is_empty() { all_moves } else { safe };
     if difficulty == Difficulty::Easy && moves.len() > 1 {
         let i = (next_rand(seed) as usize) % moves.len();
-        return Some(moves[i]);
+        return (Some(moves[i]), 0);
     }
 
     // В шашечной фазе ветвление меньше — смотрим на полуход глубже, иначе
@@ -159,31 +237,104 @@ pub fn best_move(g: &Game, difficulty: Difficulty, seed: &mut u64) -> Option<Mov
         hold: g.phase_hold,
         root: g.turn,
     };
-    let mut best = moves[0];
-    let mut best_score = -INF;
-    let mut alpha = -INF;
-    for mv in order(g, moves) {
-        let mut child = g.clone();
-        child.trim_for_search();
-        apply_auto(&mut child, mv);
-        finish_after_move(&mut child, clock);
-        child.trim_for_search();
-        // Серия взятий: ход остался у того же игрока. Знак не переворачиваем,
-        // иначе цепочка соперника выглядит как наш выигрыш.
-        let score = if child.turn == g.turn {
-            negamax(&child, depth, -INF, INF, 1, clock)
-        } else {
-            -negamax(&child, depth.saturating_sub(1), -INF, -alpha, 1, clock)
-        };
-        if score > best_score + 0.001 {
-            best_score = score;
-            best = mv;
-            alpha = alpha.max(score);
-        } else if (score - best_score).abs() <= 0.001 && next_rand(seed) % 3 == 0 {
-            best = mv;
+    let ctx = Ctx {
+        clock,
+        stones,
+        deadline,
+    };
+    let ordered = order(g, moves);
+
+    if deadline.is_none() {
+        // Полный перебор: порядок и жребий — как раньше (на нём стоят тесты
+        // и турнир ИИ, поэтому он не меняется).
+        let mut best = ordered[0];
+        let mut best_score = -INF;
+        let mut alpha = -INF;
+        for mv in ordered {
+            let mut child = g.clone();
+            child.trim_for_search();
+            apply_auto(&mut child, mv);
+            finish_after_move(&mut child, ctx.clock);
+            child.trim_for_search();
+            // Серия взятий: ход остался у того же игрока. Знак не переворачиваем,
+            // иначе цепочка соперника выглядит как наш выигрыш.
+            let score = if child.turn == g.turn {
+                negamax(&child, depth, -INF, INF, 1, ctx).unwrap_or(-INF)
+            } else {
+                -negamax(&child, depth.saturating_sub(1), -INF, -alpha, 1, ctx).unwrap_or(-INF)
+            };
+            if score > best_score + 0.001 {
+                best_score = score;
+                best = mv;
+                alpha = alpha.max(score);
+            } else if (score - best_score).abs() <= 0.001 && next_rand(seed) % 3 == 0 {
+                best = mv;
+            }
         }
+        return (Some(best), depth);
     }
-    Some(best)
+
+    // Итеративное углубление: глубина 1, 2, … до целевой, пока не вышел срок.
+    // На следующей глубине лучший ход предыдущей идёт первым, остальные
+    // сохраняют статический порядок (взятия впереди). В шашках это ускоряет
+    // поиск в разы (тихий ход, оказавшийся лучшим, сразу поднимает альфу),
+    // а в шахматах не хуже статического: взятия всё равно идут следом.
+    let mut best = ordered[0];
+    let mut best_depth = 0u8;
+    let mut root_order = ordered;
+    for d in 1..=depth {
+        if deadline_passed(deadline) {
+            break;
+        }
+        let mut alpha = -INF;
+        let mut iter_best = root_order[0];
+        let mut iter_score = -INF;
+        let mut aborted = false;
+        for mv in root_order.iter().copied() {
+            let mut child = g.clone();
+            child.trim_for_search();
+            apply_auto(&mut child, mv);
+            finish_after_move(&mut child, ctx.clock);
+            child.trim_for_search();
+            let res = if child.turn == g.turn {
+                negamax(&child, d, -INF, INF, 1, ctx)
+            } else {
+                // Оценка ребёнка — со стороны соперника, знак переворачиваем.
+                negamax(&child, d.saturating_sub(1), -INF, -alpha, 1, ctx).map(|s| -s)
+            };
+            let Some(score) = res else {
+                aborted = true;
+                break;
+            };
+            if score > iter_score + 0.001 {
+                iter_score = score;
+                iter_best = mv;
+                alpha = alpha.max(score);
+            } else if (score - iter_score).abs() <= 0.001 && next_rand(seed) % 3 == 0 {
+                iter_best = mv;
+            }
+            if deadline_passed(deadline) {
+                aborted = true;
+                break;
+            }
+        }
+        if aborted {
+            break;
+        }
+        best = iter_best;
+        best_depth = d;
+        // Лучший ход — первым, остальные — в статическом порядке.
+        let key = |m: &Move| (m.from, m.to, m.captured);
+        let mut next: Vec<Move> = Vec::with_capacity(root_order.len());
+        next.push(best);
+        for m in &root_order {
+            if key(m) != key(&best) {
+                next.push(*m);
+            }
+        }
+        root_order = next;
+    }
+    (Some(best), best_depth)
 }
 
 /// Оценка со стороны того, кто ходит: чем больше, тем лучше для него.
@@ -196,17 +347,21 @@ pub fn best_move(g: &Game, difficulty: Difficulty, seed: &mut u64) -> Option<Mov
 /// Терминальные состояния проверяются до глубины: мат ценится почти
 /// бесконечно, ничья — ровно ноль. Из мата вычитается `ply`, поэтому
 /// быстрая победа предпочтительнее медленной.
-fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8, clock: Clock) -> f32 {
+fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8, ctx: Ctx) -> Option<f32> {
+    // Срок вышел — узел не доигрываем: итерация отбрасывается целиком.
+    if deadline_passed(ctx.deadline) {
+        return None;
+    }
     match &g.status {
         Status::Win { side, .. } => {
-            return if *side == g.turn {
+            return Some(if *side == g.turn {
                 MATE - ply as f32
             } else {
                 -MATE + ply as f32
-            };
+            });
         }
         // Ничья одинаково ничейна для обеих сторон.
-        Status::Draw { .. } => return 0.0,
+        Status::Draw { .. } => return Some(0.0),
         _ => {}
     }
     if depth == 0 {
@@ -214,11 +369,11 @@ fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8, clock: Clock
         // можно бить, — значит «не видеть» серию. Особенно больно это в шашках,
         // где цепочка доходит до короля. Доигрываем только взятия, не больше
         // трёх полуходов, чтобы время оставалось разумным.
-        return quiesce(g, alpha, beta, 3, clock);
+        return quiesce(g, alpha, beta, 3, ctx);
     }
-    let moves = ai_moves(g);
+    let moves = ai_moves_in(g, ctx.stones);
     if moves.is_empty() {
-        return eval_for_turn(g);
+        return Some(eval_for_turn(g, ctx.stones));
     }
 
     let mut best = -INF;
@@ -228,13 +383,14 @@ fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8, clock: Clock
         apply_auto(&mut child, mv);
         // Смена фаз доигрывается внутри перебора: и предсказуемая (по ходам),
         // и по часам — переворот не должен заставать врасплох.
-        finish_after_move(&mut child, clock);
+        finish_after_move(&mut child, ctx.clock);
         // Серия взятий идёт без смены стороны: глубина не тратится,
         // знак не меняется.
         let score = if child.turn == g.turn {
-            negamax(&child, depth, alpha, beta, ply + 1, clock)
+            negamax(&child, depth, alpha, beta, ply + 1, ctx)?
         } else {
-            -negamax(&child, depth - 1, -beta, -alpha, ply + 1, clock)
+            let s = negamax(&child, depth - 1, -beta, -alpha, ply + 1, ctx)?;
+            -s
         };
         if score > best {
             best = score;
@@ -246,7 +402,7 @@ fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8, clock: Clock
             break;
         }
     }
-    best
+    Some(best)
 }
 
 /// Доигрывает серию взятий за горизонтом поиска.
@@ -255,34 +411,38 @@ fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8, clock: Clock
 /// ветвление маленькое. Оценка берётся и по текущей позиции — если бить
 /// невыгодно, лучше просто остановиться. Сторона, продолжающая цепочку
 /// (серия не передаёт ход), сохраняет глубину `q`.
-fn quiesce(g: &Game, mut alpha: f32, beta: f32, q: u8, clock: Clock) -> f32 {
+fn quiesce(g: &Game, mut alpha: f32, beta: f32, q: u8, ctx: Ctx) -> Option<f32> {
+    if deadline_passed(ctx.deadline) {
+        return None;
+    }
     let stand = match &g.status {
         Status::Win { side, .. } => {
-            return if *side == g.turn { MATE } else { -MATE };
+            return Some(if *side == g.turn { MATE } else { -MATE });
         }
-        Status::Draw { .. } => return 0.0,
-        _ => eval_for_turn(g),
+        Status::Draw { .. } => return Some(0.0),
+        _ => eval_for_turn(g, ctx.stones),
     };
     if q == 0 {
-        return stand;
+        return Some(stand);
     }
-    let captures: Vec<Move> = ai_moves(g)
-        .into_iter()
-        .filter(|mv| mv.captured.is_some())
-        .collect();
+    // Только взятия и ровно они: в шашках тихих ходов в разы больше, и
+    // строить все ходы на каждом листе перебора, чтобы взять из них два-три
+    // взятия, было дорого (на старте шашек — заметная доля времени хода).
+    let captures = g.capture_moves();
     if captures.is_empty() {
-        return stand;
+        return Some(stand);
     }
     let mut best = stand;
     for mv in order(g, captures) {
         let mut child = g.clone();
         child.trim_for_search();
         apply_auto(&mut child, mv);
-        finish_after_move(&mut child, clock);
+        finish_after_move(&mut child, ctx.clock);
         let score = if child.turn == g.turn {
-            quiesce(&child, alpha, beta, q, clock)
+            quiesce(&child, alpha, beta, q, ctx)?
         } else {
-            -quiesce(&child, -beta, -alpha, q - 1, clock)
+            let s = quiesce(&child, -beta, -alpha, q - 1, ctx)?;
+            -s
         };
         if score > best {
             best = score;
@@ -294,7 +454,7 @@ fn quiesce(g: &Game, mut alpha: f32, beta: f32, q: u8, clock: Clock) -> f32 {
             break;
         }
     }
-    best
+    Some(best)
 }
 
 /// Применяет ход и, если пешка дошла до края, сразу выбирает ферзя.
@@ -366,13 +526,21 @@ fn tick_clock(g: &mut Game, clock: Clock) {
 }
 
 /// Оценка, развёрнутая к ходящей стороне: белым плюс, чёрным минус.
-fn eval_for_turn(g: &Game) -> f32 {
-    let white = eval_white(g);
+fn eval_for_turn(g: &Game, traps: bool) -> f32 {
+    let white = eval_white_in(g, traps);
     if g.turn == Side::White {
         white
     } else {
         -white
     }
+}
+
+/// Статическая оценка с точки зрения белых — как в игре (камни считаются,
+/// если включены). Тесты оценки зовут её напрямую; в игре оценка идёт через
+/// `eval_white_in(g, ctx.stones)`.
+#[cfg(test)]
+fn eval_white(g: &Game) -> f32 {
+    eval_white_in(g, true)
 }
 
 /// Статическая оценка позиции с точки зрения белых.
@@ -392,7 +560,7 @@ fn eval_for_turn(g: &Game) -> f32 {
 /// шашкой. Поэтому перед переворотом добавляется риск: чем ближе смена,
 /// тем дороже стоять королём в центре чужой половины. Близость считается
 /// и по ходам, и по остатку часов фазы (см. `king_risk_weight`).
-fn eval_white(g: &Game) -> f32 {
+fn eval_white_in(g: &Game, traps: bool) -> f32 {
     let mut chess = 0.0;
     let mut checkers = 0.0;
     for (r, row) in g.board.iter().enumerate() {
@@ -479,7 +647,9 @@ fn eval_white(g: &Game) -> f32 {
     // плюс белым. Недвинутые фигуры со старта миной не ловятся вовсе.
     // В шахматной фазе камни спят: считается только уже собранная мина под
     // фигурой — при перевороте она сработает.
-    if g.traps_enabled() {
+    // `traps == false` — в переборе камней ещё нет (см. `stones_in_search`):
+    // угрозы не считаем, чтобы не «думать о камнях» раньше времени.
+    if traps && g.traps_enabled() {
         let risk = if g.phase == Phase::Chess {
             king_risk_weight(g)
         } else {
@@ -782,10 +952,12 @@ fn move_leaves_kings_adjacent(g: &Game, mv: Move) -> bool {
 /// раньше и отрезать больше веток: при глубине 5 разница в скорости
 /// заметна на глаз.
 fn order(g: &Game, mut moves: Vec<Move>) -> Vec<Move> {
-    moves.sort_by(|a, b| {
-        let va = move_priority(g, *a);
-        let vb = move_priority(g, *b);
-        vb.partial_cmp(&va).unwrap_or(std::cmp::Ordering::Equal)
+    // Ключ считается один раз на ход: при 40–60 ходах в шашках это заметно
+    // дешевле, чем звать `move_priority` из компаратора. Стабильная
+    // сортировка сохраняет прежний порядок равных — на нём стоят тесты.
+    moves.sort_by_cached_key(|m| {
+        let p = move_priority(g, *m);
+        -((p * 1000.0).round() as i64)
     });
     moves
 }
@@ -811,13 +983,29 @@ fn move_priority(g: &Game, m: Move) -> f32 {
 /// десять — компромисс между широтой и временем.
 const TRAPS_STONE_BRANCH: usize = 10;
 
-/// Ходы для перебора. В «Ловушках го» постановки камней отбираются по
-/// смыслу, иначе 49 пустых пересечений раздувают ветвление: камень, который
-/// сразу ловит фигуру, создаёт реальную угрозу (полумину) фигуре противника
-/// или перекрывает реальную вражескую угрозу своей фигуре. Если осмысленных
+/// Ходы для перебора. В «Ловушках» постановки камней отбираются по смыслу,
+/// иначе 49 пустых пересечений раздувают ветвление: камень, который сразу
+/// ловит фигуру, создаёт реальную угрозу (полумину) фигуре противника или
+/// перекрывает реальную вражескую угрозу своей фигуре. Если осмысленных
 /// камней нет — ИИ их не ставит (тихий камень ради темпа не нужен).
+/// Все ходы с камнями, если они уже есть (для тестов и ручного бенча).
+#[cfg(test)]
 fn ai_moves(g: &Game) -> Vec<Move> {
-    let all = g.all_moves();
+    ai_moves_in(g, stones_in_search(g))
+}
+
+/// Ходы для перебора с учётом того, считать ли камни (`stones`).
+///
+/// Пока камней нет ни в руке, ни на доске, ни постановки, ни угрозы в
+/// переборе не рассматриваются — «думать о камнях» начинаем, когда они
+/// действительно появились (см. `stones_in_search`). Взятия и тихие ходы
+/// фигур — обычные ходы, они остаются всегда.
+fn ai_moves_in(g: &Game, stones: bool) -> Vec<Move> {
+    let mut all = g.all_moves();
+    if !stones {
+        all.retain(|m| m.from != m.to);
+        return all;
+    }
     if !g.traps_active() || !all.iter().any(|m| m.from == m.to) {
         return all;
     }
@@ -1155,18 +1343,24 @@ mod tests {
             Phase::Checkers => Difficulty::Medium.depth() + 2,
             _ => Difficulty::Medium.depth(),
         };
+        let ctx = Ctx {
+            clock,
+            stones: stones_in_search(g),
+            deadline: None,
+        };
         let mut out = Vec::new();
         let mut alpha = -INF;
-        for mv in order(g, g.all_moves()) {
+        for mv in order(g, ai_moves_in(g, ctx.stones)) {
             let mut child = g.clone();
             child.trim_for_search();
             apply_auto(&mut child, mv);
             finish_after_move(&mut child, clock);
             child.trim_for_search();
             let score = if child.turn == g.turn {
-                negamax(&child, depth, -INF, INF, 1, clock)
+                negamax(&child, depth, -INF, INF, 1, ctx).expect("полный перебор")
             } else {
-                -negamax(&child, depth.saturating_sub(1), -INF, -alpha, 1, clock)
+                -negamax(&child, depth.saturating_sub(1), -INF, -alpha, 1, ctx)
+                    .expect("полный перебор")
             };
             alpha = alpha.max(score);
             out.push((mv, score));
@@ -2057,3 +2251,265 @@ mod tests {
             assert!(ms < limit, "{name} слишком долго: {ms} ms");
         }
     }
+/// Диагностика скорости ИИ (запускать вручную, в обычный прогон не входит):
+/// `cargo test --release --offline bench_ai_speed -- --ignored --nocapture`
+///
+/// Секции: (1) полный перебор `best_move` против бюджетного (как в игре) на
+/// характерных позициях; (2) самопартия бюджетным поиском по правилам
+/// пользователя (сумерки по ходам 6/4, ловушки, бой не обязателен).
+#[cfg(test)]
+#[test]
+#[ignore]
+fn bench_ai_speed() {
+    use std::time::Instant;
+    fn setup(traps: bool, mc: bool) -> Game {
+        let mut g = Game::new(25.0);
+        g.nature = crate::game::Nature::Hybrid;
+        g.set_phase_len(Phase::Chess, 6);
+        g.set_phase_len(Phase::Checkers, 4);
+        g.mandatory_capture = mc;
+        g.go_traps = traps;
+        g
+    }
+    fn checker_start(traps: bool, mc: bool) -> Game {
+        let mut g = setup(traps, mc);
+        g.phase = Phase::Checkers;
+        g.plies_in_phase = 0;
+        g.phase_left = 25.0;
+        g.phase_total = 25.0;
+        g.turn = Side::White;
+        g
+    }
+    fn random_walk(mut g: Game, plies: usize) -> Game {
+        let mut seed = 0xC0FFEEu64;
+        for _ in 0..plies {
+            if g.is_over() {
+                break;
+            }
+            let moves = g.all_moves();
+            if moves.is_empty() {
+                break;
+            }
+            let mv = moves[(next_rand(&mut seed) as usize) % moves.len()];
+            g.apply(mv);
+            if g.pending_promotion.is_some() {
+                g.choose_promotion(Kind::Queen);
+            }
+            g.settle_twilight();
+            if g.pending_promotion.is_some() {
+                g.choose_promotion(Kind::Queen);
+            }
+        }
+        g
+    }
+    println!("== позиции: полный перебор vs бюджетный (в игре) ==");
+    for (label, g) in [
+        ("шашки: старт (полная доска)", checker_start(true, false)),
+        ("шашки: мидгейм, пул 2/0", random_walk(checker_start(true, false), 22)),
+        ("шахматы: старт", setup(true, false)),
+        ("шахматы: мидгейм, камни на доске", random_walk(checker_start(true, true), 28)),
+    ] {
+        for diff in [Difficulty::Medium, Difficulty::Hard] {
+            let target = match (diff, g.phase) {
+                (Difficulty::Medium, Phase::Checkers) => 5,
+                (_, Phase::Checkers) => 5,
+                _ => diff.depth(),
+            };
+            let mut s1 = 0x9E37_79B9u64;
+            let t1 = Instant::now();
+            let full = best_move(&g, diff, &mut s1);
+            let full_ms = t1.elapsed().as_millis();
+            let budget = time_budget(diff);
+            let mut s2 = 0x9E37_79B9u64;
+            let t2 = Instant::now();
+            let (mv, d) = best_move_impl(&g, diff, &mut s2, Some(Instant::now() + budget));
+            let ms = t2.elapsed().as_millis();
+            println!(
+                "  {label}: {diff:?} ходов={} камни_в_поиске={} | бюджет {} мс -> {ms} мс, глубина {d}/{target}, ход {:?} | полный: {full_ms} мс, ход {:?}",
+                g.all_moves().len(),
+                stones_in_search(&g),
+                budget.as_millis(),
+                mv.map(|m| (m.from, m.to, m.captured)),
+                full.map(|m| (m.from, m.to, m.captured)),
+            );
+        }
+    }
+    for (name, diff, mc) in [
+        ("Hard, бой не обязателен (как у пользователя)", Difficulty::Hard, false),
+        ("Medium, бой не обязателен", Difficulty::Medium, false),
+    ] {
+        let mut g = setup(true, mc);
+        let mut seed = 0x1234_5678_9ABC_DEF0u64;
+        let mut times: Vec<(usize, Phase, u128, u8)> = Vec::new();
+        for ply in 0..40 {
+            if g.is_over() || g.all_moves().is_empty() {
+                break;
+            }
+            let ph = g.phase;
+            let budget = time_budget(diff);
+            let t = Instant::now();
+            let (mv, d) =
+                best_move_impl(&g, diff, &mut seed, Some(Instant::now() + budget));
+            let ms = t.elapsed().as_millis();
+            times.push((ply, ph, ms, d));
+            let Some(mv) = mv else { break };
+            g.apply(mv);
+            if g.pending_promotion.is_some() {
+                g.choose_promotion(Kind::Queen);
+            }
+            g.settle_twilight();
+            if g.pending_promotion.is_some() {
+                g.choose_promotion(Kind::Queen);
+            }
+        }
+        let total: u128 = times.iter().map(|r| r.2).sum();
+        let mx = times.iter().map(|r| r.2).max().unwrap_or(0);
+        let n = times.len().max(1);
+        println!(
+            "== самопартия {name}: plies={} total={} мс, avg={:.0} мс, max={} мс",
+            times.len(),
+            total,
+            total as f64 / n as f64,
+            mx
+        );
+        for (ply, ph, ms, d) in &times {
+            println!("    ply={ply:2} {ph:?} {ms} мс глубина {d}");
+        }
+    }
+}
+
+/// «Ловушки» в переборе считаются только когда камни уже есть: пока их нет
+/// ни в руке, ни на доске, ИИ не рассматривает ни постановки, ни угрозы —
+/// даже если взятие в варианте дало бы камень. Как только камень в руке
+/// появился (в корне), постановки и оценка угроз включаются.
+#[test]
+fn traps_are_not_searched_until_stones_exist() {
+    use crate::game::Piece;
+    // Позиция без камней: белая шашка c3, чёрная d4, ход белых.
+    let mut g = traps_game();
+    g.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c3
+    g.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4
+    assert!(!stones_in_search(&g), "камней нет — в поиске их не считаем");
+    assert!(
+        !ai_moves_in(&g, false).iter().any(|m| m.from == m.to),
+        "без камней в руке постановок нет"
+    );
+
+    // Взятие в варианте даёт камень в руку, но пока камней не было в корне,
+    // поддерево камни не рассматривает (в корне их не было).
+    let cap = g
+        .all_moves()
+        .into_iter()
+        .find(|m| m.captured == Some((3, 3)))
+        .expect("взятие c3xd4");
+    let mut after = g.clone();
+    after.apply(cap);
+    // Камни получает владелец срубленной фигуры (здесь — чёрные за пешку d4).
+    assert!(after.go_pool[1] > 0, "владелец срубленной фигуры получает камень");
+    assert!(
+        !ai_moves_in(&after, false).iter().any(|m| m.from == m.to),
+        "в поддереве без камней в корне постановки не рассматриваются"
+    );
+    // А если камни в поиске включены — осмысленные постановки есть:
+    // у чёрных два камня и камень на углу e5, можно замкнуть мину.
+    after.go_pool[1] = 2;
+    after.go_stones[1] = 1u64 << tv(5, 4);
+    assert!(stones_in_search(&after));
+    assert!(
+        ai_moves_in(&after, true).iter().any(|m| m.from == m.to),
+        "с включёнными камнями постановка-поимка есть"
+    );
+    // А если камень в руке уже есть в корне — постановки рассматриваются.
+    let with_stone = traps_demo();
+    assert!(stones_in_search(&with_stone));
+    assert!(
+        ai_moves_in(&with_stone, true).iter().any(|m| m.from == m.to),
+        "с камнем в руке постановки есть"
+    );
+
+    // Оценка: без камней в переборе угроза не считается; с камнями — считается.
+    let mut base = traps_game();
+    base.board[3][3] = Some(Piece::new(Side::Black, Kind::Queen)); // d4
+    let mut threatened = traps_game();
+    threatened.board[3][3] = Some(Piece::new(Side::Black, Kind::Queen));
+    threatened.go_pool = [1, 0];
+    threatened.go_stones[0] = 1u64 << tv(3, 3); // полумина на d4
+    assert!(
+        (eval_white_in(&threatened, false) - eval_white_in(&base, false)).abs() < 0.01,
+        "без камней в переборе угроза не оценивается"
+    );
+    assert!(
+        eval_white_in(&threatened, true) > eval_white_in(&base, true) + 1.0,
+        "с камнями угроза оценивается"
+    );
+}
+
+/// Бюджетный поиск (как в игре): ход возвращается не позже срока + запас,
+/// ход законный, глубина хотя бы 1. Проверяем на тяжёлой шашечной позиции —
+/// именно там полный перебор глубины 5 занимал секунды.
+#[test]
+fn budgeted_search_respects_budget_and_returns_legal_move() {
+    use std::time::Instant;
+    let mut g = Game::new(25.0);
+    g.nature = crate::game::Nature::Hybrid;
+    g.set_phase_len(Phase::Chess, 6);
+    g.set_phase_len(Phase::Checkers, 4);
+    g.mandatory_capture = false;
+    g.go_traps = true;
+    g.phase = Phase::Checkers;
+    g.plies_in_phase = 0;
+    g.phase_left = 25.0;
+    g.phase_total = 25.0;
+    g.turn = Side::White;
+    for diff in [Difficulty::Medium, Difficulty::Hard] {
+        let budget = time_budget(diff);
+        let mut seed = 0x9E37_79B9u64;
+        let t = Instant::now();
+        let (mv, d) = best_move_impl(&g, diff, &mut seed, Some(Instant::now() + budget));
+        let ms = t.elapsed().as_millis();
+        let limit = budget.as_millis() + 600;
+        assert!(
+            ms <= limit,
+            "{diff:?}: {ms} мс при сроке {} мс (лимит {limit})",
+            budget.as_millis()
+        );
+        let mv = mv.expect("ход есть");
+        assert!(d >= 1, "хотя бы глубина 1 должна доиграться");
+        assert!(
+            g.all_moves().iter().any(|m| m.from == mv.from && m.to == mv.to && m.captured == mv.captured),
+            "вернулся недопустимый ход {mv:?}"
+        );
+    }
+}
+
+/// Бюджетный поиск видит ловушки так же, как полный: в demo-подобной позиции
+/// берёт камень (5,5) с коня f6, а в точной демо-позиции не берёт отравленные
+/// камни (4,5)/(5,5) — там оба взятия проигрывают.
+#[test]
+fn budgeted_search_sees_traps() {
+    for sd in [0xDEAD_BEEF_1234_5678u64, 0x9E37_79B9, 1] {
+        let mut s = sd;
+        let g = traps_demo_like();
+        let mv = best_move_budgeted(&g, Difficulty::Hard, &mut s, time_budget(Difficulty::Hard))
+            .expect("ход есть");
+        assert_eq!(
+            (mv.from, mv.to),
+            ((5, 5), (5, 5)),
+            "бюджетный поиск должен взять коня камнем (сид {sd}), а не {mv:?}"
+        );
+        let mut s = sd;
+        let g = traps_demo();
+        let mv = best_move_budgeted(&g, Difficulty::Hard, &mut s, time_budget(Difficulty::Hard))
+            .expect("ход есть");
+        assert!(
+            !(mv.from == mv.to && (mv.from == (4, 5) || mv.from == (5, 5))),
+            "нельзя брать отравленный камень (сид {sd}): {mv:?}"
+        );
+        let promotion = mv.from == (2, 6) && (mv.to == (1, 7) || mv.to == (3, 7));
+        let unpin = mv.from == (2, 2) && mv.to == (1, 3);
+        assert!(
+            promotion || unpin,
+            "ожидался c7-b8/c7-d8 или c3-b4 (сид {sd}), а не {mv:?}"
+        );
+    }
+}

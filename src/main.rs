@@ -1835,7 +1835,10 @@ pub struct App {
     ai_seed: u64,
     ai_preview: Option<Move>,
     ai_preview_phase: Option<Phase>,
-    /// true — сумерки уже были: компьютер ждёт не меньше 3 с перед ходом.
+    /// Когда запущен фоновый поиск: по нему видно, сколько он уже занял,
+    /// чтобы не ждать «поиск + полную паузу», а уложиться в общий бюджет.
+    ai_started: Option<std::time::Instant>,
+    /// true — сумерки уже были: компьютер ждёт дольше перед ходом.
     ai_after_twilight: bool,
     /// Канал фонового поиска хода: (ход, зерно, отпечаток позиции, код
     /// правил, сложность). Поиск идёт в отдельном потоке, чтобы окно и
@@ -2194,6 +2197,7 @@ impl App {
             ai_seed: 0x9E37_79B9_7F4A_7C15,
             ai_preview: None,
             ai_preview_phase: None,
+            ai_started: None,
             ai_after_twilight: false,
             ai_rx: None,
             ai_retry: 0.0,
@@ -2782,6 +2786,7 @@ impl App {
         self.rules_open = !self.started;
         self.ai_preview = None;
         self.ai_preview_phase = None;
+        self.ai_started = None;
         self.ai_after_twilight = false;
         self.ai_rx = None;
         self.ai_retry = 0.0;
@@ -2917,7 +2922,14 @@ impl App {
                 .wrapping_add(1442695040888963407);
             let (tx, rx) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
-                let mv = ai::best_move(&g, Difficulty::Medium, &mut seed);
+                // Как в игре: со сроком, чтобы демо-партия не «зависала» на
+                // шашечной фазе с десятками тихих ходов.
+                let mv = ai::best_move_budgeted(
+                    &g,
+                    Difficulty::Medium,
+                    &mut seed,
+                    ai::time_budget(Difficulty::Medium),
+                );
                 let _ = tx.send(mv);
             });
             self.demo_rx = Some(rx);
@@ -3006,12 +3018,20 @@ impl App {
                             self.ai_preview = Some(mv);
                             self.ai_preview_phase = Some(self.game.phase);
                             let frac = (seed % 1000) as f32 / 1000.0;
-                            self.ai_wait = if self.ai_after_twilight {
-                                // После сумерек — пауза не меньше 3 секунд.
-                                3.0 + frac
+                            // Поиск уже мог занять время: паузу сокращаем на
+                            // него, чтобы ход укладывался в общий бюджет.
+                            let spent = self
+                                .ai_started
+                                .take()
+                                .map(|t| t.elapsed().as_secs_f32())
+                                .unwrap_or(0.0);
+                            let base = if self.ai_after_twilight {
+                                // После сумерек — пауза подольше (показываем цель).
+                                1.9 + frac
                             } else {
-                                2.0 + frac
+                                1.35 + frac
                             };
+                            self.ai_wait = (base - spent).max(0.55);
                         } else {
                             self.ai_retry = 0.6;
                             return;
@@ -3040,8 +3060,10 @@ impl App {
             let pos_hash = net::position_hash(&self.game);
             let rules_code = rulecode::encode(&rulecode::Rules::from_game(&self.game));
             let (tx, rx) = std::sync::mpsc::channel();
+            let budget = ai::time_budget(difficulty);
+            self.ai_started = Some(std::time::Instant::now());
             std::thread::spawn(move || {
-                let mv = ai::best_move(&g, difficulty, &mut seed);
+                let mv = ai::best_move_budgeted(&g, difficulty, &mut seed, budget);
                 let _ = tx.send((mv, seed, pos_hash, rules_code, difficulty as u8));
             });
             self.ai_rx = Some(rx);
@@ -3076,6 +3098,7 @@ impl App {
     /// Сбрасывает фоновый поиск хода компьютера.
     fn ai_stop_search(&mut self) {
         self.ai_rx = None;
+        self.ai_started = None;
         self.ai_retry = 0.0;
     }
 
@@ -6477,6 +6500,7 @@ impl App {
         if chip(ui, hot, "вдвоём", self.mode == Mode::Hotseat, &cur) {
             self.mode = Mode::Hotseat;
             self.ai_rx = None;
+            self.ai_started = None;
             self.ai_retry = 0.0;
             self.ai_preview = None;
             self.ai_preview_phase = None;
@@ -6485,6 +6509,7 @@ impl App {
             self.mode = Mode::Computer;
             self.ai_wait = 0.5;
             self.ai_rx = None;
+            self.ai_started = None;
             self.ai_retry = 0.0;
             self.ai_preview = None;
             self.ai_preview_phase = None;

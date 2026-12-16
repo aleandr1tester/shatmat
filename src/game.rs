@@ -1761,6 +1761,29 @@ impl Game {
     /// бой и максимальная цепочка. Король — исключение: он бьёт по желанию,
     /// но его взятия всё равно предлагаются, когда бить нечем.
     fn checkers_all(&self) -> Vec<Move> {
+        self.checkers_all_inner(false)
+    }
+
+    /// Только взятия — ровно те же и в том же порядке, что и взятия из
+    /// `all_moves()` (фильтр по `captured`), но без тихих ходов и камней.
+    ///
+    /// Нужен тихому поиску ИИ (`quiesce`): на каждом листе перебора он
+    /// раньше строил все ходы шашек (их в позиции бывает 20–60), а брал из
+    /// них два-три взятия. В шашках это была заметная доля времени хода.
+    pub fn capture_moves(&self) -> Vec<Move> {
+        match self.phase {
+            Phase::Chess => self
+                .chess_all()
+                .into_iter()
+                .filter(|m| m.captured.is_some())
+                .collect(),
+            Phase::Checkers => self.checkers_all_inner(true),
+        }
+    }
+
+    /// Общее тело `checkers_all`; `only_captures` отключает генерацию тихих
+    /// ходов и камней (для `capture_moves`).
+    fn checkers_all_inner(&self, only_captures: bool) -> Vec<Move> {
         {
             {
                 if let Some(c) = self.chain {
@@ -1772,11 +1795,17 @@ impl Game {
                     };
                 }
                 if !self.mandatory_capture {
-                    let mut moves = self.checker_all_quiet();
+                    let mut moves = if only_captures {
+                        Vec::new()
+                    } else {
+                        self.checker_all_quiet()
+                    };
                     moves.extend(self.checker_all_captures());
                     // «Ловушки»: камень — тихий ход, доступен, когда бой
                     // не обязателен (сюда же попадает и случай «бить нечем»).
-                    self.add_stone_moves(&mut moves);
+                    if !only_captures {
+                        self.add_stone_moves(&mut moves);
+                    }
                     return moves;
                 }
                 // Обязательный бой — для всех шашек, кроме короля: он бьёт
@@ -1789,7 +1818,11 @@ impl Game {
                 let mut forced: Vec<Move> = all.iter().copied().filter(|m| !is_king(m)).collect();
                 let kings: Vec<Move> = all.into_iter().filter(is_king).collect();
                 if forced.is_empty() {
-                    let mut moves = self.checker_all_quiet();
+                    let mut moves = if only_captures {
+                        Vec::new()
+                    } else {
+                        self.checker_all_quiet()
+                    };
                     // Взятия короля необязательны, но доступны.
                     for mv in kings {
                         if !moves.iter().any(|m| m.from == mv.from && m.to == mv.to) {
@@ -1798,13 +1831,15 @@ impl Game {
                     }
                     // «Ловушки»: обязательного боя нет — камень можно
                     // поставить (в ветках с обязательным боем камней нет).
-                    self.add_stone_moves(&mut moves);
+                    if !only_captures {
+                        self.add_stone_moves(&mut moves);
+                    }
                     return moves;
                 }
                 // Король под боем: правило «король дороже боя» разрешает
                 // увести его вместо обязательного взятия. Иначе игрок
                 // обязан бить и теряет короля без выбора.
-                if self.king_escape && self.king_under_attack(self.turn) {
+                if !only_captures && self.king_escape && self.king_under_attack(self.turn) {
                     if let Some(king) = self.king_sq(self.turn) {
                         for mv in self.checker_quiet_from(king) {
                             if !forced.iter().any(|m| m.from == mv.from && m.to == mv.to) {
@@ -6732,4 +6767,68 @@ mod russian_checkers {
             "с настройкой нет хода — ничья"
         );
     }
+
+    /// `capture_moves()` — ровно взятия из `all_moves()` и в том же порядке:
+    /// на него опирается тихий поиск ИИ, и расхождение меняло бы перебор.
+    /// Проверяем на случайных партиях при всех сочетаниях правил шашек
+    /// (обязательный бой, максимальная цепочка, уход короля, ловушки).
+    #[test]
+    fn capture_moves_match_filtered_all_moves() {
+        for mandatory in [false, true] {
+            for max_chain in [false, true] {
+                for king_escape in [false, true] {
+                    let mut g = Game::new(20.0);
+                    g.nature = Nature::Hybrid;
+                    g.set_phase_len(Phase::Chess, 6);
+                    g.set_phase_len(Phase::Checkers, 4);
+                    g.mandatory_capture = mandatory;
+                    g.max_chain = max_chain;
+                    g.king_escape = king_escape;
+                    g.go_traps = true;
+                    g.phase = Phase::Checkers;
+                    g.plies_in_phase = 0;
+                    g.phase_left = 25.0;
+                    g.phase_total = 25.0;
+                    g.turn = Side::White;
+                    let mut seed = 0x1234_5678_9ABC_DEF0u64;
+                    for _ in 0..48 {
+                        if g.is_over() {
+                            break;
+                        }
+                        let all = g.all_moves();
+                        if all.is_empty() {
+                            break;
+                        }
+                        // Move не сравнивается через ==: сравниваем по полям.
+                        let key = |m: &Move| (m.from, m.to, m.captured);
+                        let want: Vec<_> = all
+                            .iter()
+                            .filter(|m| m.captured.is_some())
+                            .map(key)
+                            .collect();
+                        let got: Vec<_> = g.capture_moves().iter().map(key).collect();
+                        assert_eq!(
+                            got, want,
+                            "capture_moves разошёлся: mandatory={mandatory} max_chain={max_chain} \
+                             king_escape={king_escape} turn={:?} pool={:?} stones={:?}",
+                            g.turn, g.go_pool, g.go_stones
+                        );
+                        seed = seed
+                            .wrapping_mul(6364136223846793005)
+                            .wrapping_add(1442695040888963407);
+                        let mv = all[((seed >> 33) as usize) % all.len()];
+                        g.apply(mv);
+                        if g.pending_promotion.is_some() {
+                            g.choose_promotion(Kind::Queen);
+                        }
+                        g.settle_twilight();
+                        if g.pending_promotion.is_some() {
+                            g.choose_promotion(Kind::Queen);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }

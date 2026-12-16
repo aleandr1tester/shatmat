@@ -199,6 +199,12 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
 - **Phases.** Traps work in the checkers phase only. In the chess phase stones
   sleep: a mine under a piece does not fire and no stone can be placed; on the
   next switch to checkers all complete mines on the board fire at once.
+- **AI and stones.** In the search, stones are considered only once they
+  already exist — in hand or on the board: while there are no stones, the
+  computer considers neither placements nor threats (even a capture in a
+  variation does not "pre-order" a stone); once a stone appears, placements and
+  threat evaluation turn on. The quiet search beyond the horizon only looks at
+  captures.
 - **In the interface:** stones are small white and black tokens on the
   intersections, a mine is a line between its stones, an amber ring marks a
   threatened piece (the opponent has a stone in hand), a reddish ring marks a
@@ -426,18 +432,26 @@ can be disabled in the **Mate · trajectories** setting.
 
 - **Two players** — two players at one board, taking turns.
 - **Against the computer** — you play White, the computer answers with Black.
-  Before its move it pauses for 2–3 seconds and highlights the piece it is
-  going to capture (a red ring and a line from its piece). While the computer
-  is thinking, the phase timer is stopped (twilight waits for its move to
-  finish), but the move clock runs — the computer's time ticks down; once its
-  move is made, the turn and the clock pass to the player immediately. It
-  searches for its move in a separate thread: checkers search can be heavy and
-  take seconds, but the window, clocks and animation never freeze.
+  Before its move it pauses for 1.3–1.8 s (up to 2.4 s after twilight) and
+  highlights the piece it is going to capture (a red ring and a line from its
+  piece); if the search took time, the pause is shorter (at least ~0.5 s) — the
+  move still fits in about 2 seconds. While the computer is thinking, the
+  phase timer is stopped (twilight waits for its move to finish), but the move
+  clock runs — the computer's time ticks down; once its move is made, the turn
+  and the clock pass to the player immediately. It searches for its move in a
+  separate thread: checkers search can be heavy, but the window, clocks and
+  animation never freeze.
+  Search is time-limited: **medium** up to 0.75 s, **hard** up to 1.6 s. Depth
+  is built iteratively (1, 2, … up to the target: 3 half-moves in chess and 5
+  in checkers for medium, 4 and 5 for hard), and the best move from the last
+  completed depth is used. In easy positions the target depth is reached; in
+  heavy ones (many quiet moves in checkers) it stops at 3–4 — before, a full
+  depth-5 search in such a checkers position took 5–30 seconds.
   In checkers the computer is careful with the king: it does not put it under
   attack if there is a safe move, and it values the loss of the king very
   highly. Difficulty is chosen there as well: **easy** (moves almost
-  randomly), **medium** (looks two half-moves ahead) and **hard** (three, with
-  pruning). The computer respects all phase rules, including mandatory
+  randomly), **medium** and **hard** (see above for depth and time limit).
+  The computer respects all phase rules, including mandatory
   captures and jump chains. Its search sees the phase switch both by moves and
   by timer: in the timed mode it runs the phase clock (about 3 seconds per
   opponent half-move; the clock is paused while the computer thinks, as in the

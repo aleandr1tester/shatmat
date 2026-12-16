@@ -22,11 +22,13 @@ Project page with screenshots: <https://aleandr1tester.github.io/shatmat/>
   default, and the **Pieces** tab opens the reference.
 - Click a piece to select it, click a highlighted square to make a move.
 - The last move stays highlighted until the next move: both squares get the
-  same soft tint (30 %), and the destination square is also outlined (like on
-  chess.com). For a capture series, the start of the series and the final
-  square are highlighted; for a stone, a ring marks the placement point.
-  While the computer is thinking, its intended move is shown with a dashed
-  outline, and the capture target with a red ring and line.
+  same soft accent tint (30 %; a blue square in checkers, an orange one in
+  chess), with no outline. For a capture series, the start of the series and
+  the final square are highlighted (the animation hops step by step, from the
+  previous square of the series); for a stone, a ring marks the placement
+  point. While the computer is thinking, its intended move is no longer shown
+  with dashes (the strokes duplicated the fill the move gets); the capture
+  target is still marked with a red ring and line.
 - The start-screen demo plays by your current settings — phase lengths and
   switching mode, checkers rules, traps, difficulty — and shows them in the
   sidebar: phase, clocks, "switch in N moves", turn, score, the "STONES" block,

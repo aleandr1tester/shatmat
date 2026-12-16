@@ -437,6 +437,18 @@ fn main() -> eframe::Result<()> {
                 App::new(cc, shot_for_app.clone(), demo_for_app.clone(), frames_for_app);
             // Настройки с прошлой игры: применяем поверх заводских.
             app.apply_saved_settings();
+            // Фиксированные демо-позиции (`--demo traps`, `board`, `review`, …)
+            // самодостаточны: сохранённые правила не должны их портить. Иначе
+            // при `go_traps=0` в settings.cfg `--demo traps` терял камни и мины:
+            // настройки применяются после `apply_demo` в `App::new`, а
+            // `Rules::apply` сбрасывает `go_traps`. `lobby` / `lobby_end` и
+            // экраны настроек, наоборот, идут по сохранённым настройкам.
+            if let Some(name) = demo_for_app.as_deref() {
+                if !demo_follows_settings(name) {
+                    let demo_game = if name == "journal" { "win" } else { name };
+                    apply_demo(&mut app.game, Some(demo_game));
+                }
+            }
             // --mode — для аудита раскладки: фиксируем режим поверх настроек.
             if let Some(m) = mode_for_app.as_deref() {
                 let nature = match m {
@@ -4631,6 +4643,15 @@ impl App {
             // from/to — точка пересечения, а не клетки).
             return None;
         }
+        // У серии взятий `last_move` — начало серии → итог (для подсветки),
+        // а анимация идёт по шагам: от предыдущей клетки к новой. В разборе и
+        // листании `history` — вся партия, а `last_move` из снимка, поэтому
+        // там оставляем `last_move.0` (как раньше).
+        let from = if self.review || self.final_ply.is_some() {
+            from
+        } else {
+            anim_segment_from(&g.history, (from, to))
+        };
         if g.is_over() {
             let t = if self.started { self.replay } else { self.demo_replay };
             let p = ((t % 4.0) / 2.8).clamp(0.0, 1.0);
@@ -4970,10 +4991,11 @@ impl App {
             }
         }
 
-        // Последний ход — как на chess.com: обе клетки — одна и та же мягкая
-        // заливка (30 %), а «куда» дополнительно обведено; горит до следующего
-        // хода. У серии взятий `from` — начало серии, `to` — итоговая клетка.
-        // Камень (`from == to`) — точка на пересечении, её рисует `paint_go`.
+        // Последний ход: обе клетки — мягкая заливка accent (30 %): в шашках
+        // голубой квадрат, в шахматах оранжевый; горит до следующего хода.
+        // Обводку у «куда» убрали — она дублировала заливку. У серии взятий
+        // `from` — начало серии, `to` — итоговая клетка. Камень (`from == to`)
+        // — точка на пересечении, её рисует `paint_go`.
         if let Some((from, to)) = g.last_move {
             if from != to {
                 painter.rect_filled(
@@ -4985,12 +5007,6 @@ impl App {
                     layout.square_rect(to).shrink(1.0),
                     5.0,
                     alpha(pal.accent, 0.30),
-                );
-                painter.rect_stroke(
-                    layout.square_rect(to).shrink(2.0),
-                    5.0,
-                    Stroke::new(2.0_f32, alpha(pal.accent, 0.92)),
-                    egui::StrokeKind::Inside,
                 );
             }
         }
@@ -5395,14 +5411,15 @@ impl App {
             }
         }
 
-        // Компьютер выбрал ход: пунктиром показываем, откуда и куда он пойдёт
-        // (сплошная заливка — за последним ходом), красным — кого он берёт.
+        // Компьютер выбрал ход: пунктирные рамки убрали — они дублировали
+        // заливку, которую клетки получат после хода. Остаётся красная
+        // отметка жертвы: кольца на клетке и линия от фигуры.
         if let Some(mv) = self.ai_preview {
             if self.mode == Mode::Computer && g.turn == Side::Black && !g.is_over() {
                 let pulse = 0.5 + 0.5 * (self.time * 5.0).sin();
                 if mv.from == mv.to {
-                    // Камень: пунктирное кольцо на точке постановки; если мина
-                    // кого-то снимает — красное кольцо на жертве и линия к ней.
+                    // Камень: кольцо на точке постановки; если мина кого-то
+                    // снимает — красное кольцо на жертве и линия к ней.
                     if let Some(v) = traps::vertex_of_sq(mv.from) {
                         let (i, j) = traps::vertex_sq(v);
                         let c = Pos2::new(
@@ -5434,20 +5451,6 @@ impl App {
                     }
                 } else {
                     let from_rect = layout.square_rect(mv.from);
-                    dashed_square(
-                        painter,
-                        layout.square_rect(mv.from),
-                        Stroke::new(1.8_f32, alpha(pal.accent, 0.55)),
-                        7.0,
-                        5.0,
-                    );
-                    dashed_square(
-                        painter,
-                        layout.square_rect(mv.to),
-                        Stroke::new(2.2_f32, alpha(pal.accent, 0.90)),
-                        7.0,
-                        5.0,
-                    );
                     if let Some(cap) = mv.captured {
                         let rect = layout.square_rect(cap);
                         painter.line_segment(
@@ -12993,8 +12996,12 @@ fn lerp_pos(a: Pos2, b: Pos2, t: f32) -> Pos2 {
     Pos2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
 }
 
-/// Пунктирная рамка по периметру прямоугольника — «план» хода компьютера
-/// (сплошная заливка остаётся за уже сделанным последним ходом).
+/// Пунктирная рамка по периметру прямоугольника — «план» хода компьютера.
+///
+/// Сейчас не вызывается: штрихи предпросмотра убрали по просьбе — они
+/// дублировали заливку, которую клетки получают после хода. Оставлена на
+/// случай, если штрихи захочется вернуть.
+#[allow(dead_code)]
 fn dashed_square(painter: &egui::Painter, rect: Rect, stroke: Stroke, dash: f32, gap: f32) {
     let r = rect.shrink(2.0);
     let pts = [
@@ -13509,6 +13516,38 @@ fn random_seed() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
         .unwrap_or(0x9E37_79B9_7F4A_7C15)
+}
+
+/// Демо-позиции, которые идут по сохранённым настройкам: лобби (`lobby`,
+/// `lobby_end`) и экраны настроек. Остальные `--demo …` — фиксированные
+/// позиции: после `apply_saved_settings` их переприменяют заново.
+fn demo_follows_settings(name: &str) -> bool {
+    matches!(
+        name,
+        "lobby"
+            | "lobby_end"
+            | "settings"
+            | "settings_rules"
+            | "settings_times"
+            | "settings_auto"
+            | "settings_moves"
+    )
+}
+
+/// Отрезок для анимации последнего хода.
+///
+/// У серии взятий `last_move` хранит `(начало серии, итоговая клетка)` — для
+/// подсветки. А летит шашка по шагам: от предыдущей клетки серии к новой.
+/// Берём `from` последней записи `history`, если её `to` совпадает с
+/// `last_move.1`; иначе (разбор/листание: `history` — вся партия, а
+/// `last_move` из снимка) остаётся `last_move.0`.
+fn anim_segment_from(history: &[game::MoveRecord], last_move: (Square, Square)) -> Square {
+    let (from, to) = last_move;
+    history
+        .last()
+        .filter(|r| r.to == to && r.from != r.to)
+        .map(|r| r.from)
+        .unwrap_or(from)
 }
 
 /// Демо-позиции для скриншотов и ручной проверки.
@@ -14373,6 +14412,71 @@ mod tests {
         assert_eq!(b.len(), 4);
         assert_eq!(w.iter().map(|v| v.stones as u32).sum::<u32>(), 4);
         assert_eq!(b.iter().map(|v| v.stones as u32).sum::<u32>(), 6);
+    }
+
+    /// Анимация серии взятий — по шагам: `last_move` помнит начало серии
+    /// (подсветка), а летит шашка с предыдущей клетки серии.
+    #[test]
+    fn anim_segment_follows_capture_series_step_by_step() {
+        let rec = |side: Side, from: (usize, usize), to: (usize, usize)| game::MoveRecord {
+            side,
+            kind: Kind::Pawn,
+            damka: false,
+            from,
+            to,
+            captured: Some((side.other(), Kind::Pawn)),
+            phase: Phase::Checkers,
+        };
+        // Серия из двух взятий: последняя запись — второй прыжок, а last_move
+        // для подсветки — начало серии → итог.
+        let series = vec![rec(Side::White, (1, 1), (3, 3)), rec(Side::White, (3, 3), (5, 5))];
+        assert_eq!(
+            anim_segment_from(&series, ((1, 1), (5, 5))),
+            (3, 3),
+            "второй прыжок летит с промежуточной клетки, а не с начала серии"
+        );
+        // Первый прыжок серии — с исходной клетки.
+        assert_eq!(anim_segment_from(&series[..1], ((1, 1), (3, 3))), (1, 1));
+        // Обычный ход: отрезок совпадает с last_move.
+        let quiet = vec![rec(Side::Black, (5, 5), (4, 4))];
+        assert_eq!(anim_segment_from(&quiet, ((5, 5), (4, 4))), (5, 5));
+        // Разбор/листание: history — вся партия, last_move — из снимка;
+        // последняя запись не сходится → остаётся last_move.0.
+        assert_eq!(anim_segment_from(&series, ((2, 2), (4, 4))), (2, 2));
+    }
+
+    /// По сохранённым настройкам идут только лобби и экраны настроек; все
+    /// прочие `--demo …` — фиксированные позиции (их переприменяют после
+    /// `apply_saved_settings`, иначе `--demo traps` при `go_traps=0` терял камни).
+    #[test]
+    fn demo_follows_settings_only_for_lobby_and_settings_screens() {
+        for name in ["lobby", "lobby_end", "settings", "settings_rules", "settings_times", "settings_auto", "settings_moves"] {
+            assert!(demo_follows_settings(name), "{name} идёт по настройкам");
+        }
+        for name in ["traps", "board", "review", "win", "journal", "net", "rules", "guide", "checkers"] {
+            assert!(!demo_follows_settings(name), "{name} — фиксированная позиция");
+        }
+    }
+
+    /// Демо «Ловушки» восстанавливает свои правила поверх сохранённых: если
+    /// в settings.cfg `go_traps=0` (обычная игра), `--demo traps` всё равно
+    /// должен показывать камни, мины и блок «КАМНИ».
+    #[test]
+    fn traps_demo_overrides_saved_rules() {
+        let mut g = Game::new(60.0);
+        // Как после apply_saved_settings с go_traps=0.
+        g.go_traps = false;
+        g.go_stones = [0, 0];
+        g.go_pool = [0, 0];
+        g.capture_log.clear();
+        apply_demo(&mut g, Some("traps"));
+        assert!(g.go_traps && g.nature == Nature::Hybrid, "ловушки снова включены");
+        assert_eq!(g.go_stones[0].count_ones(), 2, "белые камни на доске");
+        assert_eq!(g.go_stones[1].count_ones(), 3, "чёрные камни на доске");
+        assert_eq!(g.go_pool, [2, 3], "камни в руке");
+        assert_eq!(g.capture_log.len(), 8, "журнал снятий на месте");
+        assert_eq!(g.captured_by_white, 4);
+        assert_eq!(g.captured_by_black, 4);
     }
 
     /// Стандартный набор живёт в папке packs/standard, а не в корне pieces/.

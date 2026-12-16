@@ -4804,17 +4804,20 @@ impl App {
             }
         }
         // 2b) Последний ход-камень: мягкое кольцо на точке, куда его поставили.
-        // У камня нет клетки «откуда/куда» — клетку не подсвечиваем.
+        // У камня нет клетки «откуда/куда» — клетку не подсвечиваем. Если
+        // мина сработала, камня на точке уже нет — и кольца быть не должно.
         if let Some((a, b)) = g.last_move {
             if a == b {
                 if let Some(v) = traps::vertex_of_sq(a) {
-                    let c = vpos(v);
-                    painter.circle_filled(c, cell * 0.24, alpha(pal.accent, 0.14));
-                    painter.circle_stroke(
-                        c,
-                        cell * 0.24,
-                        Stroke::new(2.0_f32, alpha(pal.accent, 0.90)),
-                    );
+                    if traps::stone_owner(&g.go_stones, v).is_some() {
+                        let c = vpos(v);
+                        painter.circle_filled(c, cell * 0.24, alpha(pal.accent, 0.14));
+                        painter.circle_stroke(
+                            c,
+                            cell * 0.24,
+                            Stroke::new(2.0_f32, alpha(pal.accent, 0.90)),
+                        );
+                    }
                 }
             }
         }
@@ -5333,31 +5336,63 @@ impl App {
             }
         }
 
-        // Срубленная фигура плавно тает. В шахматах клетка взятия совпадает
+        // Срубленные фигуры плавно тают. В шахматах клетка взятия совпадает
         // с клеткой назначения, поэтому призрак рисуем поверх фигур:
         // атакующий постепенно проявляется сквозь исчезающего противника.
-        if let (Some((cap, victim)), Some((_, _, t))) = (g.last_capture, anim) {
-            let center = layout.square_rect(cap).center();
+        // В «Ловушках» так же тают фигуры, снятые миной: у камня нет хода
+        // (`anim` = None), но идёт `move_anim`; а жертвы мин, сработавших при
+        // смене фаз, — отдельной анимацией `flip_anim`. Кого именно сняли
+        // последним действием, знает `capture_log` (вид, дамка, сторона, клетка).
+        let use_log = !self.review && self.final_ply.is_none();
+        let last_ply = g.history.len();
+        let move_ghost_t = match anim {
+            Some((_, _, t)) => Some(t),
+            None if g.move_anim < 1.0 => Some(art::ease_out(g.move_anim)),
+            None => None,
+        };
+        let mut ghost_drawn = false;
+        if let Some(t) = move_ghost_t {
             let ghost = (1.0 - t).powf(0.65);
-            glow_dot(
-                painter,
-                center,
-                layout.cell * 0.32,
-                pal.danger,
-                0.30 * ghost,
-            );
-            self.paint_piece(
-                painter,
-                center,
-                layout.cell * 1.08 * (1.0 - 0.25 * t),
-                victim.kind,
-                victim.is_damka(),
-                victim.side,
-                &pal,
-                ghost * 0.9,
-                g.phase == Phase::Checkers,
-                None,
-            );
+            if use_log {
+                for (i, n) in g.capture_log.iter().enumerate() {
+                    // Записи последнего полухода; жертвы «вспышки» мин при
+                    // смене фаз рисует отдельный цикл ниже (flip_anim).
+                    if n.ply != last_ply || (g.flip_anim < 1.0 && i >= g.flip_anim_from) {
+                        continue;
+                    }
+                    ghost_drawn = true;
+                    self.paint_capture_ghost(
+                        painter, layout, &pal, n.sq, n.kind, n.damka, n.side, t, ghost, g.phase,
+                    );
+                }
+            }
+            if !ghost_drawn {
+                // Разбор/листание и старые логи без `capture_log` — как раньше,
+                // по одному `last_capture` из снимка.
+                if let Some((cap, victim)) = g.last_capture {
+                    self.paint_capture_ghost(
+                        painter,
+                        layout,
+                        &pal,
+                        cap,
+                        victim.kind,
+                        victim.is_damka(),
+                        victim.side,
+                        t,
+                        ghost,
+                        g.phase,
+                    );
+                }
+            }
+        }
+        if use_log && g.flip_anim < 1.0 {
+            let t = art::ease_out(g.flip_anim);
+            let ghost = (1.0 - t).powf(0.65);
+            for n in g.capture_log.iter().skip(g.flip_anim_from) {
+                self.paint_capture_ghost(
+                    painter, layout, &pal, n.sq, n.kind, n.damka, n.side, t, ghost, g.phase,
+                );
+            }
         }
 
         // Обязательное взятие: красная пульсация на шашке, которая должна бить.
@@ -6111,6 +6146,39 @@ impl App {
             paint_stone_gem(painter, Pos2::new(cx, anchor.y), r, side);
             cx += 2.0 * r + gap;
         }
+    }
+
+    /// Призрак срубленной фигуры: тает и чуть уменьшается — одинаково для
+    /// обычного взятия и для жертв мин (камешков-мин). `t` — прогресс 0..1,
+    /// `ghost` — остаток прозрачности `(1 − t)^0.65`.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_capture_ghost(
+        &self,
+        painter: &egui::Painter,
+        layout: &Layout,
+        pal: &Palette,
+        sq: Square,
+        kind: Kind,
+        damka: bool,
+        side: Side,
+        t: f32,
+        ghost: f32,
+        phase: Phase,
+    ) {
+        let center = layout.square_rect(sq).center();
+        glow_dot(painter, center, layout.cell * 0.32, pal.danger, 0.30 * ghost);
+        self.paint_piece(
+            painter,
+            center,
+            layout.cell * 1.08 * (1.0 - 0.25 * t),
+            kind,
+            damka,
+            side,
+            pal,
+            ghost * 0.9,
+            phase == Phase::Checkers,
+            None,
+        );
     }
 
     /// Светлый ободок вокруг срубленной чёрной фигуры: на тёмном фоне
@@ -7011,7 +7079,10 @@ impl App {
         // весь вес срубленных фигур (пешка/шашка — 1, сильная — 2, мина и
         // король — 0); потрачено — уже поставленные/сработавшие камни. У
         // срубленных фигур у доски — камешки за вес и перечёркнутый за мину.
-        if g.go_traps && g.nature == Nature::Hybrid {
+        // Блок — только в шашечной фазе (когда камни в игре); в шахматной
+        // фазе камни спят: в панели их не показываем, на поле остаются только
+        // сами камни и мины.
+        if g.go_traps && g.nature == Nature::Hybrid && g.phase == Phase::Checkers {
             text(
                 painter,
                 Pos2::new(x, y),
@@ -13612,6 +13683,7 @@ fn apply_demo(game: &mut Game, demo: Option<&str>) {
                     stones,
                     mine,
                     ply: 0,
+                    sq: (0, 0), // клетка нужна только для анимации исчезновения
                 }
             };
             game.capture_log = vec![
@@ -14316,11 +14388,11 @@ mod tests {
         g.go_traps = true;
         g.nature = Nature::Hybrid;
         g.capture_log = vec![
-            game::CaptureNote { side: Side::White, kind: Kind::Pawn, damka: false, stones: 1, mine: false, ply: 1 },
-            game::CaptureNote { side: Side::White, kind: Kind::Knight, damka: false, stones: 2, mine: false, ply: 2 },
-            game::CaptureNote { side: Side::White, kind: Kind::Pawn, damka: false, stones: 0, mine: true, ply: 3 },
-            game::CaptureNote { side: Side::White, kind: Kind::Pawn, damka: true, stones: 2, mine: false, ply: 4 },
-            game::CaptureNote { side: Side::Black, kind: Kind::Rook, damka: false, stones: 2, mine: false, ply: 2 },
+            game::CaptureNote { side: Side::White, kind: Kind::Pawn, damka: false, stones: 1, mine: false, ply: 1, sq: (0, 0) },
+            game::CaptureNote { side: Side::White, kind: Kind::Knight, damka: false, stones: 2, mine: false, ply: 2, sq: (0, 0) },
+            game::CaptureNote { side: Side::White, kind: Kind::Pawn, damka: false, stones: 0, mine: true, ply: 3, sq: (0, 0) },
+            game::CaptureNote { side: Side::White, kind: Kind::Pawn, damka: true, stones: 2, mine: false, ply: 4, sq: (0, 0) },
+            game::CaptureNote { side: Side::Black, kind: Kind::Rook, damka: false, stones: 2, mine: false, ply: 2, sq: (0, 0) },
         ];
         let (w, b) = captured_views(&g, 4);
         assert_eq!(w.len(), 4);

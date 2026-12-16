@@ -234,13 +234,19 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   checkers phase and when no capture is forced), "earned" (the weight of all
   captured pieces: a pawn or a man — 1, a strong piece or a checker king — 2,
   the king and a piece taken by a mine — 0) and "spent" (placed and fired
-  stones); earned = in hand + spent. Next to each captured piece by the board
+  stones); earned = in hand + spent. The block is shown in the checkers phase
+  only: in chess the stones sleep, so the panel has no block and only the
+  stones and mines themselves remain on the board.
+  Next to each captured piece by the board
   there is a badge: 1–2 gems (how many stones it gave **its owner**) or a
   crossed coin — the piece was taken by a mine and gave no stones. The badge
   sits in the middle of the piece's bottom edge: on a dark capsule in the
   checkers phase, and gems only (no capsule) in the chess phase. A checker
   king and a crowned pawn give 2 stones (a crown in checkers; in chess a
-  crowned pawn looks like a pawn but has two gems).
+  crowned pawn looks like a pawn but has two gems). Pieces taken by a mine
+  (and the victims of mines that fire on the phase flip) fade exactly like
+  ordinary captures; the ring of the last stone move goes out once the mine
+  has fired and the stone is no longer on that point.
 - **Network:** the protocol carries stones, the pool and the stone move, but
   network play with traps has not been tested yet. `--demo traps` is a demo
   position for checking.

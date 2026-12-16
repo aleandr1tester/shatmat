@@ -334,6 +334,8 @@ pub struct CaptureNote {
     /// Сколько записей `history` было после хода, которым она снята:
     /// показывается, когда в разборе/листании включено не меньше `ply` ходов.
     pub ply: usize,
+    /// Клетка снятой фигуры — по ней интерфейс рисует плавное исчезновение.
+    pub sq: Square,
 }
 
 /// Состояние партии: идёт, шах, победа, ничья.
@@ -402,6 +404,12 @@ pub struct Game {
     pub move_anim: f32,
     /// Длительность анимации хода в секундах (настраивается в меню).
     pub move_anim_secs: f32,
+    /// Анимация жертв мин, сработавших при смене фаз: 1.0 — не идёт.
+    /// Отдельная от `move_anim`: у перехода нет хода, а прошлый ход
+    /// переигрывать нельзя.
+    pub flip_anim: f32,
+    /// С какого места `capture_log` начинаются жертвы этой вспышки.
+    pub flip_anim_from: usize,
     pub log: Vec<String>,
     /// Структурированная история полуходов для файла лога.
     pub history: Vec<MoveRecord>,
@@ -560,6 +568,8 @@ impl Game {
             last_capture: None,
             move_anim: 1.0,
             move_anim_secs: MOVE_ANIM_SECS,
+            flip_anim: 1.0,
+            flip_anim_from: 0,
             log: Vec::new(),
             history: Vec::new(),
             capture_log: Vec::new(),
@@ -1153,6 +1163,7 @@ impl Game {
         self.go_pool[idx] -= 1;
         self.go_stones[idx] |= 1u64 << v;
         self.move_anim = 0.0;
+        self.flip_anim = 1.0;
         self.last_capture = None;
         self.last_move = Some((sq, sq));
         self.selected = None;
@@ -1160,7 +1171,7 @@ impl Game {
         let killed = self.fire_mines_after_stone(me);
         // Мина камней не даёт — и всем снятым за этот ход, даже если их
         // несколько. В `history` попадает только первый (как и раньше).
-        for (_, p) in &killed {
+        for (cell, p) in &killed {
             self.capture_log.push(CaptureNote {
                 side: p.side,
                 kind: p.kind,
@@ -1168,6 +1179,7 @@ impl Game {
                 stones: 0,
                 mine: true,
                 ply: self.history.len() + 1,
+                sq: *cell,
             });
         }
         let mut captured_info: Option<(Side, Kind)> = None;
@@ -1593,6 +1605,8 @@ impl Game {
         self.log.clear();
         self.snapshots.clear();
         self.capture_log.clear();
+        self.flip_anim = 1.0;
+        self.flip_anim_from = 0;
         self.pending.clear();
     }
 
@@ -1966,6 +1980,7 @@ impl Game {
             }
         }
         self.move_anim = 0.0;
+        self.flip_anim = 1.0;
         self.last_capture = None;
         let from = mv.from;
         let to = mv.to;
@@ -2006,6 +2021,7 @@ impl Game {
                     stones,
                     mine: false,
                     ply: self.history.len() + 1,
+                    sq: cap,
                 });
                 captured_info = Some((victim.side, victim.kind));
                 self.last_capture = Some((cap, victim));
@@ -2027,6 +2043,7 @@ impl Game {
                     stones: 0,
                     mine: true,
                     ply: self.history.len() + 1,
+                    sq: to,
                 });
                 if captured_info.is_none() {
                     // В истории полухода — погибшая фигура: по `captured.is_some()`
@@ -2271,6 +2288,10 @@ impl Game {
         if self.move_anim < 1.0 {
             self.move_anim =
                 (self.move_anim + dt / self.move_anim_secs.max(0.03)).min(1.0);
+        }
+        if self.flip_anim < 1.0 {
+            self.flip_anim =
+                (self.flip_anim + dt / self.move_anim_secs.max(0.03)).min(1.0);
         }
         if let Some((_, t)) = self.crowned_flash {
             let t = t - dt * 1.6;
@@ -2623,7 +2644,7 @@ impl Game {
         if self.phase == Phase::Checkers && self.traps_active() {
             let victims = self.fire_all_mines();
             let n = victims.len();
-            for (_, p, _) in &victims {
+            for (cell, p, _) in &victims {
                 // Мины при смене фаз: камней пойманные не дают. `ply` — без
                 // новой записи истории (переход — не ход), на текущей длине.
                 self.capture_log.push(CaptureNote {
@@ -2633,9 +2654,15 @@ impl Game {
                     stones: 0,
                     mine: true,
                     ply: self.history.len(),
+                    sq: *cell,
                 });
             }
             if n > 0 {
+                // Жертвы мин тают отдельной анимацией `flip_anim` (переход —
+                // не ход, `move_anim` прошлого хода не трогаем); запоминаем,
+                // с какого места `capture_log` начинаются эти жертвы.
+                self.flip_anim_from = self.capture_log.len() - n;
+                self.flip_anim = 0.0;
                 self.log.push(crate::i18n::logf(
                     "— ловушки: мины сработали, снято фигур: {n}",
                     &[("n", &n.to_string())],
@@ -2931,6 +2958,8 @@ impl Game {
         // синхронизации начинаем заново; срубленные до неё, как и раньше,
         // достраиваются по `history`.
         self.capture_log.clear();
+        self.flip_anim = 1.0;
+        self.flip_anim_from = 0;
         self.anim = 0.0;
         self.move_anim = 1.0;
         self.crowned_flash = None;
@@ -5466,9 +5495,9 @@ mod tests {
         assert_eq!(g.capture_log.len(), 1);
         let n = g.capture_log[0];
         assert_eq!(
-            (n.side, n.kind, n.damka, n.stones, n.mine, n.ply),
-            (Side::Black, Kind::Knight, false, 2, false, 1),
-            "конь — 2 камня, запись видна после первого полухода"
+            (n.side, n.kind, n.damka, n.stones, n.mine, n.ply, n.sq),
+            (Side::Black, Kind::Knight, false, 2, false, 1, (3, 3)),
+            "конь — 2 камня, запись видна после первого полухода; клетка — d4"
         );
 
         // Пешка — 1 камень; дамка (коронованная пешка) — 2.
@@ -5481,6 +5510,7 @@ mod tests {
             captured: Some((3, 3)),
         });
         assert_eq!((h.capture_log[0].stones, h.capture_log[0].kind), (1, Kind::Pawn));
+        assert_eq!(h.capture_log[0].sq, (3, 3), "клетка снятой фигуры");
 
         let mut d = traps_game();
         d.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn));
@@ -5493,6 +5523,7 @@ mod tests {
             captured: Some((3, 3)),
         });
         assert_eq!((d.capture_log[0].stones, d.capture_log[0].damka), (2, true));
+        assert_eq!(d.capture_log[0].sq, (3, 3));
 
         // Без «Ловушек» запись есть, но камней ноль: значков не будет.
         let mut off = traps_game();
@@ -5524,9 +5555,9 @@ mod tests {
         assert_eq!(g.capture_log.len(), 1);
         let n = g.capture_log[0];
         assert_eq!(
-            (n.side, n.kind, n.stones, n.mine, n.ply),
-            (Side::Black, Kind::Pawn, 0, true, 2),
-            "снятая миной пешка камней не дала"
+            (n.side, n.kind, n.stones, n.mine, n.ply, n.sq),
+            (Side::Black, Kind::Pawn, 0, true, 2, (3, 3)),
+            "снятая миной пешка камней не дала; клетка — d4"
         );
 
         // 2) Ход на мину: гибнет сама ходившая фигура.
@@ -5542,8 +5573,8 @@ mod tests {
         assert_eq!(g.capture_log.len(), 1);
         let n = g.capture_log[0];
         assert_eq!(
-            (n.side, n.kind, n.stones, n.mine),
-            (Side::White, Kind::Pawn, 0, true)
+            (n.side, n.kind, n.stones, n.mine, n.sq),
+            (Side::White, Kind::Pawn, 0, true, (3, 3))
         );
 
         // 3) Взятие с приземлением на мину: две записи — обычная жертва и
@@ -5560,14 +5591,14 @@ mod tests {
         });
         assert_eq!(g.capture_log.len(), 2);
         assert_eq!(
-            (g.capture_log[0].side, g.capture_log[0].kind, g.capture_log[0].stones, g.capture_log[0].mine),
-            (Side::Black, Kind::Pawn, 1, false),
-            "обычная жертва даёт камни владельцу"
+            (g.capture_log[0].side, g.capture_log[0].kind, g.capture_log[0].stones, g.capture_log[0].mine, g.capture_log[0].sq),
+            (Side::Black, Kind::Pawn, 1, false, (3, 3)),
+            "обычная жертва даёт камни владельцу (клетка d4)"
         );
         assert_eq!(
-            (g.capture_log[1].side, g.capture_log[1].kind, g.capture_log[1].stones, g.capture_log[1].mine),
-            (Side::White, Kind::Pawn, 0, true),
-            "бьющая фигура на мине камней не даёт"
+            (g.capture_log[1].side, g.capture_log[1].kind, g.capture_log[1].stones, g.capture_log[1].mine, g.capture_log[1].sq),
+            (Side::White, Kind::Pawn, 0, true, (4, 4)),
+            "бьющая фигура на мине камней не даёт (клетка e5 — куда встала)"
         );
         assert!(g.capture_log.iter().all(|n| n.ply == 1));
     }
@@ -5595,7 +5626,11 @@ mod tests {
         kinds.sort_by_key(|k| k.material());
         assert_eq!(kinds, vec![Kind::Pawn, Kind::Knight]);
         assert!(notes.iter().all(|n| n.ply == g.history.len()), "переход — не ход");
+        let mut sqs: Vec<Square> = notes.iter().map(|n| n.sq).collect();
+        sqs.sort();
+        assert_eq!(sqs, vec![(3, 3), (5, 5)], "клетки жертв — d4 и f6");
         assert_eq!(g.go_pool, [0, 0], "мины камней не дают");
+        assert_eq!((g.flip_anim, g.flip_anim_from), (0.0, 0), "запущена анимация жертв мин");
     }
 
     /// Выход со старта снимает «недвинутость»: пешка d2 пошла d2–d4 —

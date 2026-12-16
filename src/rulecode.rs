@@ -19,7 +19,7 @@
 //! Ввод нормализуется: регистр любой, дефисы, плюсы и пробелы игнорируются,
 //! O→0, I→1, L→1.
 
-use crate::game::{Game, Nature, Phase};
+use crate::game::{Game, MineMode, Nature, Phase};
 
 /// Версия формата кода (биты 31–34). Единица — нынешняя раскладка: 31 бит
 /// данных + 10 бит расширения. Код с другой версией не принимается — так
@@ -77,6 +77,9 @@ pub struct Rules {
     /// «Ловушки» (прототип): срубленные фигуры возвращаются камнями в
     /// шашечной фазе. Имеет смысл только в сумерках.
     pub go_traps: bool,
+    /// Циклер «Мина»: что мина делает с попавшейся фигурой («для всех»,
+    /// «антидамка», «задержание»). Имеет смысл только при включённых ловушках.
+    pub mine_mode: MineMode,
 }
 
 impl Rules {
@@ -102,6 +105,7 @@ impl Rules {
             checkers_moves: game.checkers_moves,
             hide_switch_hint: game.hide_switch_hint && game.nature == Nature::Hybrid,
             go_traps: game.go_traps && game.nature == Nature::Hybrid,
+            mine_mode: game.mine_mode,
         }
     }
 
@@ -129,6 +133,7 @@ impl Rules {
         game.hide_switch_hint = self.hide_switch_hint && self.nature == Nature::Hybrid;
         // «Ловушки» — расширение только для сумерек.
         game.go_traps = self.go_traps && self.nature == Nature::Hybrid;
+        game.mine_mode = self.mine_mode;
     }
 
     /// Краткое описание правил для сообщения «применено».
@@ -187,7 +192,8 @@ fn fmt(secs: f32) -> String {
 /// 39     чип «Пешка-дамка → ферзь»
 /// 40     «подсказка до смены» скрыта
 /// 41     «Ловушки» (прототип, только сумерки)
-/// 42..44 запас под будущие правила (нули)
+/// 42..43 циклер «Мина»: 0 — для всех, 1 — антидамка, 2 — задержание
+/// 44     запас под будущие правила (ноль)
 /// ```
 ///
 /// Длины — с шагом 5 с: для рукопожатия этого достаточно. Запасные значения
@@ -224,6 +230,7 @@ fn bits_of(r: &Rules) -> u64 {
     v |= (r.damka_pawn_queen as u64) << 39;
     v |= (r.hide_switch_hint as u64) << 40;
     v |= (r.go_traps as u64) << 41; // 41: «Ловушки» (прототип)
+    v |= (r.mine_mode.as_u8() as u64) << 42; // 42..43: режим мин
     v
 }
 
@@ -237,10 +244,14 @@ fn rules_from_bits(bits: u64) -> Option<Rules> {
     if ((bits >> 31) & 0xF) as u8 != FORMAT_VERSION {
         return None;
     }
-    // Запас расширения (биты 42–44) — только нули: так код с будущими
-    // правилами не будет прочитан как обычный. Бит 41 занят «Ловушками го»
-    // (прототип; выключенный флаг — ноль, старые коды читаются как раньше).
-    if (bits >> 42) & 0x7 != 0 {
+    // Запас расширения (бит 44) — только ноль: так код с будущими правилами
+    // не будет прочитан как обычный. Бит 41 занят «Ловушками го» (прототип),
+    // биты 42–43 — режим мин (3 — недопустимое значение).
+    if (bits >> 44) & 0x1 != 0 {
+        return None;
+    }
+    let mine_raw = ((bits >> 42) & 0x3) as u8;
+    if mine_raw > 2 {
         return None;
     }
     let nature_raw = ((bits >> 35) & 0x3) as u8;
@@ -272,6 +283,7 @@ fn rules_from_bits(bits: u64) -> Option<Rules> {
         damka_pawn_queen: (bits >> 39) & 1 != 0,
         hide_switch_hint: (bits >> 40) & 1 != 0,
         go_traps: (bits >> 41) & 1 != 0,
+        mine_mode: MineMode::from_u8(mine_raw).unwrap_or(MineMode::All),
         chess_moves,
         checkers_moves,
         chess_len: (chess_raw as f32) * 5.0 + 5.0,
@@ -527,18 +539,21 @@ mod tests {
                     for chip in [false, true] {
                         for hide in [false, true] {
                             for go in [false, true] {
-                                let mut r = default_rules();
-                                r.nature = nature;
-                                r.capture_forward_only = forward;
-                                r.no_move_loss = no_move;
-                                r.damka_pawn_queen = chip;
-                                r.hide_switch_hint = hide;
-                                r.go_traps = go;
-                                let back = decode(&encode(&r)).expect("код правил");
-                                assert_eq!(
-                                    back, r,
-                                    "природа {nature:?}, вперёд {forward}, нет хода {no_move}, чип {chip}, подсказка {hide}, ловушки {go}"
-                                );
+                                for mm in [MineMode::All, MineMode::AntiDamka, MineMode::Detain] {
+                                    let mut r = default_rules();
+                                    r.nature = nature;
+                                    r.capture_forward_only = forward;
+                                    r.no_move_loss = no_move;
+                                    r.damka_pawn_queen = chip;
+                                    r.hide_switch_hint = hide;
+                                    r.go_traps = go;
+                                    r.mine_mode = mm;
+                                    let back = decode(&encode(&r)).expect("код правил");
+                                    assert_eq!(
+                                        back, r,
+                                        "природа {nature:?}, вперёд {forward}, нет хода {no_move}, чип {chip}, подсказка {hide}, ловушки {go}, мина {mm:?}"
+                                    );
+                                }
                             }
                         }
                     }
@@ -655,6 +670,7 @@ mod tests {
                 checkers_moves: 6,
                 hide_switch_hint: false,
                 go_traps: false,
+                mine_mode: MineMode::All,
             },
             Rules {
                 nature: Nature::Hybrid,
@@ -676,6 +692,7 @@ mod tests {
                 checkers_moves: 8,
                 hide_switch_hint: true,
                 go_traps: false,
+                mine_mode: MineMode::All,
             },
             Rules {
                 nature: Nature::Checkers,
@@ -697,6 +714,7 @@ mod tests {
                 checkers_moves: 3,
                 hide_switch_hint: false,
                 go_traps: false,
+                mine_mode: MineMode::All,
             },
             Rules {
                 nature: Nature::Chess,
@@ -718,6 +736,7 @@ mod tests {
                 checkers_moves: 4,
                 hide_switch_hint: false,
                 go_traps: false,
+                mine_mode: MineMode::All,
             },
         ];
         for r in variants {
@@ -790,17 +809,19 @@ mod tests {
         assert!(decode(&code_of_bits(bits & !(1 << 31))).is_none(), "версия 0");
     }
 
-    /// Запас расширения (биты 41–44) и запасное значение природы (3)
-    /// не принимаются — код с будущими правилами не должен читаться как наш.
+    /// Запас расширения (бит 44), значение режима мин 3 и запасное значение
+    /// природы (3) не принимаются — код с будущими правилами не должен
+    /// читаться как наш.
     #[test]
     fn code_rejects_reserved_and_bad_nature() {
         let bits = bits_of_code(&encode(&default_rules()));
-        // Запас теперь 42–44: бит 41 занят «Ловушками го» (прототип).
-        for b in 42..=44 {
-            assert!(decode(&code_of_bits(bits | (1 << b))).is_none(), "запасной бит {b}");
-        }
+        // Запас теперь только бит 44: 41 — «Ловушки го», 42–43 — режим мин.
+        assert!(decode(&code_of_bits(bits | (1 << 44))).is_none(), "запасной бит 44");
+        assert!(decode(&code_of_bits(bits | (3 << 42))).is_none(), "режим мин 3");
         let go = decode(&code_of_bits(bits | (1 << 41))).expect("бит 41 — ловушки го");
         assert!(go.go_traps, "бит 41 включает ловушки го");
+        let mm = decode(&code_of_bits(bits | (2 << 42))).expect("режим мин 2");
+        assert_eq!(mm.mine_mode, MineMode::Detain, "биты 42–43 — режим мин");
         assert!(decode(&code_of_bits(bits | (3 << 35))).is_none(), "природа 3");
     }
 

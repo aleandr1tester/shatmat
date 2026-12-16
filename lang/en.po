@@ -1970,5 +1970,29 @@ msgstr "A stone is placed in the checkers phase instead of a move — on a free 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
 msgstr "Two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; the king is immune to traps."
 
-msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
-msgstr "Traps: only an ordinary capture gives stones — a pawn or a man gives 1 stone, strong pieces give 2; the king and a piece taken by a mine give no stones. A stone is placed in the checkers phase instead of a move (when no capture is forced) — on a free intersection with at most one piece around it and not on the opponent's starting field; two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; the king is immune to traps."
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
+msgstr "Traps: only an ordinary capture gives stones — a pawn or a man gives 1 stone, strong pieces give 2; the king and a piece taken by a mine give no stones. A stone is placed in the checkers phase instead of a move (when no capture is forced) — on a free intersection with at most one piece around it and not on the opponent's starting field; two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; what exactly a mine does to a caught piece is set by the “Mine” chip."
+
+msgid "Мина: для всех"
+msgstr "Mine: for all"
+
+msgid "Мина: антидамка"
+msgstr "Mine: anti-damka"
+
+msgid "Мина: задержание"
+msgstr "Mine: detention"
+
+msgid "Мина «для всех»: всякая фигура, кроме короля, попавшая под мину, гибнет вместе с камнями; зона после срабатывания деактивируется."
+msgstr "“For all” mine: any piece except the king that is caught by a mine dies together with the stones; the zone deactivates after firing."
+
+msgid "Мина «антидамка»: простая шашка гибнет, дамка становится простой шашкой, король теряет дамку и ходит как обычная шашка; зона после срабатывания деактивируется."
+msgstr "“Anti-damka” mine: a simple man dies, a damka becomes a simple man, the king loses its damka and moves like an ordinary man; the zone deactivates after firing."
+
+msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки."
+msgstr "“Detention” mine: the stones stay, and the enemy piece freezes on the mined cell until the phase flips (checkers → chess); it catches anyone who steps onto the zone while checkers last."
+
+msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника: простая шашка гибнет, дамка становится простой шашкой, а король теряет дамку и ходит как обычная шашка."
+msgstr "Two of your stones on a cell's diagonal catch an enemy piece that has left its starting square: a simple man dies, a damka becomes a simple man, and the king loses its damka and moves like an ordinary man."
+
+msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону."
+msgstr "Two of your stones on a cell's diagonal are a detention trap: an enemy piece freezes on the mined cell until the phase flips (checkers → chess), while the stones stay and catch anyone who steps onto the zone."

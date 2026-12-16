@@ -182,10 +182,16 @@ Options:
   the classic modes.
 - **Traps** — a prototype extension of ModeShift (off by default): stones
   for captured pieces and mines made of two stones. See "Traps" below.
+- **"Mine" cycler** (active when Traps are on) — what a mine does to a caught
+  piece: "for all", "anti-damka", "detention". See "Traps".
 - **Traps** — a prototype extension of ModeShift (off by default): stones
   for captured pieces and mines made of two stones. See "Traps" below.
+- **"Mine" cycler** (active when Traps are on) — what a mine does to a caught
+  piece: "for all", "anti-damka", "detention". See "Traps".
 - **Traps** — a prototype extension of ModeShift (off by default): stones
   for captured pieces and mines made of two stones. See "Traps" below.
+- **"Mine" cycler** (active when Traps are on) — what a mine does to a caught
+  piece: "for all", "anti-damka", "detention". See "Traps".
 
 The guide (`H`) has the sections **Rules · ModeShift · Chess · Checkers**: the
 twilight section demonstrates nature changes and the king, the checkers section
@@ -210,11 +216,19 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   compulsory and one is available, no stone may be placed. Placing a stone is a
   move: it deselects the piece and goes into the journal, the log and the
   replay.
-- **Mine.** Two of your stones on a cell's diagonal (opposite corners). An enemy
-  piece (except the king) that has left its starting square dies together with
-  both stones; a piece stepping onto a mine dies the same way. Pieces that have
-  not left the starting field cannot be mined: a piece must make its way out of
-  the initial position. The king is immune to traps.
+- **Mine.** Two of your stones on a cell's diagonal (opposite corners). What
+  happens to a caught piece is set by the "Mine" cycler (by default "for all":
+  any piece except the king dies together with both stones; the king is immune
+  to traps). Pieces that have not left the starting field cannot be mined: a
+  piece must make its way out of the initial position.
+- **"Mine" cycler** (in the settings next to "Traps on"): "for all" — as above,
+  the zone deactivates after firing; "anti-damka" — a simple man dies, a damka
+  becomes a simple man, the king (also caught by the mine) loses its damka and
+  moves like an ordinary man, the zone deactivates; "detention" — the stones
+  stay (the zone is not spent), an enemy piece (and the king) freezes on the
+  mined cell until the phase flips — it cannot move while checkers last — and
+  the zone catches anyone who steps onto it. On the flip to chess the detained
+  pieces are released.
 - **Phases.** Traps work in the checkers phase only. In the chess phase stones
   sleep: a mine under a piece does not fire and no stone can be placed; on the
   next switch to checkers all complete mines on the board fire at once.
@@ -351,13 +365,14 @@ and **10 bits of extension** (bits 35–44). There is no checksum.
 | 39 | the **Crowned pawn → queen** chip |
 | 40 | hide the switch hint |
 | 41 | "Traps" (twilight only; cleared in the classic modes) |
-| 42–44 | reserved for future rules (zeros) |
+| 42–43 | "Mine" cycler: 0 — for all, 1 — anti-damka, 2 — detention |
+| 44 | reserved for future rules (zero) |
 
 Why 9 characters. 7 characters (35 bits) are fully used, and 8 characters are the
 player ID (`XXXX-XXXX`, 40 random bits), which must not be confused with a rules
 code in the same input field. So there is one format — 9 characters (45 bits).
 The extra 10 bits hold the nature, the flags, the chip, the hint and spare room,
-so future rules no longer change the code length: bits 42–44 are enough. The
+so future rules no longer change the code length: the remaining reserve is enough. The
 extension reserve must be zero, and so must "nature" 3 — a code with future
 rules will not be read as an ordinary one.
 
@@ -395,16 +410,16 @@ How many combinations the code holds:
 - **valid codes** (pass every check) — **43 599 790 080** ≈ 43.6 billion
   (3 natures × 2¹² flags × 8 × 8 × 12 × 12 × 11 × 35);
 - **actually different rule sets are fewer**: some fields do not apply in the
-  chosen mode. In twilight — **1 226 240** sets (by moves: 8 × 8 × 35 × 2⁹;
-  fixed time: 12 × 12 × 2⁹; random time: 11 × 2⁹; the 2⁹ factor is Traps
-  on/off), in classic chess — 2 (piece choice on promotion), in classic
-  checkers — 16 (mandatory capture, chain, capture forward only, no move);
-  about **1.23 million** meaningful sets in total;
+  chosen mode. In twilight — **3 678 720** sets (by moves: 8 × 8 × 35 × 2⁹ × 3;
+  fixed time: 12 × 12 × 2⁹ × 3; random time: 11 × 2⁹ × 3; the 2⁹ factor is
+  Traps on/off, ×3 is the mine mode), in classic chess — 2 (piece choice on
+  promotion), in classic checkers — 16 (mandatory capture, chain, capture
+  forward only, no move); about **3.68 million** meaningful sets in total;
 - the format itself is 45 bits = **35 184 372 088 832** values (≈ 35.2 trillion).
-  Four bits of the format version and three bits of reserve are fixed, leaving
-  38 bits of data (2³⁸ ≈ 274.9 billion if the fields had no value limits);
-- the free reserve is **3 bits** (bits 42–44): up to 3 new flags or 8 values
-  without changing the code length (bit 41 is taken by Traps). When the
+  Four bits of the format version and one bit of reserve are fixed, leaving
+  40 bits of data (2⁴⁰ ≈ 1.1 trillion if the fields had no value limits);
+- the free reserve is **1 bit** (bit 44): bit 41 is taken by Traps and bits
+  42–43 by the "Mine" cycler (3 values). When the
   reserve runs out — a new format version and/or 10 characters (50 bits; 8
   characters are the player ID).
 

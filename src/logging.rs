@@ -319,6 +319,15 @@ pub fn format_game_log(
             )],
         ));
     }
+    // Циклер «Мина»: режим важен для воспроизведения, пока ловушки включены;
+    // в старых логах строки нет — «для всех».
+    if game.nature == crate::game::Nature::Hybrid && game.go_traps {
+        s.push_str(crate::i18n::log(match game.mine_mode {
+            crate::game::MineMode::All => "Мина: для всех\n",
+            crate::game::MineMode::AntiDamka => "Мина: антидамка\n",
+            crate::game::MineMode::Detain => "Мина: задержание\n",
+        }));
+    }
     // Направление боя в шашках: важно для воспроизведения партии.
     if game.nature != crate::game::Nature::Chess {
         s.push_str(&crate::i18n::logf(

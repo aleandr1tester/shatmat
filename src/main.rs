@@ -1851,10 +1851,15 @@ fn rules_job(width: f32, game: &Game) -> egui::text::LayoutJob {
         );
     }
     if game.go_traps && game.nature == Nature::Hybrid {
+        let mine_rule = match game.mine_mode {
+            crate::game::MineMode::All => "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек.",
+            crate::game::MineMode::AntiDamka => "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника: простая шашка гибнет, дамка становится простой шашкой, а король теряет дамку и ходит как обычная шашка.",
+            crate::game::MineMode::Detain => "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону.",
+        };
         let go_rules = [
             "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают.",
             "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника.",
-            "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек.",
+            mine_rule,
         ];
         for line in go_rules {
             push_line(
@@ -5168,6 +5173,8 @@ impl App {
                 let seed = f as f32 * 0.83 + r as f32 * 1.71;
                 let base_size = layout.cell * 1.08;
                 if let Some(piece) = g.piece_at(sq) {
+                    // Задержанная миной фигура приглушена (под замком).
+                    let piece_a = if piece.held { 0.55 } else { 1.0 };
                     let mut center = layout.square_rect(sq).center();
                     let mut size = base_size;
                     if let Some((from, to, t)) = anim {
@@ -5283,9 +5290,10 @@ impl App {
                             piece.is_damka(),
                             piece.side,
                             &pal,
-                            old_a,
+                            old_a * piece_a,
                             phase == Phase::Checkers,
                             None,
+                            piece.bounded,
                         );
                         self.paint_piece(
                             painter,
@@ -5295,9 +5303,10 @@ impl App {
                             piece.is_damka(),
                             piece.side,
                             &next,
-                            new_a,
+                            new_a * piece_a,
                             phase.other() == Phase::Checkers,
                             None,
+                            piece.bounded,
                         );
                     } else {
                         self.paint_piece(
@@ -5308,9 +5317,10 @@ impl App {
                             piece.is_damka(),
                             piece.side,
                             &pal,
-                            1.0,
+                            piece_a,
                             phase == Phase::Checkers,
                             None,
+                            piece.bounded,
                         );
                     }
 
@@ -5339,6 +5349,25 @@ impl App {
                                 center,
                                 rr,
                                 Stroke::new(2.0_f32, alpha(pal.accent, t * 0.8)),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        // «Ловушки»: задержанные миной фигуры — под замком: они не ходят до
+        // смены фаз (шашки → шахматы).
+        if phase == Phase::Checkers {
+            for r in 0..8usize {
+                for f in 0..8usize {
+                    if let Some(p) = g.piece_at((f, r)) {
+                        if p.held {
+                            draw_held_lock(
+                                painter,
+                                layout.square_rect((f, r)).center(),
+                                layout.cell,
+                                &pal,
                             );
                         }
                     }
@@ -6117,7 +6146,8 @@ impl App {
                     0.9,
                     checkers,
                     None,
-                );
+                false,
+            );
                 if traps_on {
                     self.paint_capture_stone_badge(
                         painter,
@@ -6230,7 +6260,8 @@ impl App {
             ghost * 0.9,
             phase == Phase::Checkers,
             None,
-        );
+        false,
+            );
     }
 
     /// Светлый ободок вокруг срубленной чёрной фигуры: на тёмном фоне
@@ -6301,6 +6332,7 @@ impl App {
         a: f32,
         checkers_form: bool,
         _hole: Option<Color32>,
+        bounded: bool,
     ) {
         if a <= 0.01 {
             return;
@@ -6321,7 +6353,9 @@ impl App {
             let is_king = kind == Kind::King;
             // Король отмечается красным кругом, а не короной дамки.
             let damka_mark = damka && !is_king;
-            let royal = is_king && !show_icon;
+            // Разжалованный миной король (bounded) потерял дамку: кольца-короны
+            // нет — вместо него маленькая королевская точка.
+            let royal = is_king && !show_icon && !bounded;
             // Иконка-силуэт фигуры: маска из того же SVG — сплошная заливка,
             // ровно по центру шашки, меньше диаметра, без артефактов.
             let draw_icon = |painter: &egui::Painter| {
@@ -6359,7 +6393,9 @@ impl App {
             if damka_mark && !self.piece_tex.has_damka(side) {
                 art::draw_damka_crown(painter, center, size, side, a);
             }
-            if is_king && !self.piece_tex.has_royal(side) {
+            if is_king && bounded {
+                art::draw_royal_dot(painter, center, size, side, a);
+            } else if is_king && !self.piece_tex.has_royal(side) {
                 art::draw_king_circle(painter, center, size, side, a);
             }
             return;
@@ -7155,7 +7191,10 @@ impl App {
                 ),
             ] {
                 let held = g.stone_pool(side) as u32;
-                let spent = g.go_spent[traps::side_idx(side)];
+                // «Потрачено» — поставленные (стоят на доске) и сработавшие
+                // камни; `go_spent` помнит только сработавшие.
+                let spent = g.go_spent[traps::side_idx(side)]
+                    + g.go_stones[traps::side_idx(side)].count_ones();
                 let earned = held + spent;
                 let row = i18n::trf(
                     msgid,
@@ -7966,6 +8005,8 @@ hide_switch_hint={}
 \
 go_traps={}
 \
+mine_mode={}
+\
 music_volume={}
 \
 move_timer={}
@@ -8016,6 +8057,7 @@ net_host_black={}
         on(g.no_move_loss),
         on(g.hide_switch_hint),
         on(g.go_traps),
+        g.mine_mode.key(),
         music::volume(),
         on(g.move_timer),
             g.move_anim_secs,
@@ -8106,6 +8148,12 @@ net_host_black={}
         rules.no_move_loss = flag("no_move_loss", rules.no_move_loss);
         rules.hide_switch_hint = flag("hide_switch_hint", rules.hide_switch_hint);
         rules.go_traps = flag("go_traps", rules.go_traps);
+        rules.mine_mode = match get("mine_mode") {
+            Some("anti") => game::MineMode::AntiDamka,
+            Some("detain") => game::MineMode::Detain,
+            Some("all") => game::MineMode::All,
+            _ => rules.mine_mode,
+        };
         music::set_volume(num("music_volume", music::volume() as f32) as u32);
         rules.apply(&mut self.game);
         // Демо-партия — по тем же правилам, что и игра (а не по заводским).
@@ -9034,6 +9082,23 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             chip_off(painter, go_chip, go_label, &pal);
         }
         ry += 34.0;
+        // Циклер «Мина»: что мина делает с попавшейся фигурой. Работает только
+        // при включённых «Ловушках»; иначе серый.
+        let mine_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+        let mine_label = match self.game.mine_mode {
+            game::MineMode::All => i18n::tr("Мина: для всех"),
+            game::MineMode::AntiDamka => i18n::tr("Мина: антидамка"),
+            game::MineMode::Detain => i18n::tr("Мина: задержание"),
+        };
+        let mine_on = self.game.mine_mode != game::MineMode::All;
+        if phase_ok && self.game.go_traps {
+            if chip(ui, mine_chip, mine_label, mine_on, &check_pal) {
+                self.game.mine_mode = self.game.mine_mode.next();
+            }
+        } else {
+            chip_off(painter, mine_chip, mine_label, &pal);
+        }
+        ry += 34.0;
 
         if self.game.nature == Nature::Hybrid {
             pal.accent = shared_acc;
@@ -9720,7 +9785,19 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                     right_x,
                     &mut ry,
                     right_w,
-                    i18n::tr("Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."),
+                    i18n::tr("Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями. Что именно мина делает с попавшейся фигурой — по чипу «Мина»."),
+                    dim,
+                );
+                wrapped_note(
+                    painter,
+                    right_x,
+                    &mut ry,
+                    right_w,
+                    i18n::tr(match self.game.mine_mode {
+                        game::MineMode::All => "Мина «для всех»: всякая фигура, кроме короля, попавшая под мину, гибнет вместе с камнями; зона после срабатывания деактивируется.",
+                        game::MineMode::AntiDamka => "Мина «антидамка»: простая шашка гибнет, дамка становится простой шашкой, король теряет дамку и ходит как обычная шашка; зона после срабатывания деактивируется.",
+                        game::MineMode::Detain => "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки.",
+                    }),
                     dim,
                 );
             }
@@ -10910,7 +10987,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 ),
             );
             let icon = Pos2::new(r.center().x, r.top() + 40.0);
-            self.paint_piece(painter, icon, 56.0, *kind, false, self.game.turn, &cur, 1.0, false, None);
+            self.paint_piece(painter, icon, 56.0, *kind, false, self.game.turn, &cur, 1.0, false, None, false);
             text(
                 painter,
                 Pos2::new(r.center().x, r.bottom() - 18.0),
@@ -11817,7 +11894,8 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             1.0,
             self.guide_checkers,
             None,
-        );
+        false,
+            );
         let (move_text, capture_text) = if self.guide_checkers {
             guide_checkers_text(self.guide_kind, self.guide_damka)
         } else {
@@ -12257,6 +12335,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 1.0,
                 form,
                 None,
+            false,
             );
         }
         if let (Some(start_sq), Some(pos)) = (mover_start, mover_pos) {
@@ -12276,7 +12355,8 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                     1.0,
                     *checkers_form,
                     None,
-                );
+                false,
+            );
             }
         }
         // Красная пульсация: кто обязан бить серию (как в самой игре).
@@ -12371,6 +12451,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 fade,
                 checkers,
                 None,
+            false,
             );
         }
         let c = lerp_pos(from_c, to_c, t);
@@ -12385,7 +12466,8 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             1.0,
             checkers,
             None,
-        );
+        false,
+            );
     }
 
     /// Панель в просмотре: тот же сайдбар, но вместо ходов партии —
@@ -13119,6 +13201,35 @@ fn lerp_pos(a: Pos2, b: Pos2, t: f32) -> Pos2 {
     Pos2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
 }
 
+/// Значок «задержана миной»: маленький замок в правом верхнем углу фигуры.
+/// Задержанная фигура не ходит до смены фаз (шашки → шахматы).
+fn draw_held_lock(painter: &egui::Painter, center: Pos2, cell: f32, pal: &Palette) {
+    let c = center + Vec2::new(cell * 0.26, -cell * 0.26);
+    let w = cell * 0.24;
+    let h = cell * 0.18;
+    let body = Rect::from_center_size(c, Vec2::new(w, h));
+    // Дужка замка: кольцо, нижнюю половину которого закроет корпус.
+    painter.circle_stroke(
+        c - Vec2::new(0.0, h * 0.38),
+        w * 0.30,
+        Stroke::new((cell * 0.050).max(1.5), alpha(Color32::from_rgb(12, 16, 26), 0.95)),
+    );
+    painter.circle_stroke(
+        c - Vec2::new(0.0, h * 0.38),
+        w * 0.30,
+        Stroke::new((cell * 0.028).max(1.0), alpha(pal.accent, 0.95)),
+    );
+    // Тёмная обводка и корпус-«замок» акцентом.
+    painter.rect_filled(body.expand(1.8), 3.5, Color32::from_rgba_unmultiplied(10, 14, 22, 225));
+    painter.rect_filled(body, 2.5, alpha(pal.accent, 0.95));
+    // Скважина.
+    painter.circle_filled(
+        c,
+        w * 0.14,
+        alpha(Color32::from_rgb(14, 20, 28), 0.95),
+    );
+}
+
 /// Контур заминированной клетки («зона»): тонкая рамка цвета владельца,
 /// только контур — без заливки фона. Белый — со слабой тёмной подложкой,
 /// чтобы читался на светлой клетке; чёрный — тёмный, как чёрные камни.
@@ -13225,7 +13336,18 @@ fn stone_victim(g: &Game, v: usize) -> Option<Square> {
     for r in 0..8 {
         for f in 0..8 {
             let Some(p) = g.board[r][f] else { continue };
-            if p.side != enemy || p.kind == Kind::King || g.is_fresh(p.side, (f, r)) {
+            if p.side != enemy || g.is_fresh(p.side, (f, r)) {
+                continue;
+            }
+            // Кого эта мина именно снимет: в «антидамке» дамка и король не
+            // гибнут, а в «задержании» не гибнет никто — красная отметка
+            // жертвы не нужна.
+            let killed = match g.mine_mode {
+                game::MineMode::All => p.kind != Kind::King,
+                game::MineMode::AntiDamka => p.kind != Kind::King && !p.is_damka(),
+                game::MineMode::Detain => false,
+            };
+            if !killed {
                 continue;
             }
             if !traps::mines_on(&new, me, (f, r)).is_empty() {
@@ -13704,6 +13826,7 @@ fn carry_rules(from: &Game, to: &mut Game) {
     to.no_move_loss = from.no_move_loss;
     to.promotion_ends_chain = from.promotion_ends_chain;
     to.go_traps = from.go_traps;
+    to.mine_mode = from.mine_mode;
 }
 
 /// Зерно генератора из системного времени.
@@ -13802,7 +13925,8 @@ fn apply_demo(game: &mut Game, demo: Option<&str>) {
             // одна пешка снята миной и камней не дала), чёрные — 6 (пешка,
             // пешка, конь, слон).
             game.go_pool = [1, 3];
-            game.go_spent = [3, 3];
+            // «Истрачено» (сработавшие) — 0; камни на доске панель считает сама.
+            game.go_spent = [0, 0];
             game.go_caught = [0, 1]; // мина чёрных поймала белую пешку
             game.captured_by_white = 4; // срублено белыми (чёрные фигуры)
             game.captured_by_black = 4; // срублено чёрными (белые фигуры)
@@ -14597,12 +14721,16 @@ mod tests {
                 .sum::<u32>()
         };
         let held = |side: Side| g.stone_pool(side) as u32;
-        let spent = |side: Side| g.go_spent[traps::side_idx(side)];
+        // «Потрачено» в панели = сработавшие (`go_spent`) + стоящие на доске.
+        let spent = |side: Side| {
+            g.go_spent[traps::side_idx(side)] + g.go_stones[traps::side_idx(side)].count_ones()
+        };
         for side in [Side::White, Side::Black] {
             assert_eq!(earned(side), held(side) + spent(side), "получено = в руке + потрачено");
             let on_board = g.go_stones[traps::side_idx(side)].count_ones();
             assert_eq!(spent(side), on_board, "потраченные камни — на доске");
         }
+        assert_eq!(g.go_spent, [0, 0], "в демо мины не срабатывали");
         assert_eq!(held(Side::White), 1);
         assert_eq!(held(Side::Black), 3);
         let mine_notes = g.capture_log.iter().filter(|n| n.mine).count();

@@ -1970,5 +1970,29 @@ msgstr "En la fase de damas se coloca una piedra en lugar de mover — en un cru
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
 msgstr "Dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; el rey está fuera de las trampas."
 
-msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
-msgstr "Trampas: solo la captura normal da piedras — peones y fichas capturados dan 1 piedra, las piezas fuertes 2; el rey y la pieza atrapada por una mina no dan piedras. En la fase de damas se coloca una piedra en lugar de mover (si no hay captura obligatoria) — en un cruce libre con como mucho una pieza alrededor y no en el campo inicial del rival; dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; el rey está fuera de las trampas."
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
+msgstr "Trampas: solo la captura normal da piedras — peones y fichas capturados dan 1 piedra, las piezas fuertes 2; el rey y la pieza atrapada por una mina no dan piedras. En la fase de damas se coloca una piedra en lugar de mover (si no hay captura obligatoria) — en un cruce libre con como mucho una pieza alrededor y no en el campo inicial del rival; dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; qué hace exactamente una mina con la pieza atrapada lo decide el chip «Mina»."
+
+msgid "Мина: для всех"
+msgstr "Mina: para todos"
+
+msgid "Мина: антидамка"
+msgstr "Mina: antidama"
+
+msgid "Мина: задержание"
+msgstr "Mina: retención"
+
+msgid "Мина «для всех»: всякая фигура, кроме короля, попавшая под мину, гибнет вместе с камнями; зона после срабатывания деактивируется."
+msgstr "Mina «para todos»: toda pieza salvo el rey que caiga en una mina muere junto con las piedras; la zona se desactiva tras dispararse."
+
+msgid "Мина «антидамка»: простая шашка гибнет, дамка становится простой шашкой, король теряет дамку и ходит как обычная шашка; зона после срабатывания деактивируется."
+msgstr "Mina «antidama»: el peón simple muere, la dama se convierte en peón simple, el rey pierde la dama y se mueve como un peón normal; la zona se desactiva tras dispararse."
+
+msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки."
+msgstr "Mina «retención»: las piedras permanecen y la pieza enemiga queda paralizada en la casilla minada hasta el cambio de fase (damas → ajedrez); atrapa a quien entre en la zona mientras duren las damas."
+
+msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника: простая шашка гибнет, дамка становится простой шашкой, а король теряет дамку и ходит как обычная шашка."
+msgstr "Dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial: el peón simple muere, la dama se convierte en peón simple y el rey pierde la dama y se mueve como un peón normal."
+
+msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону."
+msgstr "Dos piedras propias en la diagonal de una casilla son una trampa de retención: la pieza enemiga queda paralizada en la casilla minada hasta el cambio de fase (damas → ajedrez), mientras las piedras permanecen y atrapan a quien entre en la zona."

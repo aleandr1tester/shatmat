@@ -184,7 +184,8 @@
 - **«Новая партия» не сбрасывает правила.** `new_game` в `main.rs` зовёт
   `carry_rules(&old, &mut new)` — переносятся все правила, включая длины фаз
   «по ходам» (`chess_moves`/`checkers_moves`), `max_chain`, `king_escape`,
-  `capture_forward_only`, `no_move_loss`, `promotion_ends_chain`, `go_traps`.
+  `capture_forward_only`, `no_move_loss`, `promotion_ends_chain`, `go_traps`,
+  `mine_mode`.
   Раньше поля перечислялись в `new_game` поштучно, и длины фаз «по ходам»
   терялись. Новое правило, добавленное в `Game`, нужно добавлять в
   `carry_rules` и тест `carry_rules_keeps_every_rule`.
@@ -255,7 +256,7 @@
 I/L/O/U): 31 бит данных + 4 бита версии формата (биты 31–34, сейчас 1) + 10 бит
 расширения (35–36 природа, 37 «бить только вперёд», 38 «нет хода — поражение»,
 39 чип «Пешка-дамка → ферзь», 40 «подсказка до смены», 41 «Ловушки»
-(у классики снимается), 42–44 запас — нули).
+(у классики снимается), 42–43 циклер «Мина» (0/1/2), 44 запас — ноль).
 ID игрока — 8 символов `XXXX-XXXX`; поэтому 8-символьного кода правил нет.
 Старые 7-символьные коды не читаются: `decode` требует 9 значащих символов,
 `from_bytes` — ровно 6 байт (те же 45 бит little-endian). Контрольной суммы
@@ -263,7 +264,7 @@ ID игрока — 8 символов `XXXX-XXXX`; поэтому 8-симво�
 (12–15 у длин фаз, 11–15 у максимума автосмены, 35–63 у лимита хода)
 отвергаются, поэтому опечатка почти всегда даёт «Неверный код».
 `hide_switch_hint` — отдельный бит 40, а не запасное значение поля, как было
-до 0.25.0. Новые правила: свободные биты 42–44, затем расширение формата;
+до 0.25.0. Новые правила: свободный бит 44, затем расширение формата;
 версия формата в битах 31–34 отсекает чужие раскладки. `bits_of` /
 `rules_from_bits` — единственное место раскладки; `encode`/`decode` и
 `to_bytes`/`from_bytes` ходят через них.
@@ -277,13 +278,15 @@ ID игрока — 8 символов `XXXX-XXXX`; поэтому 8-симво�
 `seed` (0.24.5), `damka_pawn_queen` (0.25.0; в старых состояниях — выключен),
 хвост «Ловушек» (0.25.1, 51 байт: `go_traps`, два `u64` камней, две
 `u8`-руки, четыре `u32`-счётчика, два `u64` недвинутых фигур `go_fresh`;
-в старых состояниях — всё нулевое/выкл).
+в старых состояниях — всё нулевое/выкл). После него — 17 байт цикла «Мина»:
+`mine_mode` (u8) и маски клеток `bounded`/`held` (2×u64); без них — «для
+всех» и без флагов.
 
 ### Настройки (`settings.cfg`, main.rs)
 
 Плоский `ключ=значение` рядом с `shatmat.exe`: `mode`, `difficulty`,
 `phase_mode` (`by_moves`/`auto`/`time`), длины фаз, правила шашек (в т.ч.
-`damka_pawn_queen`, `go_traps`), `anim`,
+`damka_pawn_queen`, `go_traps`, `mine_mode`=`all`/`anti`/`detain`), `anim`,
 `pulse`, `captured`, `font_index`, звук/музыка, `log_enabled`, `net_enabled`,
 `net_chat_in_pause`, `net_host_black`. Ключи `no_move_loss` и `hide_switch_hint`
 входят в `Rules` и задаются до `rules.apply` (иначе `apply` перезаписывал бы их
@@ -349,7 +352,16 @@ TCP 47771 — сеанс, UDP 47772 — маяки. Маяк: магия `SMHB`,
   `ply` — число записей `history` после хода; `sq` — клетка жертвы; в сеть не
   входит), `flip_anim`/`flip_anim_from` — анимация жертв мин при смене фаз;
   `zone_anim`/`zone_anim_cells`/`zone_anim_stones` — анимация «камни → контур
-  зоны». Геометрия и
+  зоны»; `mine_mode: MineMode` (`All`/`AntiDamka`/`Detain`), `MineOutcome
+  { killed, demoted, held }`, `mine_can_catch`, `apply_mine_hit` (снять /
+  разжаловать: дамка `crowned=false`, король `bounded=true` / задержать:
+  `held=true`), `release_held` (в `flip_phase` при переходе в шахматы).
+  `Piece.bounded`/`Piece.held`, `Piece::flies()` (дамочный ход: дамка или
+  неразжалованный король). В move-gen задержанные (`held`) не ходят и не
+  бьют (`checker_captures_from`, `checker_quiet_from`, `captures_on`);
+  `bounded`-король летит/бьёт как простая шашка. `go_spent` — только
+  сработавшие камни, «потрачено» в панели = `go_spent + go_stones.count_ones()`.
+  Геометрия и
   запреты постановки —
   `traps::stone_placeable` (свободно, не в толпе, не на стартовом поле
   противника), `traps::completing_vertex`, `traps::on_start_field`.

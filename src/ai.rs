@@ -666,14 +666,36 @@ fn eval_white_in(g: &Game, traps: bool) -> f32 {
         for (r, row) in g.board.iter().enumerate() {
             for (f, cell) in row.iter().enumerate() {
                 let Some(p) = cell else { continue };
-                // Король вне ловушек; недвинутая фигура на старте миной не
-                // ловится, пока не сойдёт с начальной клетки.
-                if p.kind == Kind::King || g.is_fresh(p.side, (f, r)) {
+                // Король вне ловушек в режиме «для всех»; недвинутая фигура
+                // на старте миной не ловится, пока не сойдёт с начальной клетки.
+                if (p.kind == Kind::King && g.mine_mode == crate::game::MineMode::All)
+                    || g.is_fresh(p.side, (f, r))
+                {
                     continue;
                 }
                 let s = if p.side == Side::White { 1.0 } else { -1.0 };
                 let enemy = p.side.other();
-                let ev = trap_value(p);
+                // Цена попадания под мину по режиму: «антидамка» и «задержание»
+                // не снимают фигуру, а разжаловывают/задерживают — потеря меньше.
+                let ev = match g.mine_mode {
+                    crate::game::MineMode::All => trap_value(p),
+                    crate::game::MineMode::AntiDamka => {
+                        if p.kind == Kind::King {
+                            3.0
+                        } else if p.is_damka() {
+                            1.2
+                        } else {
+                            trap_value(p)
+                        }
+                    }
+                    crate::game::MineMode::Detain => {
+                        if p.kind == Kind::King {
+                            1.5
+                        } else {
+                            0.6
+                        }
+                    }
+                };
                 if g.phase == Phase::Checkers {
                     // Угроза фигуре: у врага есть камень в руке, и он реально
                     // может замкнуть мину на этой клетке следующим ходом.
@@ -1070,14 +1092,31 @@ fn stone_priority(g: &Game, me: Side, v: usize) -> f32 {
         let Some(p) = g.board[cell.1][cell.0] else {
             continue;
         };
-        // Король вне ловушек; недвинутая фигура на старте миной не ловится.
-        if p.kind == Kind::King || g.is_fresh(p.side, cell) {
+        // Король вне ловушек в режиме «для всех»; недвинутая фигура на
+        // старте миной не ловится.
+        if (p.kind == Kind::King && g.mine_mode == crate::game::MineMode::All)
+            || g.is_fresh(p.side, cell)
+        {
             continue;
         }
         if p.side == enemy {
             if !crate::traps::mines_on(&new, me, cell).is_empty() {
-                // Камень замыкает мину — фигура гибнет сразу.
-                best = best.max(30.0 + capture_value(g, cell));
+                // Камень замыкает мину: в «для всех» фигура гибнет, в
+                // «антидамке» — разжаловывается, в «задержании» — замирает.
+                let val = match g.mine_mode {
+                    crate::game::MineMode::All => capture_value(g, cell),
+                    crate::game::MineMode::AntiDamka => {
+                        if p.kind == Kind::King {
+                            5.0
+                        } else if p.is_damka() {
+                            2.0
+                        } else {
+                            capture_value(g, cell)
+                        }
+                    }
+                    crate::game::MineMode::Detain => 1.5,
+                };
+                best = best.max(30.0 + val);
             } else if my_ammo_after
                 && crate::traps::completing_vertex(&g.board, &new, me, cell).is_some()
                 && crate::traps::completing_vertex(&g.board, &old, me, cell).is_none()

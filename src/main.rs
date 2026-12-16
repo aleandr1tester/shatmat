@@ -209,6 +209,7 @@ fn main() -> eframe::Result<()> {
     let mut arena_difficulty_black: Option<String> = None;
     let mut arena_holds = 2u8;
     let mut arena_draw_plies = 20usize;
+    let mut arena_search = arena::Search::Budget;
     let mut arena_out = PathBuf::from("arena.csv");
     let mut replay_path: Option<PathBuf> = None;
     // --lang en — язык на один запуск (скриншоты, тесты), выбор не сохраняется.
@@ -268,6 +269,12 @@ fn main() -> eframe::Result<()> {
         }
         if args[i] == "--arena" {
             arena_mode = true;
+        }
+        if args[i] == "--arena-budget" {
+            arena_search = arena::Search::Budget;
+        }
+        if args[i] == "--arena-full" {
+            arena_search = arena::Search::Full;
         }
         if args[i] == "--games" {
             if let Some(p) = args.get(i + 1) {
@@ -345,6 +352,7 @@ fn main() -> eframe::Result<()> {
             holds: arena_holds,
             draw_plies: arena_draw_plies,
             out: arena_out,
+            search: arena_search,
         });
         return Ok(());
     }

@@ -180,9 +180,20 @@ pub fn time_budget(difficulty: Difficulty) -> Duration {
 ///
 /// Это полный перебор: в шашечной фазе с 30–60 тихими ходами он может идти
 /// секунды, поэтому в игре зовётся `best_move_budgeted` (срок + итеративное
-/// углубление). Здесь же — эталон для тестов и турнира ИИ.
+/// углубление). Здесь же — эталон для тестов и `--arena-full`.
+#[allow(dead_code)] // эталон для тестов; турнир и игра зовут вариант с глубиной/сроком
 pub fn best_move(g: &Game, difficulty: Difficulty, seed: &mut u64) -> Option<Move> {
-    best_move_impl(g, difficulty, seed, None).0
+    best_move_with_depth(g, difficulty, seed).0
+}
+
+/// То же, что `best_move`, но возвращает и достигнутую глубину: турниру ИИ
+/// она нужна в CSV, чтобы отличать «бюджет закончился» от «глубина дошла».
+pub fn best_move_with_depth(
+    g: &Game,
+    difficulty: Difficulty,
+    seed: &mut u64,
+) -> (Option<Move>, u8) {
+    best_move_impl(g, difficulty, seed, None)
 }
 
 /// Лучший ход с ограничением времени: итеративное углубление от глубины 1
@@ -196,7 +207,18 @@ pub fn best_move_budgeted(
     seed: &mut u64,
     budget: Duration,
 ) -> Option<Move> {
-    best_move_impl(g, difficulty, seed, Some(Instant::now() + budget)).0
+    best_move_budgeted_depth(g, difficulty, seed, budget).0
+}
+
+/// Бюджетный поиск с глубиной: для турнира ИИ, чтобы писать её в CSV.
+/// Поведение то же, что у `best_move_budgeted`.
+pub fn best_move_budgeted_depth(
+    g: &Game,
+    difficulty: Difficulty,
+    seed: &mut u64,
+    budget: Duration,
+) -> (Option<Move>, u8) {
+    best_move_impl(g, difficulty, seed, Some(Instant::now() + budget))
 }
 
 /// Общая часть: `deadline == None` — ровно прежний полный перебор (тот же

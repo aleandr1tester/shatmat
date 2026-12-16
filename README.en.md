@@ -29,7 +29,7 @@ Project page with screenshots: <https://aleandr1tester.github.io/shatmat/>
   outline, and the capture target with a red ring and line.
 - The start-screen demo plays by your current settings — phase lengths and
   switching mode, checkers rules, traps, difficulty — and shows them in the
-  sidebar: phase, clocks, "switch in N moves", turn, score, "traps in hand",
+  sidebar: phase, clocks, "switch in N moves", turn, score, the "STONES" block,
   the move log and the result. Change the settings and the demo is rebuilt; the
   log keeps itself scrolled to the latest move, and "Game rules" opens with the
   "show" link (collapsed by default). Clicking the board or the plate starts
@@ -226,7 +226,17 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   intersections, a mine is a line between its stones, an amber ring marks a
   threatened piece (the opponent has a stone in hand), a reddish ring marks a
   complete mine under a piece in the chess phase, and dots show where a stone
-  can be placed. The panel shows "Traps in hand: white N · black M".
+  can be placed.
+- **How many stones and where from.** The panel has a "STONES" block: for each
+  side "in hand" (how many can be spent; they can only be spent in the
+  checkers phase and when no capture is forced), "earned" (the weight of all
+  captured pieces: a pawn or a man — 1, a strong piece or a checker king — 2,
+  the king and a piece taken by a mine — 0) and "spent" (placed and fired
+  stones); earned = in hand + spent. Next to each captured piece by the board
+  there is a badge: 1–2 gems (how many stones it gave **its owner**) or a
+  crossed coin — the piece was taken by a mine and gave no stones. A checker
+  king and a crowned pawn give 2 stones (a crown in checkers; in chess a
+  crowned pawn looks like a pawn but has two gems).
 - **Network:** the protocol carries stones, the pool and the stone move, but
   network play with traps has not been tested yet. `--demo traps` is a demo
   position for checking.

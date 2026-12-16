@@ -1940,8 +1940,14 @@ msgstr "En el crepúsculo, sin jugadas, el turno pasa; si ambos están atascados
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "En ajedrez, quedarse sin jugadas es ahogado (tablas), no derrota."
 
-msgid "Ловушки в руке: белые {w} · чёрные {b}"
-msgstr "Trampas en mano: blancas {w} · negras {b}"
+msgid "КАМНИ"
+msgstr "PIEDRAS"
+
+msgid "белые: {held} в руке · получено {earned} · потрачено {spent}"
+msgstr "blancas: {held} en mano · obtenidas {earned} · gastadas {spent}"
+
+msgid "чёрные: {held} в руке · получено {earned} · потрачено {spent}"
+msgstr "negras: {held} en mano · obtenidas {earned} · gastadas {spent}"
 
 msgid "камень"
 msgstr "piedra"
@@ -1955,8 +1961,8 @@ msgstr "Trampas sí"
 msgid "Ловушки выкл"
 msgstr "Trampas no"
 
-msgid "Ловушки: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
-msgstr "Trampas: las piezas capturadas dan piedras (peón o ficha 1, pieza fuerte 2)."
+msgid "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают."
+msgstr "Trampas: solo la captura normal da piedras — al dueño de la pieza capturada: peón o ficha — 1, pieza fuerte (caballo, alfil, torre, reina, dama) — 2. El rey y la pieza atrapada por una mina no dan piedras."
 
 msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника."
 msgstr "En la fase de damas se coloca una piedra en lugar de mover — en un cruce libre con como mucho una pieza alrededor y no en el campo inicial del rival."
@@ -1964,5 +1970,5 @@ msgstr "En la fase de damas se coloca una piedra en lugar de mover — en un cru
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
 msgstr "Dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; el rey está fuera de las trampas."
 
-msgid "Ловушки: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
-msgstr "Trampas: peones y fichas capturados dan 1 piedra, las piezas fuertes 2. En la fase de damas se coloca una piedra en lugar de mover (si no hay captura obligatoria) — en un cruce libre con como mucho una pieza alrededor y no en el campo inicial del rival; dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; el rey está fuera de las trampas."
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
+msgstr "Trampas: solo la captura normal da piedras — peones y fichas capturados dan 1 piedra, las piezas fuertes 2; el rey y la pieza atrapada por una mina no dan piedras. En la fase de damas se coloca una piedra en lugar de mover (si no hay captura obligatoria) — en un cruce libre con como mucho una pieza alrededor y no en el campo inicial del rival; dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; el rey está fuera de las trampas."

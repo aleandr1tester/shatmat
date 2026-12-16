@@ -335,7 +335,7 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
         g.phase = row.phase;
         g.turn = row.side;
         if g.phase == Phase::Checkers && g.traps_enabled() {
-            g.fire_all_mines();
+            let _ = g.fire_all_mines();
         }
     } else {
         g.turn = row.side;

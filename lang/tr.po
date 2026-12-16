@@ -1940,8 +1940,14 @@ msgstr "Alacakaranlıkta hamle yoksa sıra geçer; ikisi de sıkıştıysa alaca
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "Satrançta hamle kalmaması pattır (beraberlik), yenilgi değil."
 
-msgid "Ловушки в руке: белые {w} · чёрные {b}"
-msgstr "Elde tuzak: beyaz {w} · siyah {b}"
+msgid "КАМНИ"
+msgstr "TAŞLAR"
+
+msgid "белые: {held} в руке · получено {earned} · потрачено {spent}"
+msgstr "beyaz: {held} elde · kazanılan {earned} · harcanan {spent}"
+
+msgid "чёрные: {held} в руке · получено {earned} · потрачено {spent}"
+msgstr "siyah: {held} elde · kazanılan {earned} · harcanan {spent}"
 
 msgid "камень"
 msgstr "taş"
@@ -1955,8 +1961,8 @@ msgstr "Tuzaklar açık"
 msgid "Ловушки выкл"
 msgstr "Tuzaklar kapalı"
 
-msgid "Ловушки: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
-msgstr "Tuzaklar: alınan taşlar taş verir (piyon veya dama 1, güçlü taş 2)."
+msgid "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают."
+msgstr "Tuzaklar: taş yalnızca normal alımda verilir — alınan taşın sahibine: piyon veya dama — 1, güçlü taş (at, fil, kale, vezir, dama) — 2. Şah ve mayınla alınan taş taş vermez."
 
 msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника."
 msgstr "Dama fazında hamle yerine taş konur — çevresinde en fazla bir taş bulunan boş bir kesişime ve rakibin başlangıç alanına değil."
@@ -1964,5 +1970,5 @@ msgstr "Dama fazında hamle yerine taş konur — çevresinde en fazla bir taş 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
 msgstr "Bir karenin köşegenindeki iki kendi taşınız başlangıç karesinden çıkmış bir düşman taşını taşlarla birlikte yakalar; şah tuzaklardan muaf."
 
-msgid "Ловушки: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
-msgstr "Tuzaklar: alınan piyonlar ve damalar 1 taş, güçlü taşlar 2 verir. Dama fazında (zorunlu alım yoksa) hamle yerine taş konur — çevresinde en fazla bir taş bulunan boş bir kesişime ve rakibin başlangıç alanına değil; bir karenin köşegenindeki iki kendi taşınız başlangıç karesinden çıkmış bir düşman taşını taşlarla birlikte yakalar; şah tuzaklardan muaf."
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
+msgstr "Tuzaklar: taş yalnızca normal alımda verilir — alınan piyonlar ve damalar 1 taş, güçlü taşlar 2 verir; şah ve mayınla alınan taş taş vermez. Dama fazında (zorunlu alım yoksa) hamle yerine taş konur — çevresinde en fazla bir taş bulunan boş bir kesişime ve rakibin başlangıç alanına değil; bir karenin köşegenindeki iki kendi taşınız başlangıç karesinden çıkmış bir düşman taşını taşlarla birlikte yakalar; şah tuzaklardan muaf."

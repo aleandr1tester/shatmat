@@ -44,7 +44,7 @@
 | лог (короткая подпись) | log | Log | registro | journal | günlük | то же, что журнал партии: короткое слово в интерфейсе (кнопки, поля отчёта) |
 | просмотр | review | Ansicht | revisión | revue | inceleme | режим листания партии или лога |
 | правила партии | game rules | Partieregeln | reglas de la partida | règles de la partie | parti kuralları | настройки, общие для обеих сторон |
-| демонстрация | demo | Demo | demostración | démo | gösterim | партия ИИ против ИИ до старта |
+| демонстрация | demo | Demo | demostración | démo | gösterim | партия ИИ против ИИ на стартовом экране; сайдбар показывает её ходы, часы и смену фаз, играет по текущим настройкам |
 | гид | guide | Leitfaden | guía | guide | rehber | экран обучения: правила, фигуры, примеры |
 | просмотр лога | log review | Log-Ansicht | revisión del registro | revue du journal | günlük incelemesi | листание сохранённой партии |
 

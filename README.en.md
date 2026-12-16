@@ -11,7 +11,9 @@ Project page with screenshots: <https://aleandr1tester.github.io/shatmat/>
 ## How to play
 
 - On launch you see the normal game screen, but the game has not started yet:
-  the board is under a matte veil, the timers are stopped, and **Rules** and
+  the board is under a matte veil, a demo game is playing (the computer plays
+  itself), and the right panel is its sidebar: moves, clocks, "switch in N
+  moves", score, log and result, just like in a real game. **Rules** and
   **Settings** are active on the right. Start the game with the **Play** button
   in the right panel or with the `Space` key; there is no separate centre
   button.
@@ -19,12 +21,19 @@ Project page with screenshots: <https://aleandr1tester.github.io/shatmat/>
 - The **Rules** window has tabs **Rules / Pieces**: general rules open by
   default, and the **Pieces** tab opens the reference.
 - Click a piece to select it, click a highlighted square to make a move.
-- The last move stays highlighted until the next move: the square the piece
-  left is tinted softly, the square it landed on is brighter with an outline
-  (like on chess.com). For a capture series, the start of the series and the
-  final square are highlighted; for a stone, a ring marks the placement point.
+- The last move stays highlighted until the next move: both squares get the
+  same soft tint (30 %), and the destination square is also outlined (like on
+  chess.com). For a capture series, the start of the series and the final
+  square are highlighted; for a stone, a ring marks the placement point.
   While the computer is thinking, its intended move is shown with a dashed
   outline, and the capture target with a red ring and line.
+- The start-screen demo plays by your current settings — phase lengths and
+  switching mode, checkers rules, traps, difficulty — and shows them in the
+  sidebar: phase, clocks, "switch in N moves", turn, score, "traps in hand",
+  the move log and the result. Change the settings and the demo is rebuilt; the
+  log keeps itself scrolled to the latest move, and "Game rules" opens with the
+  "show" link (collapsed by default). Clicking the board or the plate starts
+  the game; "New game" in the lobby restarts the demo. The demo is silent.
 - `Space` — pause, `R` — new game, `H` — rules, `Esc` — clear selection.
   Text in the rules window can be selected and copied with the mouse.
 - Only the outline of the side to move pulses softly, and only on pieces that
@@ -105,7 +114,9 @@ Every setting — rules, difficulty, look, sound, network — is written to
 The format is plain `key=value` and can be edited by hand.
 
 The start-screen demo plays by the same rules as your settings: phase lengths,
-switch mode and checkers rules come from there. Pack choices (pieces, sounds,
+switch mode, checkers rules and traps come from there (and difficulty sets the
+pace of its search); the sidebar shows its moves, clocks and phase switch, and
+the demo is rebuilt when the settings change. Pack choices (pieces, sounds,
 music) still live in `packs/current.txt` and also survive a restart.
 
 ## System requirements
@@ -441,18 +452,21 @@ can be disabled in the **Mate · trajectories** setting.
   Before its move it pauses for 1.3–1.8 s (up to 2.4 s after twilight) and
   highlights the piece it is going to capture (a red ring and a line from its
   piece); if the search took time, the pause is shorter (at least ~0.5 s) — the
-  move still fits in about 2 seconds. While the computer is thinking, the
+  move still fits in about 2–3 seconds (hard — up to ~3 s if the search uses
+  the whole budget). While the computer is thinking, the
   phase timer is stopped (twilight waits for its move to finish), but the move
   clock runs — the computer's time ticks down; once its move is made, the turn
   and the clock pass to the player immediately. It searches for its move in a
   separate thread: checkers search can be heavy, but the window, clocks and
   animation never freeze.
-  Search is time-limited: **medium** up to 0.75 s, **hard** up to 1.6 s. Depth
+  Search is time-limited: **medium** up to 0.75 s, **hard** up to 2.5 s. Depth
   is built iteratively (1, 2, … up to the target: 3 half-moves in chess and 5
   in checkers for medium, 4 and 5 for hard), and the best move from the last
   completed depth is used. In easy positions the target depth is reached; in
-  heavy ones (many quiet moves in checkers) it stops at 3–4 — before, a full
-  depth-5 search in such a checkers position took 5–30 seconds.
+  heavy ones (many quiet moves in checkers) medium stops at 3–4, while hard's
+  2.5 s budget usually completes depth 5 (a full search there takes ~1–3 s,
+  and 4 on the heaviest positions) — before, a full depth-5 search in such a
+  checkers position took 5–30 seconds.
   In checkers the computer is careful with the king: it does not put it under
   attack if there is a safe move, and it values the loss of the king very
   highly. Difficulty is chosen there as well: **easy** (moves almost

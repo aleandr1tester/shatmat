@@ -452,6 +452,30 @@ fn main() -> eframe::Result<()> {
             if app.game.nature == Nature::Checkers {
                 app.new_game();
             }
+            // Демо-партия — в выбранной природе и по правилам игры: иначе
+            // `--demo lobby --mode chess` показывал бы гибридную демонстрацию
+            // с сайдбаром от шахмат.
+            app.sync_demo();
+            // Демо-снимки стартового экрана: `lobby` — позиция «в разгаре»
+            // (16 полуходов) уже в выбранной природе; `lobby_end` — конец
+            // демо-партии (sync_demo мог пересобрать демо и сбросить статус).
+            match demo_for_app.as_deref() {
+                Some("lobby") => {
+                    app.demo = lobby_demo_preset(&app.game, 16);
+                    app.demo.move_anim_secs = app.game.move_anim_secs;
+                    // Снимок — статичный: демонстрация стартует через 3 с,
+                    // как и при обычном запуске (кадр сделан раньше).
+                    app.demo_delay = 3.0;
+                }
+                Some("lobby_end") => {
+                    app.demo.status = game::Status::Win {
+                        side: Side::White,
+                        reason: "мат".into(),
+                    };
+                    app.demo_delay = 0.0;
+                }
+                _ => {}
+            }
             // Первый запуск: файл настроек создаём сразу, чтобы его было видно
             // рядом с игрой и можно было править руками. Демо, снимки и
             // покадровая съёмка — не игра пользователя: им файл не создаём
@@ -600,21 +624,18 @@ fn kind_file(kind: Kind) -> &'static str {
 /// Демонстрационная партия: компьютер играет сам с собой на стартовом экране.
 /// Демонстрация на стартовом экране: те же правила, что у игрока.
 ///
-/// Настройки читаются из `settings.cfg` до создания демо, поэтому лобби
-/// выглядит так же, как будет идти партия: те же длины фаз, та же смена
-/// по времени или по ходам, те же правила шашек.
-fn lobby_demo_game(nature: Nature) -> Game {
+/// Правила и природу берём из `game` (`carry_rules`) — ровно те, что сейчас
+/// выбраны в настройках: длины фаз и режим смены, правила шашек, «Ловушки»,
+/// таймер хода. Поэтому лобби выглядит так же, как будет идти партия.
+/// Поменяли настройки — `App::fresh_demo`/`App::sync_demo` пересоберут демо.
+fn lobby_demo_game(game: &Game) -> Game {
     // Демонстрация играет в той же природе, что выбрана в настройках:
     // в режиме «только шашки» на стартовом экране тоже шашечная позиция.
-    let mut g = Game::new_nature(20.0, nature);
-    g.set_twilight_by_moves(true);
-    g.set_phase_len(Phase::Chess, 6);
-    g.set_phase_len(Phase::Checkers, 4);
-    g.mandatory_capture = true;
-    g.crown_non_pawns = true;
-    g.max_chain = true;
-    g.king_escape = true;
-    g.promotion_choice = false;
+    let mut g = Game::new_nature(20.0, game.nature);
+    carry_rules(game, &mut g);
+    // Случайные длительности фаз в автосмене — свои у каждой демонстрации.
+    g.seed_rng(lobby_demo_seed());
+    g.refresh_phase_timer();
     g
 }
 
@@ -626,9 +647,10 @@ fn lobby_demo_seed() -> u64 {
         .unwrap_or(0x9E37_79B9_7F4A_7C15)
 }
 
-/// Позиция «в разгаре» для снимка стартового экрана: несколько ходов подряд.
-fn lobby_demo_preset(plies: usize) -> Game {
-    let mut g = lobby_demo_game(Nature::Hybrid);
+/// Позиция «в разгаре» для снимка стартового экрана: несколько ходов подряд
+/// по тем же правилам, что и у игрока.
+fn lobby_demo_preset(game: &Game, plies: usize) -> Game {
+    let mut g = lobby_demo_game(game);
     let mut seed = 0x1234_5678_9ABC_DEF0u64;
     for _ in 0..plies {
         let moves = g.all_moves();
@@ -641,8 +663,30 @@ fn lobby_demo_preset(plies: usize) -> Game {
         let i = ((seed >> 33) as usize) % moves.len();
         g.apply(moves[i]);
         g.settle_twilight();
+        demo_auto_promote(&mut g);
     }
     g
+}
+
+/// Демо — ИИ против ИИ: превращение пешки решается сразу ферзём (как за
+/// компьютером в игре); диалог выбора — только для игрока, поэтому демо не
+/// должно ждать выбора и «зависать» на нём.
+fn demo_auto_promote(g: &mut Game) {
+    if g.pending_promotion.is_some() {
+        g.choose_promotion(Kind::Queen);
+    }
+}
+
+/// Совпадают ли правила демо-партии с правилами игры. Сравниваем всё, что
+/// переносит `carry_rules`: код правил (природа, длины, режим смены, правила
+/// шашек, «Ловушки», подсказка) плюс два поля, которых в коде правил нет, —
+/// `promotion_ends_chain` и `move_timer`. Если разошлись — лобби пересобирает
+/// демонстрацию (`App::sync_demo`), чтобы показывать игру с текущими
+/// настройками, а не с прежними.
+fn demo_rules_match(demo: &Game, game: &Game) -> bool {
+    rulecode::Rules::from_game(demo) == rulecode::Rules::from_game(game)
+        && demo.promotion_ends_chain == game.promotion_ends_chain
+        && demo.move_timer == game.move_timer
 }
 
 /// Делит срубленные фигуры на две группы: белые (показываются слева)
@@ -1858,9 +1902,16 @@ pub struct App {
     ai_retry: f32,
     /// Демонстрационная партия ИИ против ИИ на стартовом экране.
     demo: Game,
+    /// Имя демо-режима из `--demo` (None — обычный запуск): нужно, чтобы
+    /// демо-снимки стартового экрана (`lobby`, `lobby_end`) пересобирались
+    /// под новые правила, не теряя своей позиции/результата.
+    demo_name: Option<String>,
     demo_seed: u64,
     demo_wait: f32,
     demo_rx: Option<std::sync::mpsc::Receiver<Option<Move>>>,
+    /// Момент запуска поиска хода демо: из паузы вычитается время поиска
+    /// (как `ai_started` в игре), чтобы «сложно» думало дольше, а темп не плыл.
+    demo_think_start: Option<std::time::Instant>,
     demo_end_pause: f32,
     /// Пауза перед стартом демонстрации: даём развернуть окно.
     demo_delay: f32,
@@ -1913,6 +1964,9 @@ pub struct App {
     review_ply: usize,
     /// Прокрутка журнала ходов в панели (0 — верх).
     panel_scroll: f32,
+    /// Высота области журнала на прошлом кадре: при её изменении (окно
+    /// подогналось, карточка правил свернулась) журнал докручивается в конец.
+    panel_view_h: f32,
     /// Прокрутка памятки правил в карточке (когда строк больше, чем влезает).
     rules_scroll: f32,
     /// Сколько ходов было на прошлом кадре: новый ход прокручивает к концу.
@@ -2104,6 +2158,13 @@ impl App {
             demo.as_deref()
         };
         apply_demo(&mut game, demo_game);
+        // Демо-партия — по текущим правилам игры (та же природа и правила):
+        // лобби показывает игру с настройками, а не с заводскими правилами.
+        let lobby_demo = if demo.as_deref() == Some("lobby") {
+            lobby_demo_preset(&game, 16)
+        } else {
+            lobby_demo_game(&game)
+        };
         let rules_open = demo.as_deref() == Some("rules");
         let settings_open = matches!(
             demo.as_deref(),
@@ -2213,14 +2274,12 @@ impl App {
             ai_after_twilight: false,
             ai_rx: None,
             ai_retry: 0.0,
-            demo: if demo.as_deref() == Some("lobby") {
-                lobby_demo_preset(16)
-            } else {
-                lobby_demo_game(Nature::Hybrid)
-            },
+            demo: lobby_demo,
             demo_seed: lobby_demo_seed(),
+            demo_name: demo.clone(),
             demo_wait: 0.7,
             demo_rx: None,
+            demo_think_start: None,
             demo_end_pause: 0.0,
             demo_delay: 3.0,
             demo_replay: 0.0,
@@ -2245,7 +2304,14 @@ impl App {
             show_checker_icons: true,
             mate_lines: true,
             mate_escape: true,
-            rules_open: true,
+            // В лобби памятка по умолчанию свёрнута: главное — журнал
+            // демонстрации, часы и счётчик смены фаз; раскрыть — «показать».
+            // В демо-снимках (кроме лобби) оставляем раскрытой, как было.
+            rules_open: match demo.as_deref() {
+                Some(d) if d.starts_with("lobby") => false,
+                Some(_) => true,
+                None => false,
+            },
             rules_seen_log: 0,
             font_faces,
             font_index,
@@ -2263,6 +2329,7 @@ impl App {
             review_side_stats: String::new(),
             review_ply: 0,
             panel_scroll: 0.0,
+            panel_view_h: 0.0,
             rules_scroll: 0.0,
             panel_seen_moves: 0,
             panel_jump: None,
@@ -2771,6 +2838,35 @@ impl App {
         }
     }
 
+    /// Свежая демо-партия по текущим правилам игры — для стартового экрана.
+    ///
+    /// Правила и природа берутся из `self.game` (как и в «Новой партии»):
+    /// поменяли настройки — лобби показывает игру с новыми правилами, а не с
+    /// заводскими. Заодно сбрасываются зерно, лог и паузы демонстрации.
+    fn fresh_demo(&mut self) {
+        self.demo = lobby_demo_game(&self.game);
+        self.demo.move_anim_secs = self.game.move_anim_secs;
+        self.demo_seed = lobby_demo_seed();
+        self.demo_seed0 = self.demo_seed;
+        self.demo_start = Some(logging::now_string());
+        self.demo_logged = false;
+        self.demo_wait = 0.5;
+        self.demo_rx = None;
+        self.demo_think_start = None;
+        self.demo_end_pause = 0.0;
+        self.demo_replay = 0.0;
+    }
+
+    /// Догоняет демо-партию за настройками: если правила игры разошлись с
+    /// правилами демонстрации, пересобирает её. Так лобби всегда показывает
+    /// игру с текущими настройками — и после окна настроек, и после кода
+    /// правил, и после смены природы.
+    fn sync_demo(&mut self) {
+        if !demo_rules_match(&self.demo, &self.game) {
+            self.fresh_demo();
+        }
+    }
+
     /// Начинает новую партию с текущими настройками.
     ///
     /// В сетевой партии ничего не делает: состояние синхронно у обоих,
@@ -2796,7 +2892,9 @@ impl App {
         self.game.refresh_phase_timer();
         self.game.move_anim_secs = smooth;
         self.ai_wait = 0.6;
-        self.rules_open = !self.started;
+        // Журнал важнее памятки: после «Новой партии» она свёрнута — и в
+        // лобби (там журнал демонстрации), и в партии.
+        self.rules_open = false;
         self.ai_preview = None;
         self.ai_preview_phase = None;
         self.ai_started = None;
@@ -2818,6 +2916,12 @@ impl App {
         self.last_log = None;
         self.journal = false;
         self.journal_text.clear();
+        // В лобби «Новая партия» перезапускает демонстрацию: иначе кнопка
+        // выглядела бы «мёртвой» — партия ещё не начата, а демо идёт своим
+        // чередом. В игре демо не видно, там это ничего не меняет.
+        if !self.started {
+            self.fresh_demo();
+        }
     }
 
     /// Слепок «что звучало в прошлом кадре»: последний ход и счётчики
@@ -2846,6 +2950,9 @@ impl App {
         if self.started || self.review || self.guide {
             return;
         }
+        // Настройки могли поменять (окно настроек, код правил, природа):
+        // демонстрация должна идти по тем же правилам, что и будущая партия.
+        self.sync_demo();
         // Первые секунды после запуска демонстрацию не крутим: окно часто
         // открывается не на весь экран, и его успевают развернуть.
         if self.demo_delay > 0.0 {
@@ -2862,6 +2969,9 @@ impl App {
         // ползунок управляет игрой, демо и разбором.
         self.demo.move_anim_secs = self.game.move_anim_secs;
         self.demo.tick(dt);
+        // Демо — ИИ против ИИ: превращение пешки решается сразу ферзём (как
+        // за компьютером в игре), иначе демо замерло бы на выборе фигуры.
+        demo_auto_promote(&mut self.demo);
         if self.demo.is_over() {
             // Отдельный лог демо-партии: разбирать такие партии так же
             // удобно, как настоящие.
@@ -2879,16 +2989,7 @@ impl App {
             self.demo_end_pause += dt;
             self.demo_replay += dt;
             if self.demo_end_pause > 8.8 {
-                self.demo = lobby_demo_game(self.game.nature);
-                self.demo.move_anim_secs = self.game.move_anim_secs;
-                self.demo_seed = lobby_demo_seed();
-                self.demo_seed0 = self.demo_seed;
-                self.demo_start = Some(logging::now_string());
-                self.demo_logged = false;
-                self.demo_wait = 0.5;
-                self.demo_rx = None;
-                self.demo_end_pause = 0.0;
-                self.demo_replay = 0.0;
+                self.fresh_demo();
             }
             return;
         }
@@ -2897,6 +2998,8 @@ impl App {
                 Ok(mv) => {
                     if let Some(mv) = mv {
                         self.demo.apply(mv);
+                        // Превращение пешки в демо решается сразу ферзём.
+                        demo_auto_promote(&mut self.demo);
                     }
                     // Концовку (мало фигур) показываем быстрее, чтобы демо
                     // не вязло в мёртвых позициях; шахматная часть при полной
@@ -2908,13 +3011,22 @@ impl App {
                         .flatten()
                         .filter(|c| c.is_some())
                         .count();
-                    self.demo_wait = if pieces <= 6 {
+                    let base = if pieces <= 6 {
                         0.7
                     } else if self.demo.phase == Phase::Chess {
                         2.4
                     } else {
                         1.1
                     };
+                    // Как `App::ai_wait` в игре: из паузы вычитаем время
+                    // поиска, но не меньше 0,5 с. Так «сложно» думает дольше,
+                    // а темп демонстрации не плывёт (≈2–3 с на ход).
+                    let spent = self
+                        .demo_think_start
+                        .take()
+                        .map(|t| t.elapsed().as_secs_f32())
+                        .unwrap_or(0.0);
+                    self.demo_wait = (base - spent).max(0.5);
                     self.demo_end_pause = 0.0;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
@@ -2922,6 +3034,7 @@ impl App {
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     self.demo_wait = 0.4;
+                    self.demo_think_start = None;
                 }
             }
         }
@@ -2934,18 +3047,23 @@ impl App {
                 .wrapping_mul(6364136223846793005)
                 .wrapping_add(1442695040888963407);
             let (tx, rx) = std::sync::mpsc::channel();
+            // Демонстрация играет на выбранной сложности — как и будущая
+            // партия: «легко» — случайные ходы, «сложно» думает дольше
+            // (до 2,5 с; пауза перед следующим ходом при этом сжимается).
+            let difficulty = self.difficulty;
             std::thread::spawn(move || {
                 // Как в игре: со сроком, чтобы демо-партия не «зависала» на
                 // шашечной фазе с десятками тихих ходов.
                 let mv = ai::best_move_budgeted(
                     &g,
-                    Difficulty::Medium,
+                    difficulty,
                     &mut seed,
-                    ai::time_budget(Difficulty::Medium),
+                    ai::time_budget(difficulty),
                 );
                 let _ = tx.send(mv);
             });
             self.demo_rx = Some(rx);
+            self.demo_think_start = Some(std::time::Instant::now());
         }
     }
 
@@ -4398,7 +4516,13 @@ impl App {
 
     /// Шапка окна: название, версия, режим и кнопки настроек/правил.
     fn paint_header(&self, painter: &egui::Painter, layout: &Layout) {
-        let pal = Palette::for_phase(self.game.phase);
+        // В лобби шапка красится по фазе демонстрации, как и вся панель.
+        let phase = if self.started || self.review {
+            self.game.phase
+        } else {
+            self.demo.phase
+        };
+        let pal = Palette::for_phase(phase);
         let x = layout.header.left();
         spaced_text(
             painter,
@@ -4767,10 +4891,10 @@ impl App {
             }
         }
 
-        // Последний ход — как на chess.com: клетка «откуда» подсвечена мягче,
-        // «куда» — ярче и с обводкой; горит до следующего хода. У серии
-        // взятий `from` — начало серии, `to` — итоговая клетка. Камень
-        // (`from == to`) — точка на пересечении, её рисует `paint_go`.
+        // Последний ход — как на chess.com: обе клетки — одна и та же мягкая
+        // заливка (30 %), а «куда» дополнительно обведено; горит до следующего
+        // хода. У серии взятий `from` — начало серии, `to` — итоговая клетка.
+        // Камень (`from == to`) — точка на пересечении, её рисует `paint_go`.
         if let Some((from, to)) = g.last_move {
             if from != to {
                 painter.rect_filled(
@@ -4781,12 +4905,12 @@ impl App {
                 painter.rect_filled(
                     layout.square_rect(to).shrink(1.0),
                     5.0,
-                    alpha(pal.accent, 0.56),
+                    alpha(pal.accent, 0.30),
                 );
                 painter.rect_stroke(
                     layout.square_rect(to).shrink(2.0),
                     5.0,
-                    Stroke::new(1.8_f32, alpha(pal.accent, 0.90)),
+                    Stroke::new(2.0_f32, alpha(pal.accent, 0.92)),
                     egui::StrokeKind::Inside,
                 );
             }
@@ -6163,7 +6287,15 @@ impl App {
     /// должна перекрашиваться вместе с доской, иначе переход выглядит
     /// разорванным.
     fn paint_panel(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
-        let g = &self.game;
+        // В лобби (партия ещё не начата) панель показывает демонстрацию — те
+        // же ходы, часы, счётчик смены фаз, счёт и «Ловушки», что и в игре, по
+        // текущим настройкам. В партии и в разборе — саму партию.
+        let lobby = !self.started && !self.review;
+        let g = if self.started || self.review {
+            &self.game
+        } else {
+            &self.demo
+        };
         let forced_now = g.forced_capture_squares();
         let mut end_chain_clicked = false;
         let pal = Palette::for_phase(g.phase);
@@ -6442,9 +6574,12 @@ impl App {
         let sub = if g.trans > 0.0 {
             // Во время сумерек подпись не нужна: переход виден по анимации.
             String::new()
-        } else if self.net_left {
+        } else if self.started && self.net_left {
             i18n::tr("Соперник вышел из игры").to_string()
-        } else if self.mode == Mode::Network && self.net_idle >= NET_IDLE_LIMIT_SECS {
+        } else if self.started
+            && self.mode == Mode::Network
+            && self.net_idle >= NET_IDLE_LIMIT_SECS
+        {
             i18n::tr("соперник не ходит — можно завершить партию").to_string()
         } else if g.paused {
             match self.pause_side {
@@ -6487,7 +6622,7 @@ impl App {
             "переход ждёт конца взятия".to_string()
         } else if g.passes >= 2 {
             "нет ходов — сумерки выводят из тупика".to_string()
-        } else if self.mode == Mode::Computer && g.turn == Side::Black {
+        } else if !lobby && self.mode == Mode::Computer && g.turn == Side::Black {
             "компьютер думает…".to_string()
         } else {
             i18n::trf(
@@ -6675,7 +6810,8 @@ impl App {
         } else if let game::Status::Check(_) = &g.status {
             badge(painter, Pos2::new(x + w, y - 2.0), "ШАХ", cur.danger, true, 11.0);
         } else if g.chain.is_some() {
-            if !g.mandatory_capture && !self.settings && !self.rules {
+            // «Закончить» — действие игрока; в лобби серию ведёт ИИ, кнопки нет.
+            if !g.mandatory_capture && !self.settings && !self.rules && !lobby {
                 let r = Rect::from_min_size(
                     Pos2::new(x + w - 120.0, y - 2.0),
                     Vec2::new(120.0, 28.0),
@@ -6750,7 +6886,7 @@ impl App {
                 9.5,
                 alpha(cur.accent, 0.9),
             );
-        } else if over {
+        } else if over && !lobby {
             // После партии журнал управляемый: колесо и клик листают партию.
             text_fit_right(
                 painter,
@@ -6823,7 +6959,7 @@ impl App {
                     },
                     "Превращение в бою завершает ход: дошла до последнего ряда — стала дамкой."
                         .to_string(),
-                    if self.game.no_move_loss {
+                    if g.no_move_loss {
                 "Нет хода — поражение; остальные ничьи — по каноническим правилам."
             } else {
                 "Нет хода — ничья; остальные ничьи — по каноническим правилам."
@@ -6931,8 +7067,13 @@ impl App {
             let sides = &all_sides[1..];
             let content_h = lines.len() as f32 * line_h;
             let max_off = (content_h - view_h).max(0.0);
-            // Новый ход — прокручиваем к концу, как в чате.
-            if self.panel_seen_moves != g.history.len() {
+            // Новый ход — прокручиваем к концу, как в чате. Высота области
+            // тоже меняется (окно подогналось после старта, карточка правил
+            // свернулась/раскрылась) — тогда тоже держим конец, иначе
+            // последние ходы оставались бы за кадром.
+            let height_changed = (self.panel_view_h - view_h).abs() > 0.5;
+            self.panel_view_h = view_h;
+            if self.panel_seen_moves != g.history.len() || height_changed {
                 self.panel_seen_moves = g.history.len();
                 self.panel_scroll = max_off;
             }
@@ -6963,7 +7104,7 @@ impl App {
                 );
                 let resp = ui.interact(row, ui.id().with(("panel_move", idx)), Sense::click());
                 // Подсветка только там, где клик действительно что-то делает.
-                if resp.hovered() && over && !is_current {
+                if resp.hovered() && over && !lobby && !is_current {
                     clip.rect_filled(band, 5.0, alpha(cur.accent, 0.10));
                 }
                 if is_current {
@@ -7041,7 +7182,7 @@ impl App {
                 let galley = painter.layout_job(job);
                 let text_dy = ((line_h - galley.size().y) * 0.5).max(0.0);
                 clip.galley(Pos2::new(x + 2.0, ry + text_dy), galley, Color32::WHITE);
-                if resp.clicked() && over {
+                if resp.clicked() && over && !lobby {
                     self.panel_jump = Some(idx + 1);
                 }
             }
@@ -7065,17 +7206,23 @@ impl App {
             // правил съедает высоту журнала, и строки наезжали друг на друга.
             let hint_h = 17.0;
             if log_top + hint_h <= log_bottom {
+                // В лобби ход делает демонстрация, а не игрок.
+                let hint = if lobby {
+                    "Демонстрация: компьютер играет сам с собой"
+                } else {
+                    "пока тихо — сделайте первый ход"
+                };
                 text_fit(
                     painter,
                     Pos2::new(x, log_top),
-                    "пока тихо — сделайте первый ход",
+                    hint,
                     w,11.0,
                     alpha(cur.text_dim, 0.78),
                 );
             }
             // Совет про шашечную фазу нужен только в сумерках: в одной игре
             // фазы не меняются.
-            let tip = if self.game.nature == Nature::Hybrid {
+            let tip = if g.nature == Nature::Hybrid {
                 i18n::tr_owned(
                     "Совет: в шашечной фазе король превращается в дамку — съешьте его и победите."
                         .to_string(),
@@ -7305,10 +7452,10 @@ impl App {
             self.rules_open = !self.rules_open;
             self.rules_scroll = 0.0;
         }
-        // Идёт партия и в журнал записан новый ход — сводка снова сворачивается,
-        // чтобы не занимать место у журнала. Раскрыть можно ссылкой.
-        if self.started
-            && !self.settings
+        // Записан новый ход (в партии или в демонстрации лобби) — сводка
+        // снова сворачивается, чтобы не занимать место у журнала. Раскрыть
+        // можно ссылкой.
+        if !self.settings
             && self.rules_open
             && g.log.len() > self.rules_seen_log
         {
@@ -7320,9 +7467,10 @@ impl App {
         // Окна поверх панели не прячут её нижние кнопки: сайдбар выглядит так
         // же, как в игре. Клики по ним перехватывает щит окна — он регистрируется
         // позже, поэтому оказывается сверху.
-        if over {
+        if over && !lobby {
             // Финальные кнопки стоят там же, где игровые: меняется только
-            // содержимое — добавлены журнал и просмотр партии.
+            // содержимое — добавлены журнал и просмотр партии. В лобби, когда
+            // демонстрация закончилась, остаются обычные кнопки старта.
             if button(ui, rules_btn, "Журнал", false, &cur,12.0) {
                 self.journal_text = self.build_journal_text();
                 self.journal = true;
@@ -7344,7 +7492,7 @@ impl App {
             }
             return;
         }
-        if self.game.pending_promotion.is_some() {
+        if g.pending_promotion.is_some() {
             return;
         }
         if button_resp(ui, rules_btn, "Правила", false, &cur, 12.0, i18n::tr("H — правила")).clicked() {
@@ -7400,7 +7548,7 @@ impl App {
         ).clicked() {
             self.new_game();
         }
-        if end_chain_clicked {
+        if end_chain_clicked && !lobby {
             self.game.end_chain();
             if self.net_active() {
                 self.net_send(net::OutMsg::ChainEnd);
@@ -7636,13 +7784,36 @@ net_host_black={}
         self.game.promotion_ends_chain = flag("promotion_ends", self.game.promotion_ends_chain);
         self.game.move_timer = flag("move_timer", self.game.move_timer);
         sound::set_volume(num("sound_volume", sound::volume() as f32) as u32);
-        self.game.no_move_loss = flag("no_move_loss", self.game.no_move_loss);
-        self.game.hide_switch_hint = flag("hide_switch_hint", self.game.hide_switch_hint);
+        // Эти два правила входят в `Rules` — задаём их до `apply`, иначе
+        // `apply` перезаписал бы их значениями `from_game` (и ключи
+        // `no_move_loss`/`hide_switch_hint` из settings.cfg терялись).
+        rules.no_move_loss = flag("no_move_loss", rules.no_move_loss);
+        rules.hide_switch_hint = flag("hide_switch_hint", rules.hide_switch_hint);
         rules.go_traps = flag("go_traps", rules.go_traps);
         music::set_volume(num("music_volume", music::volume() as f32) as u32);
         rules.apply(&mut self.game);
-        self.demo = lobby_demo_game(self.game.nature);
-        rules.apply(&mut self.demo);
+        // Демо-партия — по тем же правилам, что и игра (а не по заводским).
+        // Демо-снимки стартового экрана сохраняют свою позицию: `lobby` —
+        // «в разгаре» по новым правилам, `lobby_end` — конец демо-партии.
+        match self.demo_name.as_deref() {
+            Some("lobby") => {
+                self.demo = lobby_demo_preset(&self.game, 16);
+                self.demo.move_anim_secs = self.game.move_anim_secs;
+                // Как при обычном старте: 3 с демонстрация стоит (окно
+                // успевает развернуться, снимок — детерминированный), потом
+                // играет дальше.
+                self.demo_delay = 3.0;
+            }
+            Some("lobby_end") => {
+                self.fresh_demo();
+                self.demo.status = game::Status::Win {
+                    side: Side::White,
+                    reason: "мат".into(),
+                };
+                self.demo_delay = 0.0;
+            }
+            _ => self.fresh_demo(),
+        }
         self.game.move_anim_secs = num("anim", self.game.move_anim_secs);
         self.pulse_on = flag("pulse", self.pulse_on);
         self.captured_view = match get("captured").unwrap_or("") {
@@ -8448,7 +8619,7 @@ group_title(painter, right_x, ry, i18n::tr("Режим игры"), pal.accent);
                 // начинаются с шашечной позиции, поэтому партия перезапускается.
                 self.game.set_nature(*nature);
                 self.new_game();
-                self.demo = lobby_demo_game(*nature);
+                self.fresh_demo();
             }
         }
         ry += 36.0;
@@ -14126,6 +14297,104 @@ mod tests {
             Some((2, 1)),
             "вышедшая со старта — ловится"
         );
+    }
+
+
+    /// Демо-партия стартового экрана идёт по правилам игры: те же длины фаз,
+    /// режим смены, правила шашек, «Ловушки» и таймер хода — «видеть игру со
+    /// всеми результатами настроек». `sync_demo` сравнивает именно это.
+    #[test]
+    fn lobby_demo_follows_game_rules() {
+        use crate::game::{Nature, Phase};
+        let mut g = Game::new(20.0);
+        g.set_twilight_by_moves(true);
+        g.set_phase_len(Phase::Chess, 2);
+        g.set_phase_len(Phase::Checkers, 8);
+        g.move_time_limit = 45.0;
+        g.move_left = 45.0;
+        g.move_timer = true;
+        g.mandatory_capture = false;
+        g.max_chain = true;
+        g.go_traps = true;
+        g.promotion_ends_chain = false;
+        g.checkers_len = 10.0;
+        g.refresh_phase_timer();
+
+        let d = lobby_demo_game(&g);
+        assert!(demo_rules_match(&d, &g), "правила демо совпадают с игрой");
+        assert_eq!(d.nature, Nature::Hybrid);
+        assert_eq!(d.chess_moves, 2, "длина шахматной фазы «по ходам»");
+        assert_eq!(d.checkers_moves, 8, "длина шашечной фазы «по ходам»");
+        assert!(!d.mandatory_capture);
+        assert!(d.max_chain);
+        assert!(d.go_traps, "ловушки включены и в демо");
+        assert!(d.move_timer);
+        assert_eq!(d.move_time_limit, 45.0);
+        assert_eq!(d.move_left, 45.0, "таймер хода стартует с полного лимита");
+        assert!(!d.promotion_ends_chain);
+        assert_eq!(d.checkers_len, 10.0);
+        assert_eq!(d.phase_left, d.chess_len, "таймер фазы — по правилам игры");
+        assert!(d.history.is_empty(), "демо начинается с начала партии");
+        // Та же стартовая расстановка (Piece не PartialEq — сравниваем по полям).
+        let board_key = |b: &[[Option<game::Piece>; 8]; 8]| -> Vec<Option<(Side, Kind, bool)>> {
+            b.iter()
+                .flatten()
+                .map(|p| p.map(|p| (p.side, p.kind, p.crowned)))
+                .collect()
+        };
+        assert_eq!(
+            board_key(&d.board),
+            board_key(&g.board),
+            "та же стартовая расстановка"
+        );
+
+        // Поменяли настройку — sync_demo увидит расхождение и пересоберёт демо.
+        let mut g2 = g.clone();
+        g2.set_phase_len(Phase::Chess, 3);
+        assert!(!demo_rules_match(&d, &g2), "другая длина фазы — не совпадает");
+        let mut g3 = g.clone();
+        g3.move_timer = false;
+        assert!(!demo_rules_match(&d, &g3), "таймер хода вне кода правил");
+        let mut g4 = g.clone();
+        g4.set_nature(Nature::Chess);
+        assert!(!demo_rules_match(&d, &g4), "другая природа — не совпадает");
+
+        // Классические шашки: демо — шашечная расстановка, без сумерек.
+        let mut c = Game::new(20.0);
+        c.set_nature(Nature::Checkers);
+        c.set_phase_len(Phase::Checkers, 8);
+        let dc = lobby_demo_game(&c);
+        assert_eq!(dc.nature, Nature::Checkers);
+        assert_eq!(dc.phase, Phase::Checkers);
+        assert!(!dc.twilight_on());
+        assert_eq!(dc.checkers_moves, 8);
+        assert!(demo_rules_match(&dc, &c));
+    }
+
+    /// Превращение пешки в демо решается сразу ферзём: диалог выбора — только
+    /// для игрока, а демо не должно замирать на `pending_promotion`.
+    #[test]
+    fn demo_auto_promote_makes_queen() {
+        use crate::game::{Kind, Phase, Piece, Side};
+        let mut g = Game::new(20.0);
+        g.phase = Phase::Chess;
+        g.board = [[None; 8]; 8];
+        g.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+        g.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
+        g.board[6][0] = Some(Piece::new(Side::White, Kind::Pawn)); // a7
+        g.turn = Side::White;
+        assert!(g.promotion_choice, "по умолчанию выбор фигуры включён");
+        g.apply(game::Move {
+            from: (0, 6),
+            to: (0, 7),
+            captured: None,
+        });
+        assert_eq!(g.pending_promotion, Some((0, 7)), "ход ждёт выбора фигуры");
+        demo_auto_promote(&mut g);
+        assert!(g.pending_promotion.is_none(), "демо не ждёт выбора");
+        let p = g.piece_at((0, 7)).expect("пешка на a8");
+        assert_eq!(p.kind, Kind::Queen, "превращение в ферзя");
+        assert_eq!(g.turn, Side::Black, "ход перешёл сопернику");
     }
 
     /// Живая проверка: реальный POST в Google-форму. Не входит в обычный

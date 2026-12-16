@@ -676,6 +676,8 @@ git log --oneline
 git show --stat HEAD
 ```
 
+The improvement plan and the review fact-check are in `docs/PLAN.md`.
+
 ## Structure
 
 - `src/game.rs` — rules: moves, captures, promotions, game statuses.

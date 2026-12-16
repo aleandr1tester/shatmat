@@ -234,7 +234,9 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   the king and a piece taken by a mine — 0) and "spent" (placed and fired
   stones); earned = in hand + spent. Next to each captured piece by the board
   there is a badge: 1–2 gems (how many stones it gave **its owner**) or a
-  crossed coin — the piece was taken by a mine and gave no stones. A checker
+  crossed coin — the piece was taken by a mine and gave no stones. The badge
+  sits in the middle of the piece's bottom edge: on a dark capsule in the
+  checkers phase, and gems only (no capsule) in the chess phase. A checker
   king and a crowned pawn give 2 stones (a crown in checkers; in chess a
   crowned pawn looks like a pawn but has two gems).
 - **Network:** the protocol carries stones, the pool and the stone move, but

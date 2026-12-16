@@ -705,6 +705,13 @@ struct CapturedItem {
 /// (белая — светлая с тёмным ободком, чёрная — тёмная со светлым), как камни
 /// на доске.
 fn paint_stone_gem(painter: &egui::Painter, c: Pos2, r: f32, side: Side) {
+    // Лёгкая тень — как у камней на доске: камешек читается и на фигуре,
+    // и на тёмном фоне, даже когда подложки-капсулы нет.
+    painter.circle_filled(
+        c + Vec2::new(0.0, r * 0.35),
+        r * 1.05,
+        Color32::from_black_alpha(60),
+    );
     match side {
         Side::White => {
             painter.circle_filled(c, r, Color32::from_rgb(242, 236, 224));
@@ -6030,6 +6037,7 @@ impl App {
                         item.stones,
                         item.mine,
                         pal,
+                        checkers,
                     );
                 }
             }
@@ -6038,9 +6046,9 @@ impl App {
 
     /// Значок камней у срубленной фигуры: камешек за каждый камень, который
     /// она дала владельцу (1 — простая, 2 — сильная), или перечёркнутый
-    /// камешек, если фигура снята миной и камней не дала. Рисуется в правом
-    /// нижнем углу фигуры поверх тёмной подложки, чтобы читался и на светлой
-    /// шашке, и на тёмной фигуре.
+    /// камешек, если фигура снята миной и камней не дала. Стоит **по центру
+    /// нижнего края** фигуры. В шашечной фазе — на тёмной подложке-капсуле
+    /// (круглая шашка), в шахматной — только камешки, без подложки.
     #[allow(clippy::too_many_arguments)]
     fn paint_capture_stone_badge(
         &self,
@@ -6051,6 +6059,7 @@ impl App {
         stones: u8,
         mine: bool,
         pal: &Palette,
+        checkers: bool,
     ) {
         if !mine && stones == 0 {
             return;
@@ -6065,21 +6074,25 @@ impl App {
             n * 2.0 * r + (n - 1.0) * gap + 2.0 * pad
         };
         let h = 2.0 * r + 2.0 * pad;
-        // Угол фигуры: у шашки — круг, у шахматной фигуры — картинка 0.82
-        // от размера, поэтому значок чуть заходит на её правый нижний край.
-        let right = center.x + size * 0.46;
-        let bottom = center.y + size * 0.42;
-        let pill = Rect::from_min_size(Pos2::new(right - w, bottom - h), Vec2::new(w, h));
-        painter.rect_filled(pill, h * 0.5, Color32::from_black_alpha(150));
-        painter.rect_stroke(
-            pill,
-            h * 0.5,
-            Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.16)),
-            egui::StrokeKind::Inside,
+        // По центру нижнего края: у шашки край — окружность радиуса size/2,
+        // у шахматной фигуры картинка 0.82 от размера (низ — 0.41).
+        let anchor = Pos2::new(
+            center.x,
+            center.y + size * if checkers { 0.50 } else { 0.42 },
         );
+        let pill = Rect::from_center_size(anchor, Vec2::new(w, h));
+        if checkers {
+            painter.rect_filled(pill, h * 0.5, Color32::from_black_alpha(150));
+            painter.rect_stroke(
+                pill,
+                h * 0.5,
+                Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.16)),
+                egui::StrokeKind::Inside,
+            );
+        }
         if mine {
             // Перечёркнутый камешек: фигура снята миной — камней не дала.
-            let c = pill.center();
+            let c = anchor;
             let col = alpha(pal.danger, 0.95);
             painter.circle_stroke(c, r * 0.82, Stroke::new((r * 0.22).max(1.1), col));
             let d = r * 0.52;
@@ -6089,10 +6102,10 @@ impl App {
             );
             return;
         }
-        let mut cx = pill.left() + pad + r;
-        let cy = pill.center().y;
+        let total = n * 2.0 * r + (n - 1.0) * gap;
+        let mut cx = anchor.x - total * 0.5 + r;
         for _ in 0..stones.min(2) {
-            paint_stone_gem(painter, Pos2::new(cx, cy), r, side);
+            paint_stone_gem(painter, Pos2::new(cx, anchor.y), r, side);
             cx += 2.0 * r + gap;
         }
     }

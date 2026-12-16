@@ -369,6 +369,9 @@ pub struct Game {
     pub selected: Option<Square>,
     pub legal: Vec<Move>,
     pub chain: Option<Square>,
+    /// Последний ход для подсветки: откуда и куда. У серии взятий — начало
+    /// серии и итоговая клетка (серия — один ход); у камня `from == to` —
+    /// точка постановки (i, j) в 1..=7, а не клетка.
     pub last_move: Option<(Square, Square)>,
     /// Последнее взятие: клетка и съеденная фигура (для анимации и повтора).
     pub last_capture: Option<(Square, Piece)>,
@@ -1971,7 +1974,15 @@ impl Game {
         } else {
             false
         };
-        self.last_move = Some((from, to));
+        // Серия взятий — один ход: подсветка показывает, откуда фигура вышла
+        // в начале серии, и куда встала в итоге (как последний ход на chess.com).
+        // Продолжение серии узнаём по `chain` (на входе в `apply` он уже стоит).
+        let series_from = if self.chain.is_some() {
+            self.last_move.map(|(f, _)| f).unwrap_or(from)
+        } else {
+            from
+        };
+        self.last_move = Some((series_from, to));
         // Ничья «король против короля»: считаем пустые полуходы.
         self.note_kings_only_ply(captured_info.is_some());
         self.selected = None;
@@ -6829,6 +6840,84 @@ mod russian_checkers {
                 }
             }
         }
+    }
+
+
+    /// Последний ход для подсветки: обычный ход — откуда/куда; серия взятий —
+    /// начало серии и итоговая клетка (серия — один ход); камень — точка
+    /// постановки (`from == to` в координатах пересечения 1..=7).
+    #[test]
+    fn last_move_spans_capture_series_and_stone() {
+        let mut g = Game::new(20.0);
+        g.phase = Phase::Checkers;
+        g.mandatory_capture = false;
+        g.board = [[None; 8]; 8];
+        g.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+        // Чёрный король подальше от диагонали b2–d4–f6 (иначе дамка на f6
+        // могла бы продолжить серию взятием короля).
+        g.board[7][0] = Some(Piece::new(Side::Black, Kind::King)); // a8
+        let mut damka = Piece::new(Side::White, Kind::Pawn);
+        damka.crowned = true;
+        g.board[1][1] = Some(damka); // b2 — белая дамка
+        g.board[2][2] = Some(Piece::new(Side::Black, Kind::Pawn)); // c3
+        g.board[4][4] = Some(Piece::new(Side::Black, Kind::Pawn)); // e5
+        g.board[6][0] = Some(Piece::new(Side::Black, Kind::Pawn)); // a7
+        g.turn = Side::White;
+
+        // Первый отрезок серии: b2×c3 → d4.
+        g.apply(Move {
+            from: (1, 1),
+            to: (3, 3),
+            captured: Some((2, 2)),
+        });
+        assert_eq!(g.last_move, Some(((1, 1), (3, 3))), "первый отрезок серии");
+        assert!(g.chain.is_some(), "серия продолжается");
+
+        // Второй отрезок: d4×e5 → f6. Начало серии остаётся b2.
+        g.apply(Move {
+            from: (3, 3),
+            to: (5, 5),
+            captured: Some((4, 4)),
+        });
+        assert_eq!(
+            g.last_move,
+            Some(((1, 1), (5, 5))),
+            "серия: откуда ушла в начале и куда встала в итоге"
+        );
+        assert!(g.chain.is_none(), "серия окончена");
+        assert_eq!(g.turn, Side::Black);
+
+        // Обычный ход соперника — подсветка переходит на него.
+        g.apply(Move {
+            from: (0, 6),
+            to: (1, 5),
+            captured: None,
+        });
+        assert_eq!(g.last_move, Some(((0, 6), (1, 5))));
+
+        // Ход-камень: from == to — точка постановки (i, j) в 1..=7.
+        let mut t = Game::new(20.0);
+        t.phase = Phase::Checkers;
+        t.go_traps = true;
+        t.mandatory_capture = false;
+        t.board = [[None; 8]; 8];
+        t.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+        t.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
+        t.go_pool = [1, 0];
+        t.turn = Side::White;
+        let v = crate::traps::vertex(4, 4).expect("точка (4,4)");
+        let sq = crate::traps::vertex_sq(v);
+        t.apply(Move {
+            from: sq,
+            to: sq,
+            captured: None,
+        });
+        assert_eq!(
+            t.last_move,
+            Some((sq, sq)),
+            "камень: последний ход — точка постановки"
+        );
+        assert!(t.go_stones[0] & (1u64 << v) != 0, "камень стоит на доске");
     }
 
 }

@@ -453,10 +453,18 @@ fn main() -> eframe::Result<()> {
                 app.new_game();
             }
             // Первый запуск: файл настроек создаём сразу, чтобы его было видно
-            // рядом с игрой и можно было править руками.
-            let path = App::settings_path();
-            if !path.exists() {
-                let _ = std::fs::write(path, app.settings_snapshot());
+            // рядом с игрой и можно было править руками. Демо, снимки и
+            // покадровая съёмка — не игра пользователя: им файл не создаём
+            // (иначе прогон скриншотов подкладывал бы свои правила следующим
+            // снимкам, например «Ловушкам» — без камней и мин).
+            let scripted = shot_for_app.is_some()
+                || demo_for_app.is_some()
+                || frames_dir_for_app.is_some();
+            if !scripted {
+                let path = App::settings_path();
+                if !path.exists() {
+                    let _ = std::fs::write(path, app.settings_snapshot());
+                }
             }
             app.settings_last = app.settings_snapshot();
             // Скриншоты: открытые настройки с раскрытой памяткой правил.
@@ -1863,6 +1871,10 @@ pub struct App {
     demo_seed0: u64,
     demo_logged: bool,
     shot: Option<Shot>,
+    /// Запуск без игрока (демо, снимки, покадровая съёмка): настройки не
+    /// пишем, чтобы прогон скриншотов не оставлял рядом с exe свой
+    /// `settings.cfg` — иначе следующие снимки снимаются с чужими правилами.
+    scripted: bool,
     frames: u32,
     /// Покадровая съёмка для сайта: `--frames <папка>`.
     frames_dir: Option<PathBuf>,
@@ -2215,6 +2227,7 @@ impl App {
             demo_start: None,
             demo_seed0: 0,
             demo_logged: false,
+            scripted: shot.is_some() || demo.is_some() || frames.is_some(),
             shot: shot.map(|path| Shot {
                 path,
                 requested: false,
@@ -3211,33 +3224,30 @@ impl App {
 
     /// После локального клика: если применён ход — отправить его.
     /// `before` — позиция last_move до клика, чтобы не отправить старый ход.
+    ///
+    /// Сам ход берём из истории: `last_move` у серии взятий помнит начало
+    /// серии (для подсветки), а по сети нужно отправить именно этот отрезок.
     fn net_after_local_move(&mut self, before: Option<(Square, Square)>) {
-        if !self.net_active() {
+        if !self.net_active() || self.game.last_move == before {
             return;
         }
+        let Some(rec) = self.game.history.last() else {
+            return;
+        };
+        let (from, to) = (rec.from, rec.to);
+        let captured = self.game.last_capture.map(|(sq, _)| sq);
         if self.game.pending_promotion.is_some() {
             // превращение ждёт выбора фигуры — ход уйдёт после выбора
-            if let Some((from, to)) = self.game.last_move {
-                if before != Some((from, to)) {
-                    let captured = self.game.last_capture.map(|(sq, _)| sq);
-                    self.net_pending_move = Some(Move { from, to, captured });
-                }
-            }
-        } else if self.game.last_move != before {
-            if let Some((from, to)) = self.game.last_move {
-                let captured = self.game.last_capture.map(|(sq, _)| sq);
-                // пешка дошла до последней горизонтали без диалога — это ферзь
-                let promo = self.game.history.last().and_then(|r| {
-                    // Ход-камень (from == to) — не превращение пешки.
-                    if r.from != r.to && r.from == from && r.to == to && r.kind == Kind::Pawn {
-                        Some(Kind::Queen)
-                    } else {
-                        None
-                    }
-                });
-                self.net_send_move(Move { from, to, captured }, promo);
-            }
+            self.net_pending_move = Some(Move { from, to, captured });
+            return;
         }
+        // пешка дошла до последней горизонтали без диалога — это ферзь
+        let promo = if rec.from != rec.to && rec.kind == Kind::Pawn {
+            Some(Kind::Queen)
+        } else {
+            None
+        };
+        self.net_send_move(Move { from, to, captured }, promo);
     }
 
     /// Новая сетевая партия: правила хоста + seed.
@@ -4413,6 +4423,11 @@ impl App {
     /// Активная анимация хода: (откуда, куда, прогресс 0..1).
     fn active_move_anim(&self, g: &Game) -> Option<(Square, Square, f32)> {
         let (from, to) = g.last_move?;
+        if from == to {
+            // Ход-камень: фигура не двигается, анимации хода нет (координаты
+            // from/to — точка пересечения, а не клетки).
+            return None;
+        }
         if g.is_over() {
             let t = if self.started { self.replay } else { self.demo_replay };
             let p = ((t % 4.0) / 2.8).clamp(0.0, 1.0);
@@ -4560,6 +4575,21 @@ impl App {
                         c + Vec2::new(-rr * 0.30, -rr * 0.30),
                         rr * 0.30,
                         alpha(Color32::WHITE, 0.16),
+                    );
+                }
+            }
+        }
+        // 2b) Последний ход-камень: мягкое кольцо на точке, куда его поставили.
+        // У камня нет клетки «откуда/куда» — клетку не подсвечиваем.
+        if let Some((a, b)) = g.last_move {
+            if a == b {
+                if let Some(v) = traps::vertex_of_sq(a) {
+                    let c = vpos(v);
+                    painter.circle_filled(c, cell * 0.24, alpha(pal.accent, 0.14));
+                    painter.circle_stroke(
+                        c,
+                        cell * 0.24,
+                        Stroke::new(2.0_f32, alpha(pal.accent, 0.90)),
                     );
                 }
             }
@@ -4737,13 +4767,27 @@ impl App {
             }
         }
 
-        // последний ход
+        // Последний ход — как на chess.com: клетка «откуда» подсвечена мягче,
+        // «куда» — ярче и с обводкой; горит до следующего хода. У серии
+        // взятий `from` — начало серии, `to` — итоговая клетка. Камень
+        // (`from == to`) — точка на пересечении, её рисует `paint_go`.
         if let Some((from, to)) = g.last_move {
-            for sq in [from, to] {
+            if from != to {
                 painter.rect_filled(
-                    layout.square_rect(sq).shrink(1.0),
+                    layout.square_rect(from).shrink(1.0),
                     5.0,
-                    alpha(pal.accent, 0.16),
+                    alpha(pal.accent, 0.30),
+                );
+                painter.rect_filled(
+                    layout.square_rect(to).shrink(1.0),
+                    5.0,
+                    alpha(pal.accent, 0.56),
+                );
+                painter.rect_stroke(
+                    layout.square_rect(to).shrink(2.0),
+                    5.0,
+                    Stroke::new(1.8_f32, alpha(pal.accent, 0.90)),
+                    egui::StrokeKind::Inside,
                 );
             }
         }
@@ -4824,20 +4868,6 @@ impl App {
                     layout.square_rect(from).shrink(1.0),
                     5.0,
                     alpha(pal.accent, 0.18),
-                );
-            }
-        }
-        if let Some(mv) = self.ai_preview {
-            if self.mode == Mode::Computer && g.turn == Side::Black && !g.is_over() {
-                painter.rect_filled(
-                    layout.square_rect(mv.from).shrink(1.0),
-                    5.0,
-                    alpha(pal.accent, 0.18),
-                );
-                painter.rect_filled(
-                    layout.square_rect(mv.to).shrink(1.0),
-                    5.0,
-                    alpha(pal.accent, 0.14),
                 );
             }
         }
@@ -5162,27 +5192,76 @@ impl App {
             }
         }
 
-        // Компьютер выбрал ход: 2–3 секунды показываем, какую фигуру он берёт.
+        // Компьютер выбрал ход: пунктиром показываем, откуда и куда он пойдёт
+        // (сплошная заливка — за последним ходом), красным — кого он берёт.
         if let Some(mv) = self.ai_preview {
             if self.mode == Mode::Computer && g.turn == Side::Black && !g.is_over() {
-                let from_rect = layout.square_rect(mv.from);
-                if let Some(cap) = mv.captured {
-                    let rect = layout.square_rect(cap);
-                    let pulse = 0.5 + 0.5 * (self.time * 5.0).sin();
-                    painter.line_segment(
-                        [from_rect.center(), rect.center()],
-                        Stroke::new(2.0_f32, alpha(pal.danger, 0.30 + 0.25 * pulse)),
+                let pulse = 0.5 + 0.5 * (self.time * 5.0).sin();
+                if mv.from == mv.to {
+                    // Камень: пунктирное кольцо на точке постановки; если мина
+                    // кого-то снимает — красное кольцо на жертве и линия к ней.
+                    if let Some(v) = traps::vertex_of_sq(mv.from) {
+                        let (i, j) = traps::vertex_sq(v);
+                        let c = Pos2::new(
+                            layout.board.left() + i as f32 * layout.cell,
+                            layout.board.bottom() - j as f32 * layout.cell,
+                        );
+                        painter.circle_stroke(
+                            c,
+                            layout.cell * 0.25,
+                            Stroke::new(2.0_f32, alpha(pal.accent, 0.90)),
+                        );
+                        if let Some(victim) = stone_victim(g, v) {
+                            let rect = layout.square_rect(victim);
+                            painter.line_segment(
+                                [c, rect.center()],
+                                Stroke::new(2.0_f32, alpha(pal.danger, 0.30 + 0.25 * pulse)),
+                            );
+                            painter.circle_stroke(
+                                rect.center(),
+                                layout.cell * 0.46,
+                                Stroke::new(2.0_f32, alpha(pal.danger, 0.35 + 0.35 * pulse)),
+                            );
+                            painter.circle_stroke(
+                                rect.center(),
+                                layout.cell * 0.38,
+                                Stroke::new(1.5_f32, alpha(pal.danger, 0.25 + 0.30 * pulse)),
+                            );
+                        }
+                    }
+                } else {
+                    let from_rect = layout.square_rect(mv.from);
+                    dashed_square(
+                        painter,
+                        layout.square_rect(mv.from),
+                        Stroke::new(1.8_f32, alpha(pal.accent, 0.55)),
+                        7.0,
+                        5.0,
                     );
-                    painter.circle_stroke(
-                        rect.center(),
-                        layout.cell * 0.46,
-                        Stroke::new(2.0_f32, alpha(pal.danger, 0.35 + 0.35 * pulse)),
+                    dashed_square(
+                        painter,
+                        layout.square_rect(mv.to),
+                        Stroke::new(2.2_f32, alpha(pal.accent, 0.90)),
+                        7.0,
+                        5.0,
                     );
-                    painter.circle_stroke(
-                        rect.center(),
-                        layout.cell * 0.38,
-                        Stroke::new(1.5_f32, alpha(pal.danger, 0.25 + 0.30 * pulse)),
-                    );
+                    if let Some(cap) = mv.captured {
+                        let rect = layout.square_rect(cap);
+                        painter.line_segment(
+                            [from_rect.center(), rect.center()],
+                            Stroke::new(2.0_f32, alpha(pal.danger, 0.30 + 0.25 * pulse)),
+                        );
+                        painter.circle_stroke(
+                            rect.center(),
+                            layout.cell * 0.46,
+                            Stroke::new(2.0_f32, alpha(pal.danger, 0.35 + 0.35 * pulse)),
+                        );
+                        painter.circle_stroke(
+                            rect.center(),
+                            layout.cell * 0.38,
+                            Stroke::new(1.5_f32, alpha(pal.danger, 0.25 + 0.30 * pulse)),
+                        );
+                    }
                 }
             }
         }
@@ -6167,9 +6246,15 @@ impl App {
                 );
                 y += 26.0;
             }
-            // Строка повтора: кто кого срубил и в каком режиме.
-            let replay_line = if let Some((_, to)) = g.last_move {
-                if let (Some(attacker), Some((_, victim))) = (g.piece_at(to), g.last_capture) {
+            // Строка повтора: кто кого срубил и в каком режиме. У хода-камня
+            // (`from == to`) `to` — точка пересечения, а не клетка: строку по
+            // взятию для него не строим.
+            let replay_line = if let Some((from, to)) = g.last_move {
+                if from == to {
+                    String::new()
+                } else if let (Some(attacker), Some((_, victim))) =
+                    (g.piece_at(to), g.last_capture)
+                {
                     let phase = if g.phase == Phase::Checkers {
                         i18n::tr("шашки")
                     } else {
@@ -7487,6 +7572,13 @@ net_host_black={}
 
     /// Записывает настройки, если они изменились с прошлого кадра.
     fn save_settings_if_changed(&mut self) {
+        // Демо, снимки и покадровая съёмка — не игра пользователя: настройки не
+        // пишем. Иначе прогон скриншотов оставляет рядом с exe свой settings.cfg,
+        // и следующие снимки (например, «Ловушки») снимаются уже с чужими
+        // правилами — без камней и мин.
+        if self.scripted {
+            return;
+        }
         let snap = self.settings_snapshot();
         if snap == self.settings_last {
             return;
@@ -12540,6 +12632,43 @@ fn lerp_pos(a: Pos2, b: Pos2, t: f32) -> Pos2 {
     Pos2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
 }
 
+/// Пунктирная рамка по периметру прямоугольника — «план» хода компьютера
+/// (сплошная заливка остаётся за уже сделанным последним ходом).
+fn dashed_square(painter: &egui::Painter, rect: Rect, stroke: Stroke, dash: f32, gap: f32) {
+    let r = rect.shrink(2.0);
+    let pts = [
+        r.left_top(),
+        r.right_top(),
+        r.right_bottom(),
+        r.left_bottom(),
+        r.left_top(),
+    ];
+    for seg in pts.windows(2) {
+        painter.extend(egui::Shape::dashed_line(seg, stroke, dash, gap));
+    }
+}
+
+/// Кого снимет мина, если сторона, которая сейчас ходит, поставит камень в
+/// точке `v` (для предпросмотра хода компьютера): первая чужая фигура, не
+/// король и не недвинутая на старте, оказавшаяся под полной миной.
+fn stone_victim(g: &Game, v: usize) -> Option<Square> {
+    let me = g.turn;
+    let enemy = me.other();
+    let new = traps::with_stone(&g.go_stones, me, v);
+    for r in 0..8 {
+        for f in 0..8 {
+            let Some(p) = g.board[r][f] else { continue };
+            if p.side != enemy || p.kind == Kind::King || g.is_fresh(p.side, (f, r)) {
+                continue;
+            }
+            if !traps::mines_on(&new, me, (f, r)).is_empty() {
+                return Some((f, r));
+            }
+        }
+    }
+    None
+}
+
 // Аудит раскладки для `tools/check_all.py`: ловит наложения кнопок друг на
 // друга и текст, который не влез даже минимальным шрифтом. Включается, когда
 // задан SHATMAT_AUDIT_DIR, иначе ничего не стоит.
@@ -13064,6 +13193,10 @@ fn apply_demo(game: &mut Game, demo: Option<&str>) {
             // Чёрные: (4,3)+(5,4) — мина на e4; (2,7) — угол c7.
             game.go_stones[1] = v(4, 3) | v(5, 4) | v(2, 7);
             game.go_pool = [3, 2];
+            // Последним ходом чёрные поставили камень (2,7) — угол c7: видно,
+            // как подсвечивается точка постановки (у камня нет клетки «откуда»).
+            let last = crate::traps::vertex_sq(crate::traps::vertex(2, 7).expect("точка (2,7)"));
+            game.last_move = Some((last, last));
             game.log.push("демо: ловушки го".into());
         }
         Some("promotion") => {
@@ -13949,6 +14082,50 @@ mod tests {
         assert!(!to.promotion_ends_chain);
         assert!(to.hide_switch_hint);
         assert!(to.go_traps);
+    }
+
+    /// Предпросмотр хода-камня: `stone_victim` находит, кого снимет мина,
+    /// если компьютер поставит камень в точку; недвинутые на старте не в счёт.
+    #[test]
+    fn stone_victim_finds_mine_target_for_preview() {
+        use crate::game::{Kind, Phase, Piece, Side};
+        let mut g = Game::new(20.0);
+        g.phase = Phase::Checkers;
+        g.go_traps = true;
+        g.mandatory_capture = false;
+        g.board = [[None; 8]; 8];
+        g.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+        g.board[7][0] = Some(Piece::new(Side::Black, Kind::King)); // a8
+        g.board[3][4] = Some(Piece::new(Side::White, Kind::Pawn)); // e4
+        let v = |i: usize, j: usize| 1u64 << crate::traps::vertex(i, j).unwrap();
+        g.go_stones[1] = v(4, 3); // чёрный камень на углу e4 — полумина
+        g.go_pool = [0, 2];
+        g.turn = Side::Black;
+        let target = crate::traps::vertex(5, 4).unwrap(); // второй угол e4
+        assert_eq!(
+            stone_victim(&g, target),
+            Some((4, 3)),
+            "мина на e4 снимает белую шашку"
+        );
+        // Без камня на первом углу мины не выйдет — жертвы нет.
+        g.go_stones[1] = 0;
+        assert_eq!(stone_victim(&g, target), None);
+        // Недвинутая фигура на старте миной не ловится.
+        g.board[3][4] = None;
+        g.board[1][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c2 — свежая
+        g.go_stones[1] = v(2, 1); // угол c2; второй угол — (3,2)
+        let target = crate::traps::vertex(3, 2).unwrap();
+        assert_eq!(
+            stone_victim(&g, target),
+            None,
+            "свежая шашка на старте не минируется"
+        );
+        g.clear_fresh(Side::White, (2, 1));
+        assert_eq!(
+            stone_victim(&g, target),
+            Some((2, 1)),
+            "вышедшая со старта — ловится"
+        );
     }
 
     /// Живая проверка: реальный POST в Google-форму. Не входит в обычный

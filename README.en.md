@@ -19,6 +19,12 @@ Project page with screenshots: <https://aleandr1tester.github.io/shatmat/>
 - The **Rules** window has tabs **Rules / Pieces**: general rules open by
   default, and the **Pieces** tab opens the reference.
 - Click a piece to select it, click a highlighted square to make a move.
+- The last move stays highlighted until the next move: the square the piece
+  left is tinted softly, the square it landed on is brighter with an outline
+  (like on chess.com). For a capture series, the start of the series and the
+  final square are highlighted; for a stone, a ring marks the placement point.
+  While the computer is thinking, its intended move is shown with a dashed
+  outline, and the capture target with a red ring and line.
 - `Space` — pause, `R` — new game, `H` — rules, `Esc` — clear selection.
   Text in the rules window can be selected and copied with the mouse.
 - Only the outline of the side to move pulses softly, and only on pieces that

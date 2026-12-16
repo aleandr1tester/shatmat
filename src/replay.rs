@@ -317,6 +317,18 @@ pub fn load_game(path: &Path) -> Option<Game> {
 /// Взятие в шахматах — это всегда клетка приземления (`row.to`), а в
 /// шашках — фигура между клетками, её ищет `checker_victim`.
 fn raw_apply(g: &mut Game, row: &MoveRow) {
+    // Серия взятий в логе — это несколько строк подряд с одной и той же
+    // стороной и `from`, равным `to` предыдущей строки. Для подсветки
+    // последнего хода помним начало серии (как `Game::apply` в игре).
+    let continuation = row.capture
+        && !row.stone
+        && row.side != g.turn
+        && g.last_move.map(|(_, t)| t == row.from).unwrap_or(false);
+    let series_from = if continuation {
+        g.last_move.map(|(f, _)| f).unwrap_or(row.from)
+    } else {
+        row.from
+    };
     // Смена фазы по логу: при входе в шашечную фазу мины «просыпаются» —
     // так же, как в игре.
     if row.phase != g.phase {
@@ -353,7 +365,7 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
             board: g.board,
             turn: g.turn,
             phase: row.phase,
-            last_move: Some((row.from, row.from)),
+            last_move: g.last_move,
             last_capture: g.last_capture,
             go_traps: g.go_traps,
             go_stones: g.go_stones,
@@ -401,7 +413,8 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
     let kind_before = piece.kind;
     let damka = piece.crowned;
     g.board[row.to.1][row.to.0] = Some(piece);
-    g.last_move = Some((row.from, row.to));
+    // У серии взятий `from` — начало серии, `to` — итоговая клетка.
+    g.last_move = Some((series_from, row.to));
     // «Ловушки»: фигура, вставшая на мину, гибнет вместе с камнями
     // (король — исключение); в шахматной фазе мины спят.
     let mover_died = if g.phase == Phase::Checkers && g.traps_enabled() {
@@ -427,7 +440,7 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
         board: g.board,
         turn: g.turn,
         phase: row.phase,
-        last_move: Some((row.from, row.to)),
+        last_move: g.last_move,
         last_capture: g.last_capture,
         go_traps: g.go_traps,
         go_stones: g.go_stones,
@@ -833,4 +846,64 @@ mod tests {
         let game = loaded.expect("лог «по времени» открывается");
         assert_eq!(game.history.len(), 2, "оба хода прочитаны");
     }
+
+    /// Просмотр партии: у серии взятий подсветка последнего хода — от начала
+    /// серии до итоговой клетки (как в игре), у камня — точка постановки.
+    #[test]
+    fn raw_apply_highlights_whole_capture_series() {
+        let mut g = Game::new(20.0);
+        g.phase = Phase::Checkers;
+        g.mandatory_capture = false;
+        g.board = [[None; 8]; 8];
+        g.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+        g.board[7][0] = Some(Piece::new(Side::Black, Kind::King)); // a8
+        let mut damka = Piece::new(Side::White, Kind::Pawn);
+        damka.crowned = true;
+        g.board[1][1] = Some(damka); // b2 — белая дамка
+        g.board[2][2] = Some(Piece::new(Side::Black, Kind::Pawn)); // c3
+        g.board[4][4] = Some(Piece::new(Side::Black, Kind::Pawn)); // e5
+        g.board[6][0] = Some(Piece::new(Side::Black, Kind::Pawn)); // a7
+        g.turn = Side::White;
+        let row = |side, from, to, capture, stone| MoveRow {
+            side,
+            from,
+            to,
+            capture,
+            phase: Phase::Checkers,
+            stone,
+        };
+        // b2×c3 → d4, затем d4×e5 → f6 — одна серия одного хода.
+        raw_apply(&mut g, &row(Side::White, (1, 1), (3, 3), true, false));
+        assert_eq!(g.last_move, Some(((1, 1), (3, 3))), "первый отрезок");
+        raw_apply(&mut g, &row(Side::White, (3, 3), (5, 5), true, false));
+        assert_eq!(
+            g.last_move,
+            Some(((1, 1), (5, 5))),
+            "серия: подсветка от начала до итоговой клетки"
+        );
+        assert_eq!(
+            g.snapshots.last().map(|s| s.last_move),
+            Some(Some(((1, 1), (5, 5)))),
+            "снимок для листания хранит то же"
+        );
+        // Ход соперника — подсветка переходит на него.
+        raw_apply(&mut g, &row(Side::Black, (0, 6), (1, 5), false, false));
+        assert_eq!(g.last_move, Some(((0, 6), (1, 5))));
+
+        // Ход-камень: last_move — точка постановки (from == to).
+        let mut t = Game::new(20.0);
+        t.phase = Phase::Checkers;
+        t.go_traps = true;
+        t.mandatory_capture = false;
+        t.board = [[None; 8]; 8];
+        t.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+        t.board[7][0] = Some(Piece::new(Side::Black, Kind::King)); // a8
+        t.go_pool = [1, 0];
+        t.turn = Side::White;
+        raw_apply(&mut t, &row(Side::White, (4, 4), (4, 4), false, true));
+        assert_eq!(t.last_move, Some(((4, 4), (4, 4))));
+        let v = crate::traps::vertex(4, 4).expect("точка (4,4)");
+        assert!(t.go_stones[0] & (1u64 << v) != 0, "камень поставлен");
+    }
+
 }

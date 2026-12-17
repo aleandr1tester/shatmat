@@ -31,7 +31,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use crate::ai::{self, Difficulty};
-use crate::game::{Game, Kind, Phase, Side, Status, MAX_PHASE, MIN_AUTO_SECS};
+use crate::game::{Game, Kind, Nature, Phase, Side, Status, MAX_PHASE, MIN_AUTO_SECS};
 
 /// Режим поиска хода в турнире.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -84,6 +84,18 @@ pub struct Config {
     pub search: Search,
     /// Смена природы: по ходам (сетка `chess` × `checkers`) или авто по времени.
     pub twilight: Twilight,
+    /// Природа партии: сумерки (смена фаз), чистые шахматы или чистые шашки.
+    /// Для классики сетка длин фаз не используется — одна комбинация.
+    pub nature: Nature,
+}
+
+/// Метка природы для CSV (не зависит от языка и локализации).
+fn nature_tag(nature: Nature) -> &'static str {
+    match nature {
+        Nature::Hybrid => "hybrid",
+        Nature::Chess => "chess",
+        Nature::Checkers => "checkers",
+    }
 }
 
 /// Ограниченный максимум авто-фазы для подписи и CSV: как в `game.rs`.
@@ -94,6 +106,10 @@ fn auto_max_clamped(max_secs: f32) -> f32 {
 /// Одна комбинация длин фаз. В авто-режиме длины в ходах не задаются —
 /// одна строка `(0, 0)`, сетка `chess`/`checkers` не используется.
 fn combos(cfg: &Config) -> Vec<(u8, u8)> {
+    // У классики смены природы нет: длины фаз не нужны, одна комбинация.
+    if cfg.nature != Nature::Hybrid {
+        return vec![(0, 0)];
+    }
     match cfg.twilight {
         Twilight::Auto { .. } => vec![(0, 0)],
         Twilight::ByMoves => cfg
@@ -106,6 +122,11 @@ fn combos(cfg: &Config) -> Vec<(u8, u8)> {
 
 /// Подписи колонок «шахм./шашки» для сводки: в авто-режиме длин в ходах нет.
 fn combo_labels(cfg: &Config, chess: u8, checkers: u8) -> (String, String) {
+    match cfg.nature {
+        Nature::Chess => return ("шахматы".to_string(), "—".to_string()),
+        Nature::Checkers => return ("—".to_string(), "шашки".to_string()),
+        Nature::Hybrid => {}
+    }
     match cfg.twilight {
         Twilight::Auto { max_secs } => (
             "авто".to_string(),
@@ -172,23 +193,34 @@ fn play(
     pair: usize,
     search: Search,
     twilight: Twilight,
+    nature: Nature,
 ) -> Row {
-    let mut g = Game::new(60.0);
+    // `new_nature`: шашки — на шашечной доске и с русскими правилами
+    // (любая серия), шахматы — обычная расстановка, гибрид — как раньше.
+    let mut g = Game::new_nature(60.0, nature);
     // Длительности авто-фаз берутся из RNG игры; один seed на пару — те же
-    // «случайные» интервалы у обеих партий пары.
+    // «случайные» интервалы у обеих партий пары. У классики смены фаз нет,
+    // поэтому её счётчики и часы не трогаем.
     g.seed_rng(seed0);
-    g.set_phase_len(Phase::Chess, chess);
-    g.set_phase_len(Phase::Checkers, checkers);
-    g.set_twilight_by_moves(matches!(twilight, Twilight::ByMoves));
-    if let Twilight::Auto { max_secs } = twilight {
-        g.set_auto_max(max_secs);
-        g.set_auto(true);
+    if nature == Nature::Hybrid {
+        g.set_phase_len(Phase::Chess, chess);
+        g.set_phase_len(Phase::Checkers, checkers);
+        g.set_twilight_by_moves(matches!(twilight, Twilight::ByMoves));
+        if let Twilight::Auto { max_secs } = twilight {
+            g.set_auto_max(max_secs);
+            g.set_auto(true);
+        }
     }
     g.set_move_time_limit(180.0);
     g.mandatory_capture = true;
     g.crown_non_pawns = true;
-    g.max_chain = true;
-    g.king_escape = true;
+    // «Как в игре по умолчанию»: в сумерках — максимальная цепочка и уход
+    // короля от боя. В классических шашках — русские правила: любая серия,
+    // как их ставит `new_nature`; шахматные поля к цепочкам не относятся.
+    if nature == Nature::Hybrid {
+        g.max_chain = true;
+        g.king_escape = true;
+    }
     g.promotion_choice = false;
     g.hold_max = holds;
     g.draw_plies = draw_plies;
@@ -206,7 +238,7 @@ fn play(
     let mut ms_total = 0u128;
     let mut depth_sum = 0u64;
     let mut depth_max = 0u8;
-    let time_mode = matches!(twilight, Twilight::Auto { .. });
+    let time_mode = matches!(twilight, Twilight::Auto { .. }) && nature == Nature::Hybrid;
 
     while !g.is_over() && plies < 400 {
         // Докручиваем паузу сумерек и сам переход, чтобы следующий ход
@@ -278,6 +310,14 @@ fn play(
                 g.tick(VIRTUAL_TICK);
             }
         }
+        // Классические ничьи (троекратное повторение, 15 ходов без взятий,
+        // дамки против дамки) и «нечем ходить» объявляются в `tick`. Без
+        // этого классические шашки упирались в лимит 400 полуходов, а не
+        // заканчивались по своим правилам. В гибриде tick крутит ожидание
+        // смены фаз ниже; классику он не меняет, кроме объявления исхода.
+        if nature != Nature::Hybrid {
+            g.tick(0.1);
+        }
         if g.phase != prev_phase {
             flips += 1;
             prev_phase = g.phase;
@@ -291,12 +331,16 @@ fn play(
         Status::Draw { reason } => (format!("draw {}", reason), None),
         _ => ("unfinished".to_string(), None),
     };
-    let winner_behind = match winner {
-        Some(Side::White) => last_flip_material < 0,
-        Some(Side::Black) => last_flip_material > 0,
-        None => false,
-    };
-    let flip_decided = winner.is_some() && plies.saturating_sub(last_flip_ply) <= 2;
+    // У классики смены фаз нет вовсе: «перелом» и «флип» не определены — 0.
+    let has_flips = nature == Nature::Hybrid;
+    let winner_behind = has_flips
+        && match winner {
+            Some(Side::White) => last_flip_material < 0,
+            Some(Side::Black) => last_flip_material > 0,
+            None => false,
+        };
+    let flip_decided =
+        has_flips && winner.is_some() && plies.saturating_sub(last_flip_ply) <= 2;
     Row {
         chess,
         checkers,
@@ -372,6 +416,7 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
                     index,
                     cfg.search,
                     cfg.twilight,
+                    cfg.nature,
                 );
                 emit(cfg, row.clone(), &mut rows, out);
                 emit(cfg, row, &mut rows, out);
@@ -388,6 +433,7 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
                     index,
                     cfg.search,
                     cfg.twilight,
+                    cfg.nature,
                 );
                 emit(cfg, first, &mut rows, out);
                 let second = play(
@@ -401,6 +447,7 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
                     index,
                     cfg.search,
                     cfg.twilight,
+                    cfg.nature,
                 );
                 emit(cfg, second, &mut rows, out);
             }
@@ -429,14 +476,18 @@ fn emit(cfg: &Config, row: Row, rows: &mut Vec<Row>, out: &mut Option<std::fs::F
 
 /// Шапка CSV: одна на весь турнир.
 fn csv_header() -> &'static str {
-    "holds,draw_plies,chess_moves,checkers_moves,seed,result,winner,plies,caps_chess,caps_checkers,flips,last_flip_material,winner_behind,flip_decided,plies_chess,plies_checkers,pair,white_diff,black_diff,ms,ms_total,depth,depth_max,twilight,auto_max_secs\n"
+    "holds,draw_plies,chess_moves,checkers_moves,seed,result,winner,plies,caps_chess,caps_checkers,flips,last_flip_material,winner_behind,flip_decided,plies_chess,plies_checkers,pair,white_diff,black_diff,ms,ms_total,depth,depth_max,twilight,auto_max_secs,nature\n"
 }
 
 /// Одна строка CSV. `result` может содержать запятую — заменяем на `;`.
 fn csv_row(cfg: &Config, r: &Row) -> String {
-    let (tw_tag, auto_max_secs) = match cfg.twilight {
-        Twilight::Auto { max_secs } => ("auto", auto_max_clamped(max_secs)),
-        Twilight::ByMoves => ("moves", 0.0),
+    let (tw_tag, auto_max_secs) = match cfg.nature {
+        Nature::Hybrid => match cfg.twilight {
+            Twilight::Auto { max_secs } => ("auto", auto_max_clamped(max_secs)),
+            Twilight::ByMoves => ("moves", 0.0),
+        },
+        // У классики смены природы нет: ни ходов, ни часов.
+        Nature::Chess | Nature::Checkers => ("none", 0.0),
     };
     let winner = match r.winner {
         Some(Side::White) => "white",
@@ -447,7 +498,7 @@ fn csv_row(cfg: &Config, r: &Row) -> String {
     let ms = r.ms_total / moves;
     let depth = r.depth_sum as f32 / r.plies.max(1) as f32;
     format!(
-        "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:.1},{},{},{:.0}\n",
+        "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:.1},{},{},{:.0},{}\n",
         cfg.holds,
         cfg.draw_plies,
         r.chess,
@@ -473,6 +524,7 @@ fn csv_row(cfg: &Config, r: &Row) -> String {
         r.depth_max,
         tw_tag,
         auto_max_secs,
+        nature_tag(cfg.nature),
     )
 }
 
@@ -534,17 +586,22 @@ pub fn run(cfg: &Config) {
         Search::Budget => "бюджетный, как в игре",
         Search::Full => "полный перебор (--arena-full)",
     };
-    let tw = match cfg.twilight {
-        Twilight::ByMoves => "смена по ходам".to_string(),
-        Twilight::Auto { max_secs } => format!(
-            "смена по времени: авто 10–{:.0} с (виртуальные 3 с/полуход)",
-            auto_max_clamped(max_secs)
-        ),
+    let tw = match cfg.nature {
+        Nature::Hybrid => match cfg.twilight {
+            Twilight::ByMoves => "смена по ходам".to_string(),
+            Twilight::Auto { max_secs } => format!(
+                "смена по времени: авто 10–{:.0} с (виртуальные 3 с/полуход)",
+                auto_max_clamped(max_secs)
+            ),
+        },
+        Nature::Chess => "классические шахматы (смены природы нет)".to_string(),
+        Nature::Checkers => "классические шашки (смены природы нет)".to_string(),
     };
     // Печатаем эффективный конфиг до старта: опечатка в ключах не должна
     // приводить к многочасовому прогону «не того» турнира.
     println!(
-        "конфиг: пар={}, шахматы={:?}, шашки={:?}, A={:?}, B={:?}, holds={}, draw_plies={}",
+        "конфиг: природа={}, пар={}, шахматы={:?}, шашки={:?}, A={:?}, B={:?}, holds={}, draw_plies={}",
+        nature_tag(cfg.nature),
         cfg.games,
         cfg.chess,
         cfg.checkers,
@@ -679,10 +736,13 @@ pub fn run(cfg: &Config) {
     println!("«флип» — доля партий, решённых в первые два полухода после смены фаз.");
     println!("«шах.х/шаш.х» — средние полуходы в фазе, «вз» — средние взятия в фазе.");
     println!("В CSV: ms — среднее время на полуход, ms_total — сумма за партию, depth — средняя глубина, depth_max — максимум.");
-    if matches!(cfg.twilight, Twilight::Auto { .. }) {
+    if cfg.nature == Nature::Hybrid && matches!(cfg.twilight, Twilight::Auto { .. }) {
         println!("«авто» — смена по времени: каждая фаза 10..auto_max с; часы виртуальные, 3 с фазы на полуход.");
-        println!("В CSV: twilight — moves/auto, auto_max_secs — максимум случайной длительности фазы (0 для moves).");
     }
+    if cfg.nature != Nature::Hybrid {
+        println!("классика: смены природы нет — «смены», «лидер↓» и «флип» нулевые; длина и взятия — по фазам природы.");
+    }
+    println!("В CSV: nature — hybrid/chess/checkers; twilight — moves/auto/none; auto_max_secs — максимум случайной длительности фазы (0 для moves и классики).");
 }
 
 #[cfg(test)]
@@ -702,6 +762,7 @@ mod tests {
             out,
             search: Search::Full,
             twilight: Twilight::ByMoves,
+            nature: Nature::Hybrid,
         }
     }
 
@@ -747,6 +808,7 @@ mod tests {
             0,
             Search::Full,
             Twilight::ByMoves,
+            Nature::Hybrid,
         );
         let b = play(
             4,
@@ -759,6 +821,7 @@ mod tests {
             0,
             Search::Full,
             Twilight::ByMoves,
+            Nature::Hybrid,
         );
         assert_eq!(a.result, b.result);
         assert_eq!(a.plies, b.plies);
@@ -799,6 +862,7 @@ mod tests {
             out: PathBuf::from("unused.csv"),
             search: Search::Full,
             twilight: Twilight::ByMoves,
+            nature: Nature::Hybrid,
         };
         let win = |white: Difficulty, black: Difficulty, winner: Option<Side>, result: &str| Row {
             chess: 4,
@@ -852,6 +916,7 @@ mod tests {
             out: PathBuf::from("unused.csv"),
             search: Search::Full,
             twilight: Twilight::ByMoves,
+            nature: Nature::Hybrid,
         };
         let mk = |pair: usize, white: Difficulty, black: Difficulty, winner: Option<Side>, result: &str| Row {
             chess: 4,
@@ -899,6 +964,7 @@ mod tests {
             out: PathBuf::from("unused.csv"),
             search: Search::Budget,
             twilight: Twilight::Auto { max_secs: 20.0 },
+            nature: Nature::Hybrid,
         };
         assert_eq!(combos(&cfg), vec![(0, 0)]);
     }
@@ -917,6 +983,7 @@ mod tests {
             0,
             Search::Full,
             tw,
+            Nature::Hybrid,
         );
         let b = play(
             0,
@@ -929,6 +996,7 @@ mod tests {
             0,
             Search::Full,
             tw,
+            Nature::Hybrid,
         );
         assert_eq!(a.result, b.result);
         assert_eq!(a.plies, b.plies);
@@ -938,5 +1006,105 @@ mod tests {
             a.flips >= 1,
             "за 10–20-секундные фазы природа должна смениться хотя бы раз"
         );
+    }
+    /// Классика (`--nature chess|checkers`): одна комбинация без сетки длин
+    /// фаз, без смен природы и без «переломов»; шашки идут на шашечной доске
+    /// с русскими правилами (любая серия), а не с гибридным максимумом.
+    #[test]
+    fn classic_nature_uses_single_combo_and_no_flips() {
+        let cfg = Config {
+            games: 1,
+            chess: vec![4, 6, 8],
+            checkers: vec![2, 4, 6],
+            difficulty: Difficulty::Easy,
+            difficulty_black: Some(Difficulty::Easy),
+            holds: 0,
+            draw_plies: 20,
+            out: PathBuf::from("unused.csv"),
+            search: Search::Full,
+            twilight: Twilight::ByMoves,
+            nature: Nature::Chess,
+        };
+        assert_eq!(combos(&cfg), vec![(0, 0)], "у классики одна комбинация");
+        let chk = Config { nature: Nature::Checkers, ..cfg };
+        assert_eq!(combos(&chk), vec![(0, 0)]);
+        assert_eq!(combo_labels(&chk, 0, 0), ("—".to_string(), "шашки".to_string()));
+
+        let chess = play(
+            0,
+            0,
+            Difficulty::Easy,
+            Difficulty::Easy,
+            0,
+            20,
+            0xC0FF_EE12_3456_789B,
+            0,
+            Search::Full,
+            Twilight::ByMoves,
+            Nature::Chess,
+        );
+        assert!(chess.plies > 0, "шахматная партия сыграна");
+        assert_eq!(chess.flips, 0, "в шахматах смены природы нет");
+        assert_eq!(chess.plies_chess, chess.plies);
+        assert_eq!(chess.plies_checkers, 0);
+        assert!(!chess.flip_decided && !chess.winner_behind, "флипы — только у сумерек");
+
+        let ch = play(
+            0,
+            0,
+            Difficulty::Easy,
+            Difficulty::Easy,
+            0,
+            20,
+            0xC0FF_EE12_3456_789B,
+            0,
+            Search::Full,
+            Twilight::ByMoves,
+            Nature::Checkers,
+        );
+        assert!(ch.plies > 0, "шашечная партия сыграна");
+        assert_eq!(ch.flips, 0);
+        assert_eq!(ch.plies_checkers, ch.plies);
+        assert_eq!(ch.plies_chess, 0);
+        assert!(!ch.flip_decided && !ch.winner_behind);
+    }
+
+    /// `nature` классики попадает в CSV: одна строка-шапка, одна пара = две
+    /// одинаковые строки (равная сила), `twilight=none`, `chess_moves=0`.
+    #[test]
+    fn classic_nature_csv_marks_nature_and_single_combo() {
+        let out = std::env::temp_dir().join(format!(
+            "shatmat-arena-nature-{}.csv",
+            std::process::id()
+        ));
+        let cfg = Config {
+            games: 1,
+            chess: vec![4, 6, 8],
+            checkers: vec![2, 4, 6],
+            difficulty: Difficulty::Easy,
+            difficulty_black: Some(Difficulty::Easy),
+            holds: 0,
+            draw_plies: 20,
+            out: out.clone(),
+            search: Search::Full,
+            twilight: Twilight::ByMoves,
+            nature: Nature::Checkers,
+        };
+        run(&cfg);
+        let text = std::fs::read_to_string(&out).expect("CSV записан");
+        let mut lines = text.lines();
+        let header = lines.next().expect("шапка");
+        assert!(header.split(',').any(|c| c == "nature"), "в шапке нет nature: {header}");
+        let rows: Vec<Vec<&str>> = lines.map(|l| l.split(',').collect()).collect();
+        assert_eq!(rows.len(), 2, "одна пара = две строки (равная сила)");
+        let idx = header.split(',').position(|c| c == "nature").unwrap();
+        let tw = header.split(',').position(|c| c == "twilight").unwrap();
+        for r in &rows {
+            assert_eq!(r[idx], "checkers");
+            assert_eq!(r[tw], "none");
+            assert_eq!(r[2], "0", "chess_moves=0 у классики");
+            assert_eq!(r[3], "0", "checkers_moves=0 у классики");
+        }
+        let _ = std::fs::remove_file(out);
     }
 }

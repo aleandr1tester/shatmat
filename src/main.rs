@@ -211,6 +211,7 @@ fn main() -> eframe::Result<()> {
     let mut arena_draw_plies = 20usize;
     let mut arena_search = arena::Search::Budget;
     let mut arena_auto_max: Option<f32> = None;
+    let mut arena_nature = "hybrid".to_string();
     let mut arena_out = PathBuf::from("arena.csv");
     let mut replay_path: Option<PathBuf> = None;
     // --lang en — язык на один запуск (скриншоты, тесты), выбор не сохраняется.
@@ -282,6 +283,12 @@ fn main() -> eframe::Result<()> {
                 if let Ok(v) = p.parse::<f32>() {
                     arena_auto_max = Some(v);
                 }
+                i += 1;
+            }
+        }
+        if args[i] == "--nature" {
+            if let Some(p) = args.get(i + 1) {
+                arena_nature = p.clone();
                 i += 1;
             }
         }
@@ -365,6 +372,11 @@ fn main() -> eframe::Result<()> {
             twilight: match arena_auto_max {
                 Some(max_secs) => arena::Twilight::Auto { max_secs },
                 None => arena::Twilight::ByMoves,
+            },
+            nature: match arena_nature.as_str() {
+                "chess" => Nature::Chess,
+                "checkers" => Nature::Checkers,
+                _ => Nature::Hybrid,
             },
         });
         return Ok(());

@@ -8,6 +8,8 @@
 Сайт с описанием и скриншотами: <https://aleandr1tester.github.io/shatmat/ru/>
 (английская версия — <https://aleandr1tester.github.io/shatmat/>).
 
+Совсем коротко, на одну страницу — [«ShatMat за 5 минут»](docs/QUICKSTART.md).
+
 ## Скачать и запустить
 
 Готовый архив для Windows — на странице релизов:

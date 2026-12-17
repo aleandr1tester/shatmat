@@ -8,6 +8,8 @@ everything turns back, and so on several times.
 Website with screenshots: <https://aleandr1tester.github.io/shatmat/>
 (Russian version — <https://aleandr1tester.github.io/shatmat/ru/>).
 
+A one-page cheat sheet: [ShatMat in 5 minutes](docs/QUICKSTART.en.md).
+
 ## Download and run
 
 The ready Windows archive is on the releases page:

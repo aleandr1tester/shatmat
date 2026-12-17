@@ -3342,6 +3342,172 @@ impl Game {
     }
 }
 
+/// Зеркало позиции для проверок симметрии: вертикальный переворот доски
+/// (`ряд r -> 7-r`), обмен цветов фигур, камней и счётчиков и смена очереди.
+///
+/// Инвариант: оценка белых в зеркале равна минус оценке исходной позиции,
+/// а полный поиск с тем же зерном возвращает зеркальный ход.
+#[cfg(test)]
+impl Game {
+    pub(crate) fn mirrored(&self) -> Game {
+        let flip_sq = |sq: Square| -> Square { (sq.0, 7 - sq.1) };
+        let flip_vertex = |v: usize| -> usize {
+            let n = crate::traps::N;
+            let (row, col) = (v / n, v % n);
+            (n - 1 - row) * n + col
+        };
+        let flip_mask7 = |mask: u64| -> u64 {
+            let mut out = 0u64;
+            for v in 0..crate::traps::VERTICES {
+                if mask & (1u64 << v) != 0 {
+                    out |= 1u64 << flip_vertex(v);
+                }
+            }
+            out
+        };
+        let flip_mask8 = |mask: u64| -> u64 {
+            let mut out = 0u64;
+            for r in 0..8 {
+                for f in 0..8 {
+                    if mask & (1u64 << (r * 8 + f)) != 0 {
+                        out |= 1u64 << ((7 - r) * 8 + f);
+                    }
+                }
+            }
+            out
+        };
+        let flip_piece = |mut p: Piece| -> Piece {
+            p.side = p.side.other();
+            p
+        };
+        // Ход-камень записан точкой (i,j) в 1..=7 (from == to); обычный ход —
+        // клетками доски 0..=7.
+        let is_stone_sq = |sq: Square| crate::traps::vertex_of_sq(sq).is_some();
+        let flip_stone_sq = |sq: Square| -> Square {
+            let v = crate::traps::vertex_of_sq(sq).expect("точка камня");
+            crate::traps::vertex_sq(flip_vertex(v))
+        };
+        let flip_move = |mv: Move| -> Move {
+            if mv.from == mv.to && is_stone_sq(mv.from) {
+                let sq = flip_stone_sq(mv.from);
+                Move {
+                    from: sq,
+                    to: sq,
+                    captured: None,
+                }
+            } else {
+                Move {
+                    from: flip_sq(mv.from),
+                    to: flip_sq(mv.to),
+                    captured: mv.captured.map(flip_sq),
+                }
+            }
+        };
+        let flip_pair = |pair: Option<(Square, Square)>| -> Option<(Square, Square)> {
+            pair.map(|(a, b)| {
+                if a == b && is_stone_sq(a) {
+                    let sq = flip_stone_sq(a);
+                    (sq, sq)
+                } else {
+                    (flip_sq(a), flip_sq(b))
+                }
+            })
+        };
+
+        let mut g = self.clone();
+        let mut board: Board = [[None; 8]; 8];
+        for (r, row) in self.board.iter().enumerate() {
+            for (f, cell) in row.iter().enumerate() {
+                if let Some(p) = cell {
+                    board[7 - r][f] = Some(flip_piece(*p));
+                }
+            }
+        }
+        g.board = board;
+        g.turn = self.turn.other();
+        g.status = match &self.status {
+            Status::Win { side, reason } => Status::Win {
+                side: side.other(),
+                reason: reason.clone(),
+            },
+            Status::Check(side) => Status::Check(side.other()),
+            other => other.clone(),
+        };
+        g.selected = self.selected.map(flip_sq);
+        g.legal = self.legal.iter().copied().map(flip_move).collect();
+        g.chain = self.chain.map(flip_sq);
+        g.last_move = flip_pair(self.last_move);
+        g.last_capture = self.last_capture.map(|(sq, p)| (flip_sq(sq), flip_piece(p)));
+        g.crowned_flash = self.crowned_flash.map(|(sq, t)| (flip_sq(sq), t));
+        g.captured_by_white = self.captured_by_black;
+        g.captured_by_black = self.captured_by_white;
+        g.pending_promotion = self.pending_promotion.map(flip_sq);
+        g.go_stones = [
+            flip_mask7(self.go_stones[1]),
+            flip_mask7(self.go_stones[0]),
+        ];
+        g.go_pool = [self.go_pool[1], self.go_pool[0]];
+        g.go_caught = [self.go_caught[1], self.go_caught[0]];
+        g.go_spent = [self.go_spent[1], self.go_spent[0]];
+        g.go_fresh = [
+            flip_mask8(self.go_fresh[1]),
+            flip_mask8(self.go_fresh[0]),
+        ];
+        g.royal_captured = self.royal_captured.map(Side::other);
+        g.history = self
+            .history
+            .iter()
+            .map(|rec| {
+                let mv = flip_move(Move {
+                    from: rec.from,
+                    to: rec.to,
+                    captured: None,
+                });
+                MoveRecord {
+                    side: rec.side.other(),
+                    kind: rec.kind,
+                    damka: rec.damka,
+                    from: mv.from,
+                    to: mv.to,
+                    captured: rec.captured.map(|(s, k)| (s.other(), k)),
+                    phase: rec.phase,
+                }
+            })
+            .collect();
+        g.snapshots = self
+            .snapshots
+            .iter()
+            .map(|s| {
+                let mut sboard: Board = [[None; 8]; 8];
+                for (r, row) in s.board.iter().enumerate() {
+                    for (f, cell) in row.iter().enumerate() {
+                        if let Some(p) = cell {
+                            sboard[7 - r][f] = Some(flip_piece(*p));
+                        }
+                    }
+                }
+                Snapshot {
+                    board: sboard,
+                    turn: s.turn.other(),
+                    phase: s.phase,
+                    last_move: flip_pair(s.last_move),
+                    last_capture: s.last_capture.map(|(sq, p)| (flip_sq(sq), flip_piece(p))),
+                    go_traps: s.go_traps,
+                    go_stones: [
+                        flip_mask7(s.go_stones[1]),
+                        flip_mask7(s.go_stones[0]),
+                    ],
+                    go_pool: [s.go_pool[1], s.go_pool[0]],
+                }
+            })
+            .collect();
+        // Ключи повторов привязаны к исходной раскладке; для зеркала их
+        // пришлось бы пересчитывать из позиций, которых в истории нет.
+        g.position_history.clear();
+        g
+    }
+}
+
 const KNIGHT: [(i32, i32); 8] = [
     (1, 2),
     (2, 1),

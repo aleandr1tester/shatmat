@@ -245,9 +245,12 @@ fn best_move_impl(
         .filter(|mv| !move_leaves_kings_adjacent(g, *mv))
         .collect();
     let moves = if safe.is_empty() { all_moves } else { safe };
-    if difficulty == Difficulty::Easy && moves.len() > 1 {
-        let i = (next_rand(seed) as usize) % moves.len();
-        return (Some(moves[i]), 0);
+    // Порядок ходов канонический и зеркально-симметричный (см. `order`),
+    // поэтому и «лёгкий» жребий, и перебор одинаково видят зеркала.
+    let ordered = order(g, moves);
+    if difficulty == Difficulty::Easy && ordered.len() > 1 {
+        let i = (next_rand(seed) as usize) % ordered.len();
+        return (Some(ordered[i]), 0);
     }
 
     // В шашечной фазе ветвление меньше — смотрим на полуход глубже, иначе
@@ -272,7 +275,6 @@ fn best_move_impl(
         stones,
         deadline,
     };
-    let ordered = order(g, moves);
 
     if deadline.is_none() {
         // Полный перебор: порядок и жребий — как раньше (на нём стоят тесты
@@ -281,18 +283,15 @@ fn best_move_impl(
         let mut best_score = -INF;
         let mut alpha = -INF;
         for mv in ordered {
-            let mut child = g.clone();
-            child.trim_for_search();
-            apply_auto(&mut child, mv);
-            finish_after_move(&mut child, ctx.clock);
-            child.trim_for_search();
-            // Серия взятий: ход остался у того же игрока. Знак не переворачиваем,
-            // иначе цепочка соперника выглядит как наш выигрыш.
-            let score = if child.turn == g.turn {
-                negamax(&child, depth, -INF, INF, 1, ctx).unwrap_or(-INF)
-            } else {
-                -negamax(&child, depth.saturating_sub(1), -INF, -alpha, 1, ctx).unwrap_or(-INF)
-            };
+            let mut score = search_root_move(g, mv, depth, alpha, ctx).unwrap_or(-INF);
+            // Закрытое окно `-alpha` даёт для слабых ходов лишь верхнюю
+            // границу, и она может совпасть с оценкой лучшего хода. Тогда
+            // ход выглядел бы «равным» и жребий мог бы заменить лучший ход
+            // на проигрышный. Пересчитываем подозрительно близкий ход с
+            // полным окном, чтобы сравнивать настоящие оценки.
+            if (score - best_score).abs() <= 0.001 {
+                score = search_root_move(g, mv, depth, -INF, ctx).unwrap_or(-INF);
+            }
             if score > best_score + 0.001 {
                 best_score = score;
                 best = mv;
@@ -321,21 +320,21 @@ fn best_move_impl(
         let mut iter_score = -INF;
         let mut aborted = false;
         for mv in root_order.iter().copied() {
-            let mut child = g.clone();
-            child.trim_for_search();
-            apply_auto(&mut child, mv);
-            finish_after_move(&mut child, ctx.clock);
-            child.trim_for_search();
-            let res = if child.turn == g.turn {
-                negamax(&child, d, -INF, INF, 1, ctx)
-            } else {
-                // Оценка ребёнка — со стороны соперника, знак переворачиваем.
-                negamax(&child, d.saturating_sub(1), -INF, -alpha, 1, ctx).map(|s| -s)
-            };
-            let Some(score) = res else {
+            let Some(mut score) = search_root_move(g, mv, d, alpha, ctx) else {
                 aborted = true;
                 break;
             };
+            // Как и в полном переборе: граница отсечения не должна
+            // выдавать себя за равный по оценке ход.
+            if (score - iter_score).abs() <= 0.001 {
+                match search_root_move(g, mv, d, -INF, ctx) {
+                    Some(exact) => score = exact,
+                    None => {
+                        aborted = true;
+                        break;
+                    }
+                }
+            }
             if score > iter_score + 0.001 {
                 iter_score = score;
                 iter_best = mv;
@@ -365,6 +364,30 @@ fn best_move_impl(
         root_order = next;
     }
     (Some(best), best_depth)
+}
+
+/// Оценка хода из корня. Для соперника в ребёнке передаём окно с границей
+/// `-alpha`, чтобы слабые ходы отсекались сразу; серия взятий остаётся у
+/// ходящего и считается полным окном. Возвращает `None` только при обрыве
+/// по сроку.
+fn search_root_move(
+    g: &Game,
+    mv: Move,
+    depth: u8,
+    alpha: f32,
+    ctx: Ctx,
+) -> Option<f32> {
+    let mut child = g.clone();
+    child.trim_for_search();
+    apply_auto(&mut child, mv);
+    finish_after_move(&mut child, ctx.clock);
+    child.trim_for_search();
+    if child.turn == g.turn {
+        // Серия взятий: знак не переворачиваем, глубина не тратится.
+        negamax(&child, depth, -INF, INF, 1, ctx)
+    } else {
+        negamax(&child, depth.saturating_sub(1), -INF, -alpha, 1, ctx).map(|s| -s)
+    }
 }
 
 /// Оценка со стороны того, кто ходит: чем больше, тем лучше для него.
@@ -414,6 +437,9 @@ fn negamax(g: &Game, depth: u8, mut alpha: f32, beta: f32, ply: u8, ctx: Ctx) ->
         // Смена фаз доигрывается внутри перебора: и предсказуемая (по ходам),
         // и по часам — переворот не должен заставать врасплох.
         finish_after_move(&mut child, ctx.clock);
+        // Снимок/журнал/ключ повтора, дописанные `apply`, в переборе не нужны:
+        // не тащим их в клоны потомков.
+        child.trim_for_search();
         // Серия взятий идёт без смены стороны: глубина не тратится,
         // знак не меняется.
         let score = if child.turn == g.turn {
@@ -468,6 +494,7 @@ fn quiesce(g: &Game, mut alpha: f32, beta: f32, q: u8, ctx: Ctx) -> Option<f32> 
         child.trim_for_search();
         apply_auto(&mut child, mv);
         finish_after_move(&mut child, ctx.clock);
+        child.trim_for_search();
         let score = if child.turn == g.turn {
             quiesce(&child, alpha, beta, q, ctx)?
         } else {
@@ -591,25 +618,36 @@ fn eval_white(g: &Game) -> f32 {
 /// тем дороже стоять королём в центре чужой половины. Близость считается
 /// и по ходам, и по остатку часов фазы (см. `king_risk_weight`).
 fn eval_white_in(g: &Game, traps: bool) -> f32 {
-    let mut chess = 0.0;
-    let mut checkers = 0.0;
-    for (r, row) in g.board.iter().enumerate() {
-        for cell in row.iter() {
-            let Some(p) = cell else { continue };
-            let s = if p.side == Side::White { 1.0 } else { -1.0 };
-            chess += s * chess_value(p.kind);
-            checkers += s * if p.is_damka() { 3.2 } else { 1.0 };
+    // Ценность каждой стороны считается отдельно в её собственных
+    // координатах (для чёрных ряд переворачивается), а итог — разность.
+    // Так зеркало (переворот доски + обмен цветов) меняет местами два
+    // одинаково вычисленных слагаемых и даёт ровно противоположное число,
+    // без зависимости от порядка суммирования по рядам доски.
+    eval_side(g, Side::White, traps) - eval_side(g, Side::Black, traps)
+}
+
+/// Ценность позиции для одной стороны в её собственных координатах:
+/// ряд 0 — её тыл, ряд 7 — поле превращения. Положительное число — польза
+/// этой стороне; `eval_white_in` вычитает ценность чёрных из ценности белых.
+fn eval_side(g: &Game, side: Side, traps: bool) -> f32 {
+    let mut chess = 0.0f32;
+    let mut checkers = 0.0f32;
+    for own_r in 0..8usize {
+        let r = if side == Side::White { own_r } else { 7 - own_r };
+        for f in 0..8usize {
+            let Some(p) = g.board[r][f] else { continue };
+            if p.side != side {
+                continue;
+            }
+            chess += chess_value(p.kind);
+            checkers += if p.is_damka() { 3.2 } else { 1.0 };
             if g.phase == Phase::Checkers && p.kind == Kind::King {
                 // Король в шашках — главная фигура, а не «ноль материала».
-                checkers += s * 18.0;
+                checkers += 18.0;
             }
             if !p.is_damka() {
-                let adv = if p.side == Side::White {
-                    r as f32
-                } else {
-                    (7 - r) as f32
-                } / 7.0;
-                checkers += s * 0.35 * adv;
+                let adv = own_r as f32 / 7.0;
+                checkers += 0.35 * adv;
             }
         }
     }
@@ -621,31 +659,27 @@ fn eval_white_in(g: &Game, traps: bool) -> f32 {
         // Король под боем — почти проигрыш, поэтому каждую фигуру, которая
         // может его взять, считаем отдельно; перекрытые поля за королём —
         // это реальная защита от прыжка.
-        for side in [Side::White, Side::Black] {
-            if let Some(k) = g.king_sq(side) {
-                let threats =
-                    king_capturers(&g.board, k, side.other(), g.capture_forward_only);
-                let cover = blocked_landings(&g.board, k, side);
-                // Прикрытие только уменьшает штраф за реальные угрозы.
-                // Без угроз бонуса за фигуры у короля быть не должно:
-                // иначе три своих шашки рядом с королём «дороже» ферзя,
-                // и ИИ готов отдать ферзя, лишь бы поднять cover.
-                let pen = (26.0 * threats as f32 - 7.0 * cover as f32).max(0.0);
-                score += if side == Side::White { -pen } else { pen };
-                // Свобода короля: без пары полей отхода он легко запирается.
-                if threats == 0 {
-                    let freedom = king_steps(&g.board, k);
-                    let bonus = 1.2 * freedom as f32;
-                    score += if side == Side::White { bonus } else { -bonus };
-                }
+        if let Some(k) = g.king_sq(side) {
+            let threats = king_capturers(&g.board, k, side.other(), g.capture_forward_only);
+            let cover = blocked_landings(&g.board, k, side);
+            // Прикрытие только уменьшает штраф за реальные угрозы.
+            // Без угроз бонуса за фигуры у короля быть не должно:
+            // иначе три своих шашки рядом с королём «дороже» ферзя,
+            // и ИИ готов отдать ферзя, лишь бы поднять cover.
+            let pen = (26.0 * threats as f32 - 7.0 * cover as f32).max(0.0);
+            score -= pen;
+            // Свобода короля: без пары полей отхода он легко запирается.
+            if threats == 0 {
+                let freedom = king_steps(&g.board, k);
+                score += 1.2 * freedom as f32;
             }
         }
         // Короли вплотную: в шашках это законно, но при перевороте
         // в шахматы позиция невозможна — тот, чей ход, забирает чужого
         // короля (см. `Game::flip_phase`). Поэтому такое положение
         // выгодно ходящей стороне; оставлять его сопернику — проигрыш.
-        if g.twilight_on() && kings_adjacent(g) {
-            score += if g.turn == Side::White { 10.0 } else { -10.0 };
+        if g.twilight_on() && g.turn == side && kings_adjacent(g) {
+            score += 10.0;
         }
     }
     // Шахматная фаза: король неуязвим, но смена фаз вот-вот сделает его
@@ -657,45 +691,39 @@ fn eval_white_in(g: &Game, traps: bool) -> f32 {
         0.0
     };
     if risk > 0.0 {
-        for side in [Side::White, Side::Black] {
-            if let Some(k) = g.king_sq(side) {
-                let mut pen = 0.0;
-                if checker_attacked(&g.board, k, side.other(), g.capture_forward_only) {
-                    pen += 12.0;
-                }
-                let back = if side == Side::White { 0.0 } else { 7.0 };
-                pen += 1.5 * (k.1 as f32 - back).abs();
-                score += if side == Side::White { -pen } else { pen } * risk;
+        if let Some(k) = g.king_sq(side) {
+            let mut pen = 0.0f32;
+            if checker_attacked(&g.board, k, side.other(), g.capture_forward_only) {
+                pen += 12.0;
             }
+            let own_back = if side == Side::White { k.1 } else { 7 - k.1 };
+            pen += 1.5 * own_back as f32;
+            score -= pen * risk;
         }
     }
     // «Ловушки»: угрозы и мины. В шашечной фазе фигура под реальной
     // угрозой, если у соперника есть камень в руке и он может прямо сейчас
     // замкнуть на её клетке мину: свободный угол не в толпе и не на стартовом
-    // поле жертвы (`completing_vertex`). Один и тот же симметричный член
-    // работает на обе стороны: угроза белому — минус белым, угроза чёрному —
-    // плюс белым. Недвинутые фигуры со старта миной не ловятся вовсе.
-    // В шахматной фазе камни спят: считается только уже собранная мина под
-    // фигурой — при перевороте она сработает.
-    // `traps == false` — в переборе камней ещё нет (см. `stones_in_search`):
-    // угрозы не считаем, чтобы не «думать о камнях» раньше времени.
+    // поле жертвы (`completing_vertex`). В шахматной фазе камни спят:
+    // считается только уже собранная мина под фигурой — при перевороте она
+    // сработает. `traps == false` — в переборе камней ещё нет (см.
+    // `stones_in_search`): угрозы не считаем, чтобы не «думать о камнях»
+    // раньше времени.
     if traps && g.traps_enabled() {
-        let risk = if g.phase == Phase::Chess {
-            king_risk_weight(g)
-        } else {
-            0.0
-        };
-        for (r, row) in g.board.iter().enumerate() {
-            for (f, cell) in row.iter().enumerate() {
-                let Some(p) = cell else { continue };
-                // Король вне ловушек; недвинутая фигура на старте миной не
-                // ловится, пока не сойдёт с начальной клетки.
-                if p.kind == Kind::King || g.is_fresh(p.side, (f, r)) {
+        for own_r in 0..8usize {
+            let r = if side == Side::White { own_r } else { 7 - own_r };
+            for f in 0..8usize {
+                let Some(p) = g.board[r][f] else { continue };
+                if p.side != side {
                     continue;
                 }
-                let s = if p.side == Side::White { 1.0 } else { -1.0 };
-                let enemy = p.side.other();
-                let ev = trap_value(p);
+                // Король вне ловушек; недвинутая фигура на старте миной не
+                // ловится, пока не сойдёт с начальной клетки.
+                if p.kind == Kind::King || g.is_fresh(side, (f, r)) {
+                    continue;
+                }
+                let enemy = side.other();
+                let ev = trap_value(&p);
                 if g.phase == Phase::Checkers {
                     // Угроза фигуре: у врага есть камень в руке, и он реально
                     // может замкнуть мину на этой клетке следующим ходом.
@@ -708,13 +736,13 @@ fn eval_white_in(g: &Game, traps: bool) -> f32 {
                         )
                         .is_some()
                     {
-                        score -= s * 0.55 * ev;
+                        score -= 0.55 * ev;
                     }
                 } else if risk > 0.0
                     && !crate::traps::mines_on(&g.go_stones, enemy, (f, r)).is_empty()
                 {
                     // Собранная мина под фигурой в шахматах спит до переворота.
-                    score -= s * 1.6 * ev * risk;
+                    score -= 1.6 * ev * risk;
                 }
             }
         }
@@ -976,18 +1004,47 @@ fn move_leaves_kings_adjacent(g: &Game, mv: Move) -> bool {
     (w.0 as i32 - bl.0 as i32).abs() <= 1 && (w.1 as i32 - bl.1 as i32).abs() <= 1
 }
 
+/// Ключ хода в системе координат стороны, которая его делает: для белых —
+/// как на доске, для чёрных — с перевёрнутым рядом. Инвариантен относительно
+/// зеркала (вертикальный переворот доски + обмен цветов + смена очереди),
+/// поэтому при равных приоритетах порядок ходов не зависит от того, за кого
+/// идёт игра, и не ломает симметрию перебора.
+fn canon_move_key(mv: Move, side: Side) -> [u8; 4] {
+    if mv.from == mv.to {
+        // Камень записан точкой (i,j) в 1..=7; для чёрных ряд зеркалится.
+        let (f, r) = mv.from;
+        let r = if side == Side::White { r } else { 8 - r };
+        [1, (r * 8 + f) as u8, 0, 0]
+    } else {
+        let own = |sq: Square| -> u8 {
+            let r = if side == Side::White { sq.1 } else { 7 - sq.1 };
+            (r * 8 + sq.0) as u8
+        };
+        [
+            0,
+            own(mv.from),
+            own(mv.to),
+            mv.captured.map(own).unwrap_or(64),
+        ]
+    }
+}
+
 /// Сначала взятия пожирнее — так отсечение работает заметно лучше.
 ///
 /// Сортировка не меняет результат перебора, но позволяет альфе подняться
 /// раньше и отрезать больше веток: при глубине 5 разница в скорости
-/// заметна на глаз.
+/// заметна на глаз. При равном приоритете порядок задаёт канонический ключ
+/// хода (`canon_move_key`), а не порядок обхода доски: иначе зеркало позиции
+/// обходило бы равные ходы наоборот, и жребий/отсечение ломали бы симметрию.
 fn order(g: &Game, mut moves: Vec<Move>) -> Vec<Move> {
     // Ключ считается один раз на ход: при 40–60 ходах в шашках это заметно
-    // дешевле, чем звать `move_priority` из компаратора. Стабильная
-    // сортировка сохраняет прежний порядок равных — на нём стоят тесты.
+    // дешевле, чем звать `move_priority` из компаратора.
     moves.sort_by_cached_key(|m| {
         let p = move_priority(g, *m);
-        -((p * 1000.0).round() as i64)
+        (
+            -((p * 1000.0).round() as i64),
+            canon_move_key(*m, g.turn),
+        )
     });
     moves
 }
@@ -1055,8 +1112,13 @@ fn ai_moves_in(g: &Game, stones: bool) -> Vec<Move> {
             stones.push((pr, *mv));
         }
     }
-    // Сначала самые ценные; при равенстве сохраняется порядок обхода доски.
-    stones.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    // Сначала самые ценные; при равенстве — по каноническому ключу,
+    // чтобы отбор лучших 10 не зависел от зеркала позиции.
+    stones.sort_by(|a, b| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| canon_move_key(a.1, me).cmp(&canon_move_key(b.1, me)))
+    });
     stones.truncate(TRAPS_STONE_BRANCH);
     regular.extend(stones.into_iter().map(|(_, m)| m));
     regular
@@ -1929,6 +1991,491 @@ mod tests {
         );
         let f6 = child.board[5][5].expect("пешка на f6");
         assert_eq!(f6.kind, Kind::Queen, "пешка-дамка стала ферзём");
+    }
+
+    // ---------- P0.3: симметрия оценки и поиска ----------
+
+    fn same_move(a: Move, b: Move) -> bool {
+        a.from == b.from && a.to == b.to && a.captured == b.captured
+    }
+
+    /// Ход в зеркальной позиции: вертикальный переворот клеток/точек камней.
+    fn mirrored_move(mv: Move) -> Move {
+        if mv.from == mv.to {
+            let (i, j) = mv.from;
+            let sq = (i, 8 - j);
+            Move {
+                from: sq,
+                to: sq,
+                captured: None,
+            }
+        } else {
+            let fs = |sq: Square| (sq.0, 7 - sq.1);
+            Move {
+                from: fs(mv.from),
+                to: fs(mv.to),
+                captured: mv.captured.map(fs),
+            }
+        }
+    }
+
+    /// Набор позиций для проверки зеркальной симметрии: старт, мидгейм,
+    /// шашки (с дамками и серией), сумерки по ходам и по времени, ловушки.
+    fn mirror_positions() -> Vec<(&'static str, Game)> {
+        let mut out = Vec::new();
+        out.push(("старт", Game::new(30.0)));
+        let mid = replay(&[
+            (Side::White, Phase::Chess, "e2", "e4"),
+            (Side::Black, Phase::Chess, "e7", "e5"),
+            (Side::White, Phase::Chess, "g1", "f3"),
+            (Side::Black, Phase::Chess, "b8", "c6"),
+            (Side::White, Phase::Chess, "f1", "c4"),
+            (Side::Black, Phase::Chess, "g8", "f6"),
+            (Side::White, Phase::Chess, "d2", "d3"),
+            (Side::Black, Phase::Chess, "f8", "e7"),
+        ]);
+        out.push(("мидгейм", mid));
+        let mut ch = checkers_position(&[
+            ("d5", "K"),
+            ("h8", "k"),
+            ("c6", "p"),
+            ("e2", "P"),
+            ("g1", "p"),
+            ("b4", "P"),
+            ("f6", "P*"),
+        ]);
+        ch.twilight_by_moves = true;
+        ch.set_phase_len(Phase::Checkers, 4);
+        ch.plies_in_phase = 5;
+        out.push(("шашки у смены", ch));
+        let mut tauto = hybrid_position(
+            Phase::Chess,
+            Side::Black,
+            &[
+                ("e8", "k"),
+                ("e1", "K"),
+                ("a2", "P"),
+                ("h7", "p"),
+                ("d4", "Q"),
+                ("f5", "n"),
+                ("c3", "B"),
+                ("g6", "R"),
+            ],
+        );
+        tauto.twilight_by_moves = false;
+        tauto.auto_phase = true;
+        tauto.auto_max = 20.0;
+        tauto.phase_left = 2.6;
+        tauto.phase_total = 12.0;
+        out.push(("сумерки auto", tauto));
+        let mut ttime = checkers_position(&[
+            ("d5", "K"),
+            ("h8", "k"),
+            ("c6", "p"),
+            ("e2", "P"),
+        ]);
+        ttime.twilight_by_moves = false;
+        ttime.phase_left = 3.1;
+        ttime.phase_total = 12.0;
+        out.push(("сумерки по времени", ttime));
+        out.push(("ловушки демо", traps_demo()));
+        out.push(("ловушки тяжёлые", traps_heavy(false)));
+        let mut fresh = traps_game();
+        fresh.go_pool = [2, 1];
+        fresh.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c3
+        fresh.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4
+        fresh.go_stones[0] = 1u64 << tv(2, 2);
+        fresh.go_stones[1] = (1u64 << tv(3, 3)) | (1u64 << tv(4, 4));
+        out.push(("ловушки камни/мины", fresh));
+        out
+    }
+
+    #[test]
+    fn mirror_eval_is_antisymmetric() {
+        for (name, g) in mirror_positions() {
+            let m = g.mirrored();
+            for traps in [false, true] {
+                let a = eval_white_in(&g, traps);
+                let b = eval_white_in(&m, traps);
+                assert!(
+                    (a + b).abs() < 1e-3,
+                    "{name} (traps={traps}): оценка {a} и зеркало {b} не антисимметричны"
+                );
+                // Оценка «со стороны ходящего» в зеркале та же: очередь тоже
+                // сменилась, знак переворачивается дважды.
+                let fa = eval_for_turn(&g, traps);
+                let fb = eval_for_turn(&m, traps);
+                assert!(
+                    (fa - fb).abs() < 1e-3,
+                    "{name} (traps={traps}): eval_for_turn {fa} != {fb}"
+                );
+            }
+            // Ходы зеркальной позиции — ровно зеркала ходов исходной.
+            let mut a: Vec<[u8; 4]> = g
+                .all_moves()
+                .iter()
+                .map(|mv| canon_move_key(*mv, g.turn))
+                .collect();
+            let mut b: Vec<[u8; 4]> = m
+                .all_moves()
+                .iter()
+                .map(|mv| canon_move_key(*mv, m.turn))
+                .collect();
+            a.sort();
+            b.sort();
+            assert_eq!(a, b, "{name}: набор ходов в зеркале другой");
+            for mv in g.all_moves() {
+                let want = mirrored_move(mv);
+                assert!(
+                    m.all_moves().iter().any(|x| x.from == want.from
+                        && x.to == want.to
+                        && x.captured == want.captured),
+                    "{name}: зеркального хода {want:?} нет в зеркальной позиции"
+                );
+            }
+        }
+    }
+
+    /// Применение зеркального хода (и немедленная смена фаз, если она
+    /// отложена) обязано оставлять позиции зеркалами друг друга. Это
+    /// проверяет и правила хода/взятия, и `arm_move_twilight` (счётчик
+    /// `by_moves` — кто ходит после смены), и `flip_phase`, и ловушки.
+    #[test]
+    fn mirror_transitions_stay_mirrored() {
+        fn assert_mirror(a: &Game, b: &Game, label: &str) {
+            let e = a.mirrored();
+            assert_eq!(b.turn, e.turn, "{label}: очередь хода");
+            assert_eq!(b.phase, e.phase, "{label}: фаза");
+            assert_eq!(b.status, e.status, "{label}: статус");
+            for r in 0..8 {
+                for f in 0..8 {
+                    match (e.board[r][f], b.board[r][f]) {
+                        (None, None) => {}
+                        (Some(x), Some(y)) => assert!(
+                            x.side == y.side
+                                && x.kind == y.kind
+                                && x.crowned == y.crowned,
+                            "{label}: клетка ({f},{r}) — {x:?} != {y:?}"
+                        ),
+                        (x, y) => panic!("{label}: клетка ({f},{r}) — {x:?} != {y:?}"),
+                    }
+                }
+            }
+            assert_eq!(b.chain, e.chain, "{label}: chain");
+            assert_eq!(b.selected, e.selected, "{label}: selected");
+            assert_eq!(b.pending_promotion, e.pending_promotion, "{label}: превращение");
+            assert_eq!(b.go_stones, e.go_stones, "{label}: go_stones");
+            assert_eq!(b.go_pool, e.go_pool, "{label}: go_pool");
+            assert_eq!(b.go_caught, e.go_caught, "{label}: go_caught");
+            assert_eq!(b.go_spent, e.go_spent, "{label}: go_spent");
+            assert_eq!(b.go_fresh, e.go_fresh, "{label}: go_fresh");
+            assert_eq!(b.captured_by_white, e.captured_by_white, "{label}: счёт белых");
+            assert_eq!(b.captured_by_black, e.captured_by_black, "{label}: счёт чёрных");
+            assert_eq!(b.plies_in_phase, e.plies_in_phase, "{label}: plies_in_phase");
+            assert_eq!(b.move_twilight_pending, e.move_twilight_pending, "{label}: pending");
+            assert!(
+                (b.phase_left - e.phase_left).abs() < 1e-4,
+                "{label}: phase_left {} != {}",
+                b.phase_left,
+                e.phase_left
+            );
+            assert!(
+                (b.phase_total - e.phase_total).abs() < 1e-4,
+                "{label}: phase_total {} != {}",
+                b.phase_total,
+                e.phase_total
+            );
+        }
+        for (name, g) in mirror_positions() {
+            let m = g.mirrored();
+            for mv in g.all_moves() {
+                let mm = mirrored_move(mv);
+                let mut a = g.clone();
+                let mut b = m.clone();
+                a.apply(mv);
+                b.apply(mm);
+                assert_mirror(&a, &b, &format!("{name}, ход {mv:?}"));
+                a.settle_twilight();
+                b.settle_twilight();
+                assert_mirror(&a, &b, &format!("{name}, ход {mv:?}, сумерки"));
+            }
+        }
+    }
+
+    #[test]
+    fn mirror_full_search_returns_mirrored_move() {
+        for (name, g) in mirror_positions() {
+            let m = g.mirrored();
+            // Лёгкий уровень — жребий по каноническому порядку.
+            for sd in [seed(), 1, 0x9E37_79B9u64] {
+                let mut s1 = sd;
+                let mut s2 = sd;
+                let a = best_move(&g, Difficulty::Easy, &mut s1).expect("есть ходы");
+                let b = best_move(&m, Difficulty::Easy, &mut s2).expect("есть ходы");
+                assert!(
+                    same_move(b, mirrored_move(a)),
+                    "{name}, Easy, сид {sd}: {a:?} != {b:?}"
+                );
+            }
+            // Средний уровень — полный перебор на всех позициях; достигнутая
+            // глубина в зеркале та же (выбор глубины не зависит от цвета).
+            for sd in [seed(), 0x9E37_79B9u64] {
+                let mut s1 = sd;
+                let mut s2 = sd;
+                let (a, da) = best_move_with_depth(&g, Difficulty::Medium, &mut s1);
+                let (b, db) = best_move_with_depth(&m, Difficulty::Medium, &mut s2);
+                let a = a.expect("есть ходы");
+                let b = b.expect("есть ходы");
+                assert_eq!(da, db, "{name}, Medium, сид {sd}: разная глубина");
+                assert!(
+                    same_move(b, mirrored_move(a)),
+                    "{name}, Medium, сид {sd}: {a:?} != {b:?}"
+                );
+            }
+        }
+        // Сложный уровень — на характерных позициях (без самых тяжёлых,
+        // чтобы тест не дублировал тайминговые прогоны по 2.5 с).
+        for (name, g) in mirror_positions() {
+            if name == "ловушки тяжёлые" {
+                continue;
+            }
+            let m = g.mirrored();
+            let mut s1 = seed();
+            let mut s2 = seed();
+            let (a, da) = best_move_with_depth(&g, Difficulty::Hard, &mut s1);
+            let (b, db) = best_move_with_depth(&m, Difficulty::Hard, &mut s2);
+            let a = a.expect("есть ходы");
+            let b = b.expect("есть ходы");
+            assert_eq!(da, db, "{name}, Hard: разная глубина");
+            assert!(
+                same_move(b, mirrored_move(a)),
+                "{name}, Hard: {a:?} != {b:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn mirror_budgeted_search_returns_mirrored_move() {
+        let budget = std::time::Duration::from_secs(10);
+        for (name, g) in mirror_positions() {
+            if name == "ловушки тяжёлые" || name == "старт" || name == "мидгейм" {
+                // Эти позиции дольше всего считаются; бюджетный поиск на них
+                // проверяется ниже отдельно на «Среднем» с запасом.
+                continue;
+            }
+            let m = g.mirrored();
+            for diff in [Difficulty::Medium, Difficulty::Hard] {
+                let mut s1 = seed();
+                let mut s2 = seed();
+                let (a, da) = best_move_budgeted_depth(&g, diff, &mut s1, budget);
+                let (b, db) = best_move_budgeted_depth(&m, diff, &mut s2, budget);
+                let a = a.expect("есть ходы");
+                let b = b.expect("есть ходы");
+                assert_eq!(da, db, "{name}, {diff:?}: разная достигнутая глубина");
+                assert!(
+                    same_move(b, mirrored_move(a)),
+                    "{name}, {diff:?} (глубина {da}): {a:?} != {b:?}"
+                );
+            }
+        }
+        // Старт и мидгейм: «Средний» с большим бюджетом успевает досчитать
+        // целевую глубину, поэтому ход тоже обязан совпасть с зеркалом.
+        for (name, g) in [("старт", Game::new(30.0)), ("мидгейм", mirror_positions()[1].1.clone())] {
+            let m = g.mirrored();
+            let mut s1 = seed();
+            let mut s2 = seed();
+            let (a, da) = best_move_budgeted_depth(&g, Difficulty::Medium, &mut s1, budget);
+            let (b, db) = best_move_budgeted_depth(&m, Difficulty::Medium, &mut s2, budget);
+            let a = a.expect("есть ходы");
+            let b = b.expect("есть ходы");
+            assert_eq!(da, db, "{name}: разная глубина");
+            assert!(
+                same_move(b, mirrored_move(a)),
+                "{name}: ход не зеркальный"
+            );
+        }
+    }
+
+    /// Служебные функции симметрии по отдельности: близость смены фаз,
+    /// «короли вплотную», прикрытие/атаки короля, канонический порядок ходов
+    /// ИИ (`order`, включая отбор камней в «Ловушках») и фильтр `safe`.
+    #[test]
+    fn mirror_helpers_and_order_are_symmetric() {
+        let flip_sq = |sq: Square| -> Square { (sq.0, 7 - sq.1) };
+        for (name, g) in mirror_positions() {
+            let m = g.mirrored();
+            assert!(
+                (king_risk_weight(&g) - king_risk_weight(&m)).abs() < 1e-6,
+                "{name}: king_risk_weight {} != {}",
+                king_risk_weight(&g),
+                king_risk_weight(&m)
+            );
+            assert_eq!(
+                kings_adjacent(&g),
+                kings_adjacent(&m),
+                "{name}: kings_adjacent"
+            );
+            for side in [Side::White, Side::Black] {
+                if let Some(k) = g.king_sq(side) {
+                    let mk = flip_sq(k);
+                    assert_eq!(
+                        blocked_landings(&g.board, k, side),
+                        blocked_landings(&m.board, mk, side.other()),
+                        "{name}: blocked_landings {side:?}"
+                    );
+                    assert_eq!(
+                        king_steps(&g.board, k),
+                        king_steps(&m.board, mk),
+                        "{name}: king_steps {side:?}"
+                    );
+                    assert_eq!(
+                        king_capturers(&g.board, k, side.other(), g.capture_forward_only),
+                        king_capturers(&m.board, mk, side, m.capture_forward_only),
+                        "{name}: king_capturers {side:?}"
+                    );
+                }
+            }
+            // Порядок ходов ИИ в зеркале — ровно зеркала ходов: и при
+            // равных приоритетах (канонический ключ), и в отборе «лучших
+            // 10» камней в «Ловушках».
+            let moves_a = ai_moves(&g);
+            let moves_b = ai_moves(&m);
+            let oa = order(&g, moves_a.clone());
+            let ob = order(&m, moves_b.clone());
+            assert_eq!(oa.len(), moves_a.len(), "{name}: order теряет ходы");
+            assert_eq!(ob.len(), moves_b.len(), "{name}: order теряет ходы (зеркало)");
+            assert_eq!(oa.len(), ob.len(), "{name}: разное число ходов ИИ");
+            for (x, y) in oa.iter().zip(ob.iter()) {
+                assert!(
+                    same_move(*y, mirrored_move(*x)),
+                    "{name}: порядок ходов не зеркальный: {x:?} vs {y:?}"
+                );
+            }
+            // Фильтр `safe` — каждый из трёх признаков хода в зеркале тот же.
+            for mv in g.all_moves() {
+                let mm = mirrored_move(mv);
+                assert_eq!(
+                    move_leaves_king_attacked(&g, mv),
+                    move_leaves_king_attacked(&m, mm),
+                    "{name}: move_leaves_king_attacked {mv:?}"
+                );
+                assert_eq!(
+                    exposes_king_after_flip(&g, mv),
+                    exposes_king_after_flip(&m, mm),
+                    "{name}: exposes_king_after_flip {mv:?}"
+                );
+                assert_eq!(
+                    move_leaves_kings_adjacent(&g, mv),
+                    move_leaves_kings_adjacent(&m, mm),
+                    "{name}: move_leaves_kings_adjacent {mv:?}"
+                );
+            }
+        }
+    }
+
+    /// `quiesce` и `negamax` считают оценку со стороны ходящего, поэтому в
+    /// зеркале (очередь тоже сменилась) числа обязаны совпасть, а не
+    /// поменять знак. Заодно проверяются листья оценки и доигрывание взятий.
+    #[test]
+    fn mirror_quiesce_and_negamax_scores_match() {
+        let ctx = |x: &Game| Ctx {
+            clock: Clock {
+                hold: x.phase_hold,
+                root: x.turn,
+            },
+            stones: stones_in_search(x),
+            deadline: None,
+        };
+        for (name, g) in mirror_positions() {
+            if name == "ловушки тяжёлые" {
+                // Слишком тяжёлая позиция для полного negamax в тесте.
+                continue;
+            }
+            let m = g.mirrored();
+            for q in [0u8, 1, 2] {
+                let a = quiesce(&g, -INF, INF, q, ctx(&g));
+                let b = quiesce(&m, -INF, INF, q, ctx(&m));
+                match (a, b) {
+                    (Some(x), Some(y)) => assert!(
+                        (x - y).abs() < 1e-3,
+                        "{name}, quiesce q={q}: {x} != {y}"
+                    ),
+                    (None, None) => {}
+                    _ => panic!("{name}, quiesce q={q}: {a:?} vs {b:?}"),
+                }
+            }
+            for depth in [1u8, 2] {
+                let a = negamax(&g, depth, -INF, INF, 1, ctx(&g));
+                let b = negamax(&m, depth, -INF, INF, 1, ctx(&m));
+                match (a, b) {
+                    (Some(x), Some(y)) => assert!(
+                        (x - y).abs() < 1e-3,
+                        "{name}, negamax depth={depth}: {x} != {y}"
+                    ),
+                    (None, None) => {}
+                    _ => panic!("{name}, negamax depth={depth}: {a:?} vs {b:?}"),
+                }
+            }
+        }
+    }
+
+    /// Счётчик смены по ходам (`by_moves`): в зеркале он тот же, а после
+    /// хода, который назначает смену, оба движка показывают паузу и после
+    /// неё в шахматы ходит зеркальная сторона.
+    #[test]
+    fn mirror_by_moves_counter_and_who_moves_after_flip() {
+        let mut g = checkers_position(&[
+            ("d5", "K"),
+            ("h8", "k"),
+            ("c6", "p"),
+            ("e2", "P"),
+            ("g1", "p"),
+            ("b4", "P"),
+        ]);
+        g.twilight_by_moves = true;
+        g.set_phase_len(Phase::Checkers, 4); // 4 полных хода = 8 полуходов
+        g.plies_in_phase = 7; // остался один полуход до смены
+        g.turn = Side::White;
+        assert_eq!(g.full_moves_to_switch(), 1, "до смены один полный ход");
+        let m = g.mirrored();
+        assert_eq!(
+            m.full_moves_to_switch(),
+            1,
+            "счётчик by_moves в зеркале тот же"
+        );
+        assert_eq!(m.plies_in_phase, g.plies_in_phase);
+        let mut saw_flip = 0;
+        for mv in g.all_moves() {
+            let mm = mirrored_move(mv);
+            let mut a = g.clone();
+            let mut b = m.clone();
+            a.apply(mv);
+            b.apply(mm);
+            assert_eq!(
+                a.move_twilight_pending, b.move_twilight_pending,
+                "пауза сумерек после {mv:?} разная"
+            );
+            assert_eq!(
+                a.plies_in_phase, b.plies_in_phase,
+                "счётчик полуходов после {mv:?} разный"
+            );
+            let was_phase = a.phase;
+            a.settle_twilight();
+            b.settle_twilight();
+            // После паузы (или сразу, если её не было) позиции — зеркала:
+            // очередь, фаза и счётчики переворота совпадают.
+            assert_eq!(b.turn, a.turn.other(), "кто ходит после {mv:?}");
+            assert_eq!(b.phase, a.phase, "фаза после {mv:?}");
+            assert_eq!(
+                b.move_twilight_pending, a.move_twilight_pending,
+                "pending после паузы {mv:?}"
+            );
+            assert_eq!(b.plies_in_phase, a.plies_in_phase, "полуходы {mv:?}");
+            if was_phase == Phase::Checkers && a.phase == Phase::Chess {
+                saw_flip += 1;
+            }
+        }
+        assert!(saw_flip > 0, "ни один ход не назначил смену фаз");
     }
 
 }

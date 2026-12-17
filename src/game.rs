@@ -1630,7 +1630,20 @@ impl Game {
             return;
         }
         self.plies_in_phase += 1;
-        if self.plies_in_phase >= (self.phase_len(self.phase) as u16) * 2 {
+        // Диагностика калибровки: нечётный порог — фаза кончается после хода
+        // белых (последний ход перед сменой делает белый, а не чёрный).
+        let mut threshold = (self.phase_len(self.phase) as u16) * 2;
+        if let Ok(v) = std::env::var("SHATMAT_ODD_PHASES") {
+            let apply = match v.as_str() {
+                "chess" => self.phase == Phase::Chess,
+                "checkers" => self.phase == Phase::Checkers,
+                _ => true,
+            };
+            if apply && threshold > 1 {
+                threshold -= 1;
+            }
+        }
+        if self.plies_in_phase >= threshold {
             self.plies_in_phase = 0;
             self.move_twilight_pending = true;
             self.move_twilight_wait = MOVE_TWILIGHT_PAUSE;

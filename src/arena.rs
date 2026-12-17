@@ -238,6 +238,8 @@ fn play(
     let mut ms_total = 0u128;
     let mut depth_sum = 0u64;
     let mut depth_max = 0u8;
+    let mut last_mover: Option<Side> = None;
+    let mut escapes = 0u32;
     let time_mode = matches!(twilight, Twilight::Auto { .. }) && nature == Nature::Hybrid;
 
     while !g.is_over() && plies < 400 {
@@ -265,6 +267,14 @@ fn play(
         if g.is_over() {
             break;
         }
+        // Диагностика: ход после переворота достался только что ходившему
+        // (resolve_transition_check) — считаем такие «лишние» темпы.
+        if g.phase == Phase::Chess && last_mover == Some(g.turn) {
+            escapes += 1;
+            if std::env::var_os("SHATMAT_ARENA_TRACE").is_some() {
+                eprintln!("TRACE escape at ply {} turn {:?}", plies + 1, g.turn);
+            }
+        }
         let side_difficulty = if g.turn == Side::White { white } else { black };
         let started = Instant::now();
         let (mv, depth) = match search {
@@ -272,7 +282,11 @@ fn play(
                 &g,
                 side_difficulty,
                 &mut seed,
-                ai::time_budget(side_difficulty),
+                std::env::var("SHATMAT_BUDGET_MS")
+                    .ok()
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .map(std::time::Duration::from_millis)
+                    .unwrap_or_else(|| ai::time_budget(side_difficulty)),
             ),
             Search::Full => ai::best_move_with_depth(&g, side_difficulty, &mut seed),
         };
@@ -285,6 +299,19 @@ fn play(
         depth_max = depth_max.max(depth);
         let phase = g.phase;
         let captured = mv.captured.is_some();
+        last_mover = Some(g.turn);
+        if std::env::var_os("SHATMAT_ARENA_TRACE").is_some() {
+            eprintln!(
+                "TRACE ply {:3} {:?}/{:?} {:?}->{:?} cap={} flip_pending={}",
+                plies + 1,
+                g.turn,
+                phase,
+                mv.from,
+                mv.to,
+                captured,
+                g.move_twilight_pending
+            );
+        }
         g.apply(mv);
         plies += 1;
         if phase == Phase::Chess {
@@ -326,6 +353,9 @@ fn play(
         }
     }
 
+    if std::env::var_os("SHATMAT_ARENA_TRACE").is_some() {
+        eprintln!("TRACE escapes total {}", escapes);
+    }
     let (result, winner) = match &g.status {
         Status::Win { side, reason } => (format!("win {:?} {}", side, reason), Some(*side)),
         Status::Draw { reason } => (format!("draw {}", reason), None),
@@ -402,6 +432,11 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
         };
         let started = Instant::now();
         for index in 0..cfg.games {
+            if let Ok(only) = std::env::var("SHATMAT_ARENA_ONLY") {
+                if only.parse::<usize>().ok() != Some(index) {
+                    continue;
+                }
+            }
             let seed = seed_for(index);
             if equal {
                 // Пара при равной силе: играем один раз, вторую строку копируем.

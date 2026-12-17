@@ -264,6 +264,16 @@ fn best_move_impl(
         (_, Phase::Checkers) => difficulty.depth() + 1,
         _ => difficulty.depth(),
     };
+    // Диагностические ручки калибровки (в обычной игре не заданы).
+    let mut depth = depth;
+    if let Ok(v) = std::env::var("SHATMAT_DEPTH_BONUS") {
+        depth += v.parse::<u8>().unwrap_or(0);
+    }
+    if g.turn == Side::White {
+        if let Ok(v) = std::env::var("SHATMAT_WHITE_DEPTH_BONUS") {
+            depth += v.parse::<u8>().unwrap_or(0);
+        }
+    }
     // Часы фазы: в режиме «по времени» переворот наступает по секундам, и
     // без этой модели поиск играл бы в шахматы «как будто они навсегда».
     let clock = Clock {

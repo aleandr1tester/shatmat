@@ -181,37 +181,157 @@ pub fn crowd_count(b: &Board, v: usize) -> u8 {
     n
 }
 
-/// Прилегает ли точка к стартовому полю стороны: у белых это ряды 1–2,
-/// у чёрных — 7–8 (два ряда начальной расстановки). Точка (i, j) 1-based
-/// лежит на стыке рядов j-1 и j, поэтому «на поле» — это j ≤ 2 у белых и
-/// j ≥ 6 у чёрных.
-pub fn on_start_field(side: Side, v: usize) -> bool {
-    let j = v / N + 1;
-    match side {
-        Side::White => j <= 2,
-        Side::Black => j >= 6,
+/// Кэш «открытых проходов» на последнюю доску: в оценке ИИ `open_passage`
+/// зовётся на каждую фигуру по многу раз для одной и той же доски, а заливка
+/// от края до края — самая дорогая часть правила.
+#[derive(Clone, Copy)]
+struct PassageCache {
+    key: [u64; 2],
+    reach: [u64; 2],
+    valid: bool,
+}
+
+thread_local! {
+    static PASSAGE_CACHE: std::cell::RefCell<PassageCache> = const {
+        std::cell::RefCell::new(PassageCache {
+            key: [0, 0],
+            reach: [0, 0],
+            valid: false,
+        })
+    };
+}
+
+/// Маски занятых клеток сторон `[белые, чёрные]` (бит = ряд*8 + файл).
+fn occ_masks(b: &Board) -> [u64; 2] {
+    let mut m = [0u64; 2];
+    for r in 0..8 {
+        for f in 0..8 {
+            if let Some(p) = b[r][f] {
+                m[side_idx(p.side)] |= 1u64 << (r * 8 + f);
+            }
+        }
     }
+    m
+}
+
+/// Заливка «открытого прохода»: от своего края доски по пустым клеткам и
+/// своим фигурам (всё, кроме фигур соперника). Возвращает маску достижимых
+/// клеток.
+fn flood_passage(occ: &[u64; 2], side: Side) -> u64 {
+    let passable = !occ[side_idx(side.other())];
+    let home_row = match side {
+        Side::White => 0u32,
+        Side::Black => 7u32,
+    };
+    let mut reach = passable & (0xFFu64 << (home_row * 8));
+    // !LEFT/!RIGHT не дают перетекать через край доски на соседний ряд.
+    const LEFT: u64 = 0x0101_0101_0101_0101;
+    const RIGHT: u64 = 0x8080_8080_8080_8080;
+    loop {
+        let next = (reach
+            | ((reach & !RIGHT) << 1)
+            | ((reach & !LEFT) >> 1)
+            | (reach << 8)
+            | (reach >> 8))
+            & passable;
+        if next == reach {
+            break;
+        }
+        reach = next;
+    }
+    reach
+}
+
+/// Маска клеток, вокруг которых есть достижимая клетка (ширина 1 вокруг
+/// залива): точка `v` доступна, если пересечение с её четырьмя клетками
+/// непусто. Считается по кэшу доски.
+fn passage_reach(b: &Board, side: Side) -> u64 {
+    let key = occ_masks(b);
+    let idx = side_idx(side);
+    PASSAGE_CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        if !c.valid || c.key != key {
+            c.key = key;
+            c.reach[0] = flood_passage(&key, Side::White);
+            c.reach[1] = flood_passage(&key, Side::Black);
+            c.valid = true;
+        }
+        c.reach[idx]
+    })
+}
+
+/// Маска клеток, достижимых «открытым проходом» стороны (см. `open_passage`).
+/// Считается заново от доски — для мест, где маска нужна сразу на много
+/// точек (генерация ходов, сортировка, оценка).
+pub fn passage_mask(b: &Board, side: Side) -> u64 {
+    let occ = occ_masks(b);
+    flood_passage(&occ, side)
+}
+
+/// Маска четырёх клеток вокруг точки `v`.
+fn adj_mask(v: usize) -> u64 {
+    let i0 = v % N;
+    let j0 = v / N;
+    (1u64 << (j0 * 8 + i0))
+        | (1u64 << (j0 * 8 + i0 + 1))
+        | (1u64 << ((j0 + 1) * 8 + i0))
+        | (1u64 << ((j0 + 1) * 8 + i0 + 1))
+}
+
+/// `stone_placeable`, но с заранее посчитанной маской прохода `reach`:
+/// занятость, «не в толпе» и достижимость хотя бы одной клетки вокруг.
+pub fn stone_placeable_with_reach(b: &Board, stones: &[u64; 2], v: usize, reach: u64) -> bool {
+    if occupied(stones) & (1u64 << v) != 0 {
+        return false;
+    }
+    if crowd_count(b, v) > 1 {
+        return false;
+    }
+    reach & adj_mask(v) != 0
+}
+
+/// `completing_vertex` с заранее посчитанной маской прохода стороны `side`.
+pub fn completing_vertex_with_reach(
+    b: &Board,
+    stones: &[u64; 2],
+    side: Side,
+    cell: Square,
+    reach: u64,
+) -> Option<usize> {
+    finishing_vertices(stones, side, cell)
+        .into_iter()
+        .find(|v| stone_placeable_with_reach(b, stones, *v, reach))
+}
+
+/// «Открытый проход»: можно ли добраться до точки от своего края доски
+/// (у белых — ряд 1, у чёрных — ряд 8) по пустым клеткам и клеткам со своими
+/// фигурами, не пересекая фигур соперника. Достаточно, чтобы достижимой была
+/// хотя бы одна из четырёх клеток вокруг точки.
+///
+/// Так работает «стена фигур»: сплошной ряд чужих фигур отрезает тыл — туда
+/// камня не поставить; щель в стене (пустая клетка, как d7 после d7–d5)
+/// открывает проход, и точки сразу за щелью становятся доступны.
+pub fn open_passage(b: &Board, side: Side, v: usize) -> bool {
+    passage_reach(b, side) & adj_mask(v) != 0
 }
 
 /// Можно ли поставить камень стороны `side` на точку: она свободна; вокруг
 /// неё не больше одной фигуры — «не в толпе» (камень на общем углу двух фигур
-/// не ставится); и точка не лежит на стартовом поле противника — там мины не
-/// ставятся («где угодно заранее, но не на стартовом поле противника»).
-/// Поэтому недвинутые фигуры на старте не минируются: их углы — на стартовом
-/// поле. См. `docs/TRAPS.md`.
+/// не ставится); и к ней есть открытый проход от своего края доски — точка не
+/// за стеной фигур соперника (см. `open_passage`). См. `docs/TRAPS.md`.
 pub fn stone_placeable(b: &Board, stones: &[u64; 2], side: Side, v: usize) -> bool {
     if occupied(stones) & (1u64 << v) != 0 {
         return false;
     }
-    if on_start_field(side.other(), v) {
+    if crowd_count(b, v) > 1 {
         return false;
     }
-    crowd_count(b, v) <= 1
+    open_passage(b, side, v)
 }
 
 /// Точка, которой сторона `side` может замкнуть мину на клетке `cell`:
-/// полумина уже стоит, противоположный угол свободен, не в толпе и не на
-/// стартовом поле противника. None — замкнуть нечем.
+/// полумина уже стоит, противоположный угол свободен, не в толпе и есть
+/// открытый проход. None — замкнуть нечем.
 pub fn completing_vertex(b: &Board, stones: &[u64; 2], side: Side, cell: Square) -> Option<usize> {
     finishing_vertices(stones, side, cell)
         .into_iter()

@@ -1964,14 +1964,17 @@ msgstr "Traps off"
 msgid "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают."
 msgstr "Traps: only an ordinary capture gives stones — to the owner of the captured piece: a pawn or a man — 1, a strong piece (knight, bishop, rook, queen, checker king) — 2. The king and a piece taken by a mine give no stones."
 
-msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника."
-msgstr "A stone is placed in the checkers phase instead of a move — on a free intersection with at most one piece around it and not on the opponent's starting field."
+msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и только если к точке есть открытый проход от своего края доски (не за стеной фигур соперника)."
+msgstr "A stone is placed in the checkers phase instead of a move — on a free intersection with at most one piece around it, and only if the point can be reached by an open passage from your own edge of the board (not behind a wall of enemy pieces)."
+
+msgid "Стена фигур: сплошной ряд фигур соперника отрезает тыл — за стеной камень не поставить, пока в стене нет щели (пустой клетки). Пример: чёрные пешки стоят на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые могут поставить камень на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
+msgstr "Wall of pieces: a solid row of enemy pieces cuts off the rear — you cannot place a stone behind the wall while there is no gap (empty square) in it. Example: Black's pawns stand on a7–c7 and e7–h7, and d7 is empty (the pawn left d7–d5) — this is a wall with the gap d7: White may place a stone on d7 and e7, and through the gap on d8 and e8. Behind the pawns b7/c7 where there is no gap (b8, c8) it is not allowed; if the pawns stood solidly on a7–h7, d8 and e8 would be forbidden too."
 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
 msgstr "Two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; the king is immune to traps."
 
-msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
-msgstr "Traps: only an ordinary capture gives stones — a pawn or a man gives 1 stone, strong pieces give 2; the king and a piece taken by a mine give no stones. A stone is placed in the checkers phase instead of a move (when no capture is forced) — on a free intersection with at most one piece around it and not on the opponent's starting field; two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; what exactly a mine does to a caught piece is set by the “Mine” chip."
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
+msgstr "Traps: only an ordinary capture gives stones — a pawn or a man gives 1 stone, strong pieces give 2; the king and a piece taken by a mine give no stones. A stone is placed in the checkers phase instead of a move (when no capture is forced) — on a free intersection with at most one piece around it and only if an open passage from your own edge of the board leads to it (no placing behind a wall of enemy pieces without a gap); two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; what exactly a mine does to a caught piece is set by the “Mine” chip."
 
 msgid "Мина: для всех"
 msgstr "Mine: for all"
@@ -1996,3 +1999,21 @@ msgstr "Two of your stones on a cell's diagonal catch an enemy piece that has le
 
 msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
 msgstr "Two of your stones on a cell's diagonal are a detention trap: an enemy piece freezes on the mined cell until the phase flips (checkers → chess), while the stones stay and catch anyone who steps onto the zone. Your own piece on a mine is protected from capture: the enemy that takes it is detained on the landing square and cannot continue the series."
+
+msgid "Ловушки: стена фигур"
+msgstr "Traps: the wall of pieces"
+
+msgid "Стена фигур — сплошной ряд фигур соперника. Пока в стене нет щели (пустой клетки), за неё камня не поставить: туда нет открытого прохода. Щель открывает проход — камень можно поставить в самой щели и сразу за ней. Пример: чёрные пешки на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые ставят на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
+msgstr "The wall of pieces is a solid row of enemy pieces. While the wall has no gap (empty square), you cannot place a stone behind it: there is no open passage there. A gap opens a passage — a stone may be placed in the gap itself and right behind it. Example: Black's pawns on a7–c7 and e7–h7, and d7 is empty (the pawn left d7–d5) — this is a wall with the gap d7: White places on d7 and e7, and through the gap on d8 and e8. Behind the pawns b7/c7 where there is no gap (b8, c8) it is not allowed; if the pawns stood solidly on a7–h7, d8 and e8 would also be forbidden."
+
+msgid "Сплошная стена"
+msgstr "Solid wall"
+
+msgid "Пешки a7–h7 стоят сплошной стеной. Щели нет — d8 и e8 (крестики) за стеной закрыты: открытого прохода туда нет."
+msgstr "Pawns a7–h7 stand as a solid wall. There is no gap — d8 and e8 (crosses) are locked behind the wall: there is no open passage there."
+
+msgid "Щель d7"
+msgstr "Gap d7"
+
+msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
+msgstr "Pawn d7 has left (d7–d5) — there is a gap in the wall. Now d7 and e7 in the gap, and d8, e8 right behind it, are available (green dots)."

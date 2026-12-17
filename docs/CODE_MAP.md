@@ -367,8 +367,13 @@ TCP 47771 — сеанс, UDP 47772 — маяки. Маяк: магия `SMHB`,
   сработавшие камни, «потрачено» в панели = `go_spent + go_stones.count_ones()`.
   Геометрия и
   запреты постановки —
-  `traps::stone_placeable` (свободно, не в толпе, не на стартовом поле
-  противника), `traps::completing_vertex`, `traps::on_start_field`.
+  `traps::stone_placeable` (свободно, не в толпе, открытый проход от своего
+  края — «стена фигур»: `open_passage`/`passage_mask`, заливка от края по
+  пустым и своим клеткам; чужие фигуры — стена, щель открывает проход),
+  `traps::stone_placeable_with_reach`, `traps::completing_vertex(_with_reach)`.
+  Стартовое поле больше не запрет: его заменила стена фигур. В гиде —
+  страница «Сумерки → Ловушки: стена фигур» (`RuleDemo` с `allow_dots`/
+  `deny_dots`, варианты «Сплошная стена»/«Щель d7»).
 
 **Константы правил** (в начале файла): `TRANS_SECS`, `MOVE_ANIM_SECS`,
 `MIN_PHASE`/`MAX_PHASE`, `MIN_MOVE_SECS`/`MAX_MOVE_SECS`, `GRACE_SECS`,

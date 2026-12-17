@@ -1966,14 +1966,17 @@ msgstr "Fallen aus"
 msgid "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают."
 msgstr "Fallen: Steine gibt nur ein gewöhnlicher Schlag — dem Besitzer der geschlagenen Figur: Bauer oder Stein — 1, eine starke Figur (Springer, Läufer, Turm, Dame, Damka) — 2. König und eine durch eine Mine getötete Figur geben keine Steine."
 
-msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника."
-msgstr "Ein Stein wird in der Damespiel-Phase statt eines Zuges gesetzt — auf eine freie Kreuzung, um die höchstens eine Figur steht, und nicht auf das Startfeld des Gegners."
+msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и только если к точке есть открытый проход от своего края доски (не за стеной фигур соперника)."
+msgstr "Ein Stein wird in der Damephase statt eines Zuges gesetzt — auf einen freien Schnittpunkt mit höchstens einer Figur darum und nur dann, wenn von deinem Brettrand aus ein offener Durchgang zu diesem Punkt führt (nicht hinter einer Wand gegnerischer Figuren)."
+
+msgid "Стена фигур: сплошной ряд фигур соперника отрезает тыл — за стеной камень не поставить, пока в стене нет щели (пустой клетки). Пример: чёрные пешки стоят на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые могут поставить камень на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
+msgstr "Figurenwand: Eine geschlossene Reihe gegnerischer Figuren schneidet den Rücken ab — hinter die Wand kann man keinen Stein setzen, solange sie keine Lücke (ein leeres Feld) hat. Beispiel: Die schwarzen Bauern stehen auf a7–c7 und e7–h7, d7 ist leer (der Bauer zog d7–d5) — das ist eine Wand mit der Lücke d7: Weiß darf auf d7 und e7 setzen und durch die Lücke auf d8 und e8. Hinter den Bauern b7/c7, wo keine Lücke ist (b8, c8), ist es nicht erlaubt; stünden die Bauern geschlossen auf a7–h7, wären auch d8 und e8 verboten."
 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
 msgstr "Zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur, die ihr Startfeld verlassen hat, samt Steinen; der König ist vor Fallen sicher."
 
-msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
-msgstr "Fallen: Steine gibt nur ein gewöhnlicher Schlag — Bauern und Steine geben 1 Stein, starke Figuren 2; König und eine durch eine Mine getötete Figur geben keine Steine. Ein Stein wird in der Damespiel-Phase statt eines Zuges gesetzt (wenn kein Schlagen Pflicht ist) — auf eine freie Kreuzung, um die höchstens eine Figur steht, und nicht auf das Startfeld des Gegners; zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur, die ihr Startfeld verlassen hat, samt Steinen; was genau eine Mine mit einer gefangenen Figur macht, regelt der Chip „Mine“."
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
+msgstr "Fallen: Steine gibt nur ein gewöhnlicher Schlag — Bauern und Steine geben 1 Stein, starke Figuren 2; König und eine durch eine Mine getötete Figur geben keine Steine. Ein Stein wird in der Damespiel-Phase statt eines Zuges gesetzt (wenn kein Schlagen Pflicht ist) — auf eine freie Kreuzung, um die höchstens eine Figur steht, und nur wenn von deinem Brettrand ein offener Durchgang dorthin führt (nicht hinter eine Figurenwand des Gegners ohne Lücke); zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur, die ihr Startfeld verlassen hat, samt Steinen; was genau eine Mine mit einer gefangenen Figur macht, regelt der Chip „Mine“."
 
 msgid "Мина: для всех"
 msgstr "Mine: für alle"
@@ -1998,3 +2001,21 @@ msgstr "Zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Fig
 
 msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
 msgstr "Zwei eigene Steine auf einer Zellendiagonale sind eine Festhaltefalle: Eine gegnerische Figur erstarrt auf der verminten Zelle bis zum Phasenwechsel (Dame → Schach), während die Steine bleiben und jeden fangen, der die Zone betritt. Die eigene Figur auf einer Mine ist vor dem Schlagen geschützt: Der Gegner, der sie schlägt, wird auf dem Landefeld festgehalten und setzt die Serie nicht fort."
+
+msgid "Ловушки: стена фигур"
+msgstr "Fallen: die Figurenwand"
+
+msgid "Стена фигур — сплошной ряд фигур соперника. Пока в стене нет щели (пустой клетки), за неё камня не поставить: туда нет открытого прохода. Щель открывает проход — камень можно поставить в самой щели и сразу за ней. Пример: чёрные пешки на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые ставят на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
+msgstr "Die Figurenwand ist eine geschlossene Reihe gegnerischer Figuren. Solange die Wand keine Lücke (ein leeres Feld) hat, kann man dahinter keinen Stein setzen: dorthin führt kein offener Durchgang. Eine Lücke öffnet den Durchgang — ein Stein darf in die Lücke selbst und gleich dahinter. Beispiel: Die schwarzen Bauern auf a7–c7 und e7–h7, d7 ist leer (der Bauer zog d7–d5) — das ist eine Wand mit der Lücke d7: Weiß setzt auf d7 und e7 und durch die Lücke auf d8 und e8. Hinter den Bauern b7/c7, wo keine Lücke ist (b8, c8), ist es nicht erlaubt; stünden die Bauern geschlossen auf a7–h7, wären auch d8 und e8 verboten."
+
+msgid "Сплошная стена"
+msgstr "Geschlossene Wand"
+
+msgid "Пешки a7–h7 стоят сплошной стеной. Щели нет — d8 и e8 (крестики) за стеной закрыты: открытого прохода туда нет."
+msgstr "Die Bauern a7–h7 stehen als geschlossene Wand. Es gibt keine Lücke — d8 und e8 (Kreuze) sind hinter der Wand zu: dorthin führt kein offener Durchgang."
+
+msgid "Щель d7"
+msgstr "Lücke d7"
+
+msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
+msgstr "Der Bauer d7 ist weg (d7–d5) — in der Wand ist eine Lücke. Jetzt sind d7 und e7 in der Lücke sowie d8, e8 gleich dahinter verfügbar (grüne Punkte)."

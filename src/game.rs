@@ -1097,8 +1097,9 @@ impl Game {
         if !self.can_place_stone() {
             return Vec::new();
         }
+        let reach = traps::passage_mask(&self.board, self.turn);
         (0..traps::VERTICES)
-            .filter(|v| traps::stone_placeable(&self.board, &self.go_stones, self.turn, *v))
+            .filter(|v| traps::stone_placeable_with_reach(&self.board, &self.go_stones, *v, reach))
             .map(|v| {
                 let sq = traps::vertex_sq(v);
                 Move {
@@ -5766,14 +5767,10 @@ mod tests {
         // Углы только d4: (4,3) и (3,4) — вокруг по одной фигуре → можно.
         assert!(stones.contains(&(4, 3)), "угол d4 (4,3) — можно");
         assert!(stones.contains(&(3, 4)), "угол d4 (3,4) — можно");
-        // Пустое место — камни ставятся заранее, где угодно, кроме
-        // стартового поля противника (у чёрных это ряды 7–8: точки с j ≥ 6).
+        // Пустое место — камни ставятся заранее, если к точке есть открытый
+        // проход от своего края (здесь доска почти пустая — проход везде).
         assert!(stones.contains(&(2, 5)), "пустое пересечение в шашечной зоне — можно заранее");
         assert!(stones.contains(&(6, 2)), "пустое пересечение — можно заранее");
-        assert!(!stones.contains(&(1, 7)), "стартовое поле чёрных (j=7) — нельзя");
-        assert!(!stones.contains(&(4, 6)), "стартовое поле чёрных (j=6) — нельзя");
-        assert!(!stones.contains(&(3, 6)), "стартовое поле чёрных (j=6) — нельзя");
-        // Своё стартовое поле не запрещено правилом, но там пока толпа.
         // Постановка в «толпе» отклоняется и пул не тратится.
         g.apply(Move { from: (4, 4), to: (4, 4), captured: None });
         assert_eq!(g.go_stones[0].count_ones(), 0, "камень в толпу не встал");
@@ -6117,36 +6114,59 @@ mod tests {
         }
     }
 
-    /// Стартовое поле противника защищено: белые не ставят камни в рядах
-    /// 7–8 (j ≥ 6), чёрные — в рядах 1–2 (j ≤ 2); на своём поле и в
-    /// шашечной зоне — можно (если не толпа).
+    /// «Стена фигур»: сплошной ряд чужих фигур отрезает тыл — за стеной
+    /// камень не поставить; щель в стене (пустая клетка, как d7 после d7–d5)
+    /// открывает проход, и точки сразу за щелью становятся доступны.
     #[test]
-    fn go_stones_not_on_opponent_start_field() {
-        let mut w = traps_game(); // ход белых
-        w.go_pool = [1, 0];
-        let ws: Vec<(usize, usize)> = w
-            .all_moves()
-            .into_iter()
-            .filter(|m| m.from == m.to)
-            .map(|m| m.from)
-            .collect();
-        assert!(ws.iter().all(|m| m.1 <= 5), "белые не ставят на поле чёрных: {ws:?}");
-        assert!(ws.contains(&(3, 5)), "ряд 6 (j=5) ещё можно");
-        assert!(!ws.contains(&(3, 6)), "ряд 7 (j=6) — уже поле чёрных");
-        // Чёрные: поле белых — j ≤ 2, туда нельзя; j ≥ 3 — можно.
+    fn go_stones_wall_blocks_behind_until_gap() {
+        let mut g = traps_game(); // ход белых; белый король a1, чёрный h8
+        g.go_pool = [1, 0];
+        // Сплошная стена чёрных пешек на 7-м ряду: a7…h7.
+        for f in 0..8 {
+            g.board[6][f] = Some(Piece::new(Side::Black, Kind::Pawn));
+        }
+        let stones = |gg: &Game| -> Vec<(usize, usize)> {
+            gg.all_moves()
+                .into_iter()
+                .filter(|m| m.from == m.to)
+                .map(|m| m.from)
+                .collect()
+        };
+        let ws = stones(&g);
+        // d8 — за стеной (вокруг одна фигура — d7 — «не в толпе» проходит),
+        // но открытого прохода нет: стена сплошная.
+        assert!(!ws.contains(&(3, 7)), "за сплошной стеной d8 — нельзя: {ws:?}");
+        // Перед стеной — можно.
+        assert!(ws.contains(&(3, 5)), "перед стеной (d6) — можно");
+        assert!(ws.contains(&(4, 5)), "перед стеной (e6) — можно");
+
+        // Щель: пешка d7 ушла (d7–d5) — d7 пуст.
+        g.board[6][3] = None;
+        let ws = stones(&g);
+        assert!(ws.contains(&(3, 6)), "d7 в щели — можно");
+        assert!(ws.contains(&(4, 6)), "e7 в щели — можно");
+        assert!(ws.contains(&(3, 7)), "d8 за щелью — можно");
+        assert!(ws.contains(&(4, 7)), "e8 за щелью — можно");
+        // А за пешками, где щели нет, по-прежнему нельзя.
+        assert!(!ws.contains(&(0, 7)), "a8 за пешками a7/b7 — нельзя");
+        assert!(!ws.contains(&(6, 7)), "g8 за пешками g7/h7 — нельзя");
+
+        // То же зеркально для чёрных: белая стена на 2-м ряду без щели.
         let mut b = traps_game();
         b.turn = Side::Black;
         b.go_pool = [0, 1];
-        let bs: Vec<(usize, usize)> = b
-            .all_moves()
-            .into_iter()
-            .filter(|m| m.from == m.to)
-            .map(|m| m.from)
-            .collect();
-        assert!(bs.iter().all(|m| m.1 >= 3), "чёрные не ставят на поле белых: {bs:?}");
-        assert!(bs.contains(&(3, 3)), "ряд 4 (j=3) — можно");
-        assert!(bs.contains(&(3, 7)), "ряд 8 (j=7) — своё поле, можно");
-        assert!(!bs.contains(&(3, 2)), "ряд 3 (j=2) — поле белых, нельзя");
+        for f in 0..8 {
+            b.board[1][f] = Some(Piece::new(Side::White, Kind::Pawn));
+        }
+        let bs = stones(&b);
+        assert!(!bs.contains(&(3, 1)), "за сплошной белой стеной — нельзя");
+        assert!(!bs.contains(&(3, 2)), "в стене без щели — нельзя");
+        b.board[1][3] = None; // щель d2
+        let bs = stones(&b);
+        assert!(bs.contains(&(3, 2)), "d3 в щели d2 — можно");
+        assert!(bs.contains(&(4, 2)), "e3 в щели d2 — можно");
+        assert!(bs.contains(&(3, 1)), "d2 за щелью — можно");
+        assert!(bs.contains(&(4, 1)), "e2 за щелью — можно");
     }
 
     /// Недвинутая фигура на стартовой клетке миной не ловится — «должна
@@ -6158,15 +6178,11 @@ mod tests {
         let mut g = traps_game();
         g.board[0][0] = None; // убираем белого короля a1, чтобы не мешал
         g.board[1][3] = Some(Piece::new(Side::White, Kind::Pawn)); // d2 — на старте, ещё не ходила
-        // Чёрная мина на d2 — как будто поставлена до правила о стартовом
-        // поле (сейчас туда камни не ставятся: поле белых защищено).
+        // Чёрная мина на d2 поставлена вручную (проверяем правило «свежей»
+        // фигуры, а не постановку).
         g.go_stones[traps::side_idx(Side::Black)] =
             (1u64 << trap_v(3, 1)) | (1u64 << trap_v(4, 2));
         assert!(g.is_fresh(Side::White, (3, 1)), "d2 — стартовая клетка");
-        assert!(
-            traps::on_start_field(Side::White, trap_v(3, 1)),
-            "угол d2 — на стартовом поле белых"
-        );
         let n = g.fire_all_mines().killed.len();
         assert_eq!(n, 0, "недвинутую фигуру мина не берёт");
         assert!(g.board[1][3].is_some(), "d2 уцелела");

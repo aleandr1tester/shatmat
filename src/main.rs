@@ -1365,6 +1365,8 @@ struct RuleVariant {
     /// Поля, куда ход запрещён — рисуются перечёркнутыми.
     blocked: &'static [Square],
     promote: bool,
+    allow_dots: &'static [(usize, usize)],
+    deny_dots: &'static [(usize, usize)],
     action: RuleAction,
 }
 
@@ -1378,6 +1380,8 @@ struct RuleScene<'a> {
     forced: &'a [Square],
     blocked: &'a [Square],
     promote: bool,
+    allow_dots: &'a [(usize, usize)],
+    deny_dots: &'a [(usize, usize)],
     action: RuleAction,
 }
 
@@ -1397,6 +1401,9 @@ struct RuleDemo {
     forced: &'static [Square],
     /// После хода фигура становится дамкой (коронация).
     promote: bool,
+    /// Точки-примеры: куда камень встать может / не может (координаты (i,j) 1..7).
+    allow_dots: &'static [(usize, usize)],
+    deny_dots: &'static [(usize, usize)],
     /// Что показывает кнопка «Показать».
     action: RuleAction,
     /// Раздел гида: 1 — сумерки, 2 — шахматы, 3 — шашки.
@@ -1435,6 +1442,8 @@ const RULE_DEMOS: &[RuleDemo] = &[
         victims: &[],
         forced: &[],
         promote: false,
+        allow_dots: &[],
+        deny_dots: &[],
         action: RuleAction::Flip,
         variants: &[],
     },
@@ -1454,6 +1463,8 @@ const RULE_DEMOS: &[RuleDemo] = &[
         victims: &[(1, 3), (3, 3), (1, 5)],
         forced: &[(2, 2)],
         promote: false,
+        allow_dots: &[],
+        deny_dots: &[],
         action: RuleAction::Chain(&[
             RuleStep {
                 from: (2, 2),
@@ -1481,6 +1492,8 @@ const RULE_DEMOS: &[RuleDemo] = &[
         victims: &[(1, 3)],
         forced: &[],
         promote: false,
+        allow_dots: &[],
+        deny_dots: &[],
         action: RuleAction::Move((2, 2), (0, 4), Some((1, 3))),
         variants: &[
             RuleVariant {
@@ -1496,6 +1509,8 @@ const RULE_DEMOS: &[RuleDemo] = &[
                 forced: &[],
                 blocked: &[],
                 promote: false,
+                allow_dots: &[],
+                deny_dots: &[],
                 action: RuleAction::Move((2, 2), (0, 4), Some((1, 3))),
             },
             RuleVariant {
@@ -1511,6 +1526,8 @@ const RULE_DEMOS: &[RuleDemo] = &[
                 forced: &[],
                 blocked: &[],
                 promote: false,
+                allow_dots: &[],
+                deny_dots: &[],
                 action: RuleAction::Move((3, 4), (7, 0), Some((7, 0))),
             },
             RuleVariant {
@@ -1527,6 +1544,8 @@ const RULE_DEMOS: &[RuleDemo] = &[
                 forced: &[],
                 blocked: &[(1, 3)],
                 promote: false,
+                allow_dots: &[],
+                deny_dots: &[],
                 action: RuleAction::None,
             },
         ],
@@ -1545,6 +1564,8 @@ const RULE_DEMOS: &[RuleDemo] = &[
         victims: &[],
         forced: &[],
         promote: true,
+        allow_dots: &[],
+        deny_dots: &[],
         action: RuleAction::Move((1, 6), (0, 7), None),
         variants: &[],
     },
@@ -1561,8 +1582,79 @@ const RULE_DEMOS: &[RuleDemo] = &[
         victims: &[],
         forced: &[],
         promote: false,
+        allow_dots: &[],
+        deny_dots: &[],
         action: RuleAction::None,
         variants: &[],
+    },
+    RuleDemo {
+        title: "Ловушки: стена фигур",
+        section: 1,
+        text: "Стена фигур — сплошной ряд фигур соперника. Пока в стене нет щели (пустой клетки), за неё камня не поставить: туда нет открытого прохода. Щель открывает проход — камень можно поставить в самой щели и сразу за ней. Пример: чёрные пешки на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые ставят на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8.",
+        pieces: &[
+            ((0, 6), Side::Black, Kind::Pawn, false, true),
+            ((1, 6), Side::Black, Kind::Pawn, false, true),
+            ((2, 6), Side::Black, Kind::Pawn, false, true),
+            ((4, 6), Side::Black, Kind::Pawn, false, true),
+            ((5, 6), Side::Black, Kind::Pawn, false, true),
+            ((6, 6), Side::Black, Kind::Pawn, false, true),
+            ((7, 6), Side::Black, Kind::Pawn, false, true),
+        ],
+        sources: &[],
+        targets: &[],
+        victims: &[],
+        forced: &[],
+        promote: false,
+        allow_dots: &[(3, 6), (4, 6), (3, 7), (4, 7)],
+        deny_dots: &[],
+        action: RuleAction::None,
+        variants: &[
+            RuleVariant {
+                label: "Сплошная стена",
+                text: "Пешки a7–h7 стоят сплошной стеной. Щели нет — d8 и e8 (крестики) за стеной закрыты: открытого прохода туда нет.",
+                pieces: &[
+                    ((0, 6), Side::Black, Kind::Pawn, false, true),
+                    ((1, 6), Side::Black, Kind::Pawn, false, true),
+                    ((2, 6), Side::Black, Kind::Pawn, false, true),
+                    ((3, 6), Side::Black, Kind::Pawn, false, true),
+                    ((4, 6), Side::Black, Kind::Pawn, false, true),
+                    ((5, 6), Side::Black, Kind::Pawn, false, true),
+                    ((6, 6), Side::Black, Kind::Pawn, false, true),
+                    ((7, 6), Side::Black, Kind::Pawn, false, true),
+                ],
+                sources: &[],
+                targets: &[],
+                victims: &[],
+                forced: &[],
+                blocked: &[],
+                promote: false,
+                allow_dots: &[],
+                deny_dots: &[(3, 7), (4, 7)],
+                action: RuleAction::None,
+            },
+            RuleVariant {
+                label: "Щель d7",
+                text: "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки).",
+                pieces: &[
+                    ((0, 6), Side::Black, Kind::Pawn, false, true),
+                    ((1, 6), Side::Black, Kind::Pawn, false, true),
+                    ((2, 6), Side::Black, Kind::Pawn, false, true),
+                    ((4, 6), Side::Black, Kind::Pawn, false, true),
+                    ((5, 6), Side::Black, Kind::Pawn, false, true),
+                    ((6, 6), Side::Black, Kind::Pawn, false, true),
+                    ((7, 6), Side::Black, Kind::Pawn, false, true),
+                ],
+                sources: &[],
+                targets: &[],
+                victims: &[],
+                forced: &[],
+                blocked: &[],
+                promote: false,
+                allow_dots: &[(3, 6), (4, 6), (3, 7), (4, 7)],
+                deny_dots: &[],
+                action: RuleAction::None,
+            },
+        ],
     },
 ];
 
@@ -1858,7 +1950,8 @@ fn rules_job(width: f32, game: &Game) -> egui::text::LayoutJob {
         };
         let go_rules = [
             "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают.",
-            "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника.",
+            "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и только если к точке есть открытый проход от своего края доски (не за стеной фигур соперника).",
+            "Стена фигур: сплошной ряд фигур соперника отрезает тыл — за стеной камень не поставить, пока в стене нет щели (пустой клетки). Пример: чёрные пешки стоят на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые могут поставить камень на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8.",
             mine_rule,
         ];
         for line in go_rules {
@@ -2632,6 +2725,25 @@ impl App {
             app.guide_rules = false;
             app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
+        }
+        if demo.as_deref() == Some("guide_traps") {
+            // Скриншот: гид, «Сумерки» → «Ловушки: стена фигур».
+            app.guide = true;
+            app.guide_section = 1;
+            app.guide_page = 3;
+            app.guide_kind = Kind::Pawn;
+            app.guide_demo = None;
+            app.guide_rules = false;
+        }
+        if demo.as_deref() == Some("guide_traps_gap") {
+            // Скриншот: та же страница, вариант «Щель d7».
+            app.guide = true;
+            app.guide_section = 1;
+            app.guide_page = 3;
+            app.rule_variant = 1;
+            app.guide_kind = Kind::Pawn;
+            app.guide_demo = None;
+            app.guide_rules = false;
         }
         if demo.as_deref() == Some("guide_checkers") {
             app.guide = true;
@@ -4895,7 +5007,7 @@ impl App {
                 }
                 let enemy = p.side.other();
                 // Угроза реальна, если мину можно замкнуть (угол не в толпе
-                // и не на стартовом поле) и фигура уже выходила со старта.
+                // и с открытым проходом) и фигура уже выходила со старта.
                 let threat = g.go_pool[traps::side_idx(enemy)] > 0
                     && !g.is_fresh(p.side, (f, r))
                     && traps::completing_vertex(&g.board, &g.go_stones, enemy, (f, r))
@@ -4924,7 +5036,7 @@ impl App {
                 if occ & (1u64 << v) != 0 {
                     continue;
                 }
-                // Камень ставится не в толпе и не на стартовом поле противника.
+                // Камень ставится не в толпе и с открытым проходом от своего края.
                 if !traps::stone_placeable(&g.board, &g.go_stones, g.turn, v) {
                     continue;
                 }
@@ -7365,7 +7477,7 @@ impl App {
             ];
             if g.go_traps {
                 lines.push("Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают.");
-                lines.push("Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника.");
+                lines.push("Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и только если к точке есть открытый проход от своего края доски (не за стеной фигур соперника).");
                 lines.push("Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек.");
             }
             lines.iter().map(|l| i18n::tr(l).to_string()).collect()
@@ -12069,6 +12181,8 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 forced: v.forced,
                 blocked: v.blocked,
                 promote: v.promote,
+                allow_dots: v.allow_dots,
+                deny_dots: v.deny_dots,
                 action: v.action,
             },
             None => RuleScene {
@@ -12079,6 +12193,8 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 forced: page.forced,
                 blocked: &[],
                 promote: page.promote,
+                allow_dots: page.allow_dots,
+                deny_dots: page.deny_dots,
                 action: page.action,
             },
         };
@@ -12214,6 +12330,37 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 };
                 painter.rect_filled(sq_rect((x, y)), 0.0, fill);
             }
+        }
+        // Точки-примеры «Ловушек»: зелёная — камень встать может, красный
+        // крестик — нельзя (стена фигур без щели). Координаты (i,j) — точки
+        // пересечений 1..7, как в самой игре.
+        for &(i, j) in scene.allow_dots {
+            let c = Pos2::new(
+                rect.left() + i as f32 * cell,
+                rect.bottom() - j as f32 * cell,
+            );
+            painter.circle_filled(c, cell * 0.10, alpha(pal.accent, 0.80));
+            painter.circle_stroke(
+                c,
+                cell * 0.19,
+                Stroke::new(1.0_f32, alpha(pal.accent, 0.35)),
+            );
+        }
+        for &(i, j) in scene.deny_dots {
+            let c = Pos2::new(
+                rect.left() + i as f32 * cell,
+                rect.bottom() - j as f32 * cell,
+            );
+            let col = alpha(Color32::from_rgb(226, 96, 96), 0.9);
+            let d = cell * 0.13;
+            painter.line_segment(
+                [Pos2::new(c.x - d, c.y - d), Pos2::new(c.x + d, c.y + d)],
+                Stroke::new(2.0_f32, col),
+            );
+            painter.line_segment(
+                [Pos2::new(c.x + d, c.y - d), Pos2::new(c.x - d, c.y + d)],
+                Stroke::new(2.0_f32, col),
+            );
         }
         // Перечёркнутые поля: сюда ход запрещён (занято приземление).
         // Рисуем раньше фигур, чтобы крестик не закрывал стоящую фигуру.

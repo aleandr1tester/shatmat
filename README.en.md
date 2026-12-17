@@ -211,16 +211,23 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   a free inner intersection (7×7 inside the 8×8 board; so cells at the wall and
   in the corner cannot be mined) instead of moving a piece. A stone may be
   placed **not in a crowd** — at most one piece around the intersection — and
-  **not on the opponent's starting field** (ranks 7–8 for Black, 1–2 for
-  White); on empty squares stones can be placed in advance. If a capture is
-  compulsory and one is available, no stone may be placed. Placing a stone is a
-  move: it deselects the piece and goes into the journal, the log and the
-  replay.
+  only where an **open passage** leads from your own edge of the board: a path
+  through empty squares and your own pieces around the opponent's pieces. This
+  is the **wall of pieces**: a solid row of enemy pieces cuts off the rear — no
+  stone may be placed behind a wall without a gap, while a gap (an empty square,
+  like d7 after d7–d5) opens a passage and the points right behind it become
+  available. Example: Black's pawns a7–c7 and e7–h7, d7 empty — d7, e7 and
+  behind the gap d8, e8 are available; behind the pawns b7/c7 without a gap
+  (b8, c8) they are not. On empty squares stones can be placed in advance. If a
+  capture is compulsory and one is available, no stone may be placed. Placing a
+  stone is a move: it deselects the piece and goes into the journal, the log
+  and the replay. In the guide — the page "Twilight → Traps: the wall of
+  pieces" with a demo (variants "Solid wall" and "Gap d7").
 - **Mine.** Two of your stones on a cell's diagonal (opposite corners). What
   happens to a caught piece is set by the "Mine" cycler (by default "for all":
   any piece except the king dies together with both stones; the king is immune
-  to traps). Pieces that have not left the starting field cannot be mined: a
-  piece must make its way out of the initial position.
+  to traps). A piece that has not left its starting square cannot be caught by a
+  mine: it must make its way out of the initial position.
 - **"Mine" cycler** (in the settings next to "Traps on"): "for all" — as above,
   the zone deactivates after firing; "anti-damka" — a simple man dies, a damka
   becomes a simple man, the king (also caught by the mine) loses its damka and

@@ -1964,14 +1964,17 @@ msgstr "Tuzaklar kapalı"
 msgid "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают."
 msgstr "Tuzaklar: taş yalnızca normal alımda verilir — alınan taşın sahibine: piyon veya dama — 1, güçlü taş (at, fil, kale, vezir, dama) — 2. Şah ve mayınla alınan taş taş vermez."
 
-msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника."
-msgstr "Dama fazında hamle yerine taş konur — çevresinde en fazla bir taş bulunan boş bir kesişime ve rakibin başlangıç alanına değil."
+msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и только если к точке есть открытый проход от своего края доски (не за стеной фигур соперника)."
+msgstr "Dama fazında hamle yerine taş konur — çevresinde en fazla bir taş bulunan boş bir kesişime ve yalnızca kendi tahta kenarından bu noktaya açık bir geçit varsa (düşman taşlarından oluşan bir duvarın arkasına değil)."
+
+msgid "Стена фигур: сплошной ряд фигур соперника отрезает тыл — за стеной камень не поставить, пока в стене нет щели (пустой клетки). Пример: чёрные пешки стоят на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые могут поставить камень на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
+msgstr "Figür duvarı: Düşman taşlarının kesintisiz sırası arka tarafı keser — duvarda bir gedik (boş kare) yokken arkasına taş konamaz. Örnek: Siyah piyonlar a7–c7 ve e7–h7'de, d7 boş (piyon d7–d5 gitti) — bu, gediği d7 olan bir duvardır: beyazlar d7 ve e7'ye, gediğin ardındaki d8 ve e8'e taş koyabilir. Gediği olmayan b7/c7 piyonlarının arkasına (b8, c8) konamaz; piyonlar a7–h7 boyunca kesintisiz olsaydı d8 ve e8 de yasak olurdu."
 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
 msgstr "Bir karenin köşegenindeki iki kendi taşınız başlangıç karesinden çıkmış bir düşman taşını taşlarla birlikte yakalar; şah tuzaklardan muaf."
 
-msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
-msgstr "Tuzaklar: taş yalnızca normal alımda verilir — alınan piyonlar ve damalar 1 taş, güçlü taşlar 2 verir; şah ve mayınla alınan taş taş vermez. Dama fazında (zorunlu alım yoksa) hamle yerine taş konur — çevresinde en fazla bir taş bulunan boş bir kesişime ve rakibin başlangıç alanına değil; bir karenin köşegenindeki iki kendi taşınız başlangıç karesinden çıkmış bir düşman taşını taşlarla birlikte yakalar; mayının yakalanan taşa tam olarak ne yapacağını «Mayın» çipi belirler."
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
+msgstr "Tuzaklar: taş yalnızca normal alımda verilir — alınan piyonlar ve damalar 1 taş, güçlü taşlar 2 verir; şah ve mayınla alınan taş taş vermez. Dama fazında (zorunlu alım yoksa) hamle yerine taş konur — çevresinde en fazla bir taş bulunan boş bir kesişime ve yalnızca kendi tahta kenarından oraya açık bir geçit varsa (düşman taşlarından oluşan gediksiz bir duvarın arkasına değil); bir karenin köşegenindeki iki kendi taşınız başlangıç karesinden çıkmış bir düşman taşını taşlarla birlikte yakalar; mayının yakalanan taşa tam olarak ne yapacağını «Mayın» çipi belirler."
 
 msgid "Мина: для всех"
 msgstr "Mayın: herkes için"
@@ -1996,3 +1999,21 @@ msgstr "Bir karenin köşegenindeki iki kendi taşınız başlangıç karesinden
 
 msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
 msgstr "Bir karenin köşegenindeki iki kendi taşınız alıkoyma tuzağıdır: düşman taşı faz değişimine kadar (dama → satranç) mayınlı karede donar; taşlar kalır ve bölgeye giren herkesi yakalar. Kendi taşınız mayında almaya karşı korunur: onu alan düşman indiği karede alıkonur ve seriye devam edemez."
+
+msgid "Ловушки: стена фигур"
+msgstr "Tuzaklar: figür duvarı"
+
+msgid "Стена фигур — сплошной ряд фигур соперника. Пока в стене нет щели (пустой клетки), за неё камня не поставить: туда нет открытого прохода. Щель открывает проход — камень можно поставить в самой щели и сразу за ней. Пример: чёрные пешки на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые ставят на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
+msgstr "Figür duvarı, düşman taşlarının kesintisiz bir sırasıdır. Duvarda gedik (boş kare) yokken arkasına taş konamaz: oraya açık bir geçit yoktur. Gedik geçidi açar — taş gediğin kendisine ve hemen arkasına konabilir. Örnek: Siyah piyonlar a7–c7 ve e7–h7'de, d7 boş (piyon d7–d5 gitti) — bu, gediği d7 olan bir duvardır: beyazlar d7 ve e7'ye, gediğin ardındaki d8 ve e8'e taş koyar. Gediği olmayan b7/c7 piyonlarının arkasına (b8, c8) konamaz; piyonlar a7–h7 boyunca kesintisiz olsaydı d8 ve e8 de yasak olurdu."
+
+msgid "Сплошная стена"
+msgstr "Kesintisiz duvar"
+
+msgid "Пешки a7–h7 стоят сплошной стеной. Щели нет — d8 и e8 (крестики) за стеной закрыты: открытого прохода туда нет."
+msgstr "a7–h7 piyonları kesintisiz bir duvar oluşturur. Gedik yok — d8 ve e8 (çarpılar) duvarın arkasında kapalı: oraya açık geçit yok."
+
+msgid "Щель d7"
+msgstr "Gedik d7"
+
+msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
+msgstr "d7 piyonu gitti (d7–d5) — duvarda bir gedik var. Artık gedikteki d7 ve e7 ile hemen ardındaki d8, e8 kullanılabilir (yeşil noktalar)."

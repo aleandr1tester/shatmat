@@ -1964,14 +1964,17 @@ msgstr "Trampas no"
 msgid "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают."
 msgstr "Trampas: solo la captura normal da piedras — al dueño de la pieza capturada: peón o ficha — 1, pieza fuerte (caballo, alfil, torre, reina, dama) — 2. El rey y la pieza atrapada por una mina no dan piedras."
 
-msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника."
-msgstr "En la fase de damas se coloca una piedra en lugar de mover — en un cruce libre con como mucho una pieza alrededor y no en el campo inicial del rival."
+msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и только если к точке есть открытый проход от своего края доски (не за стеной фигур соперника)."
+msgstr "Una piedra se coloca en la fase de damas en lugar de un movimiento — en una intersección libre con como máximo una pieza alrededor y solo si hay un paso abierto hasta el punto desde tu borde del tablero (no detrás de un muro de piezas enemigas)."
+
+msgid "Стена фигур: сплошной ряд фигур соперника отрезает тыл — за стеной камень не поставить, пока в стене нет щели (пустой клетки). Пример: чёрные пешки стоят на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые могут поставить камень на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
+msgstr "Muro de piezas: una fila continua de piezas enemigas corta la retaguardia — no se puede colocar una piedra detrás del muro mientras no haya una brecha (casilla vacía). Ejemplo: los peones negros están en a7–c7 y e7–h7, y d7 está vacío (el peón se fue d7–d5) — es un muro con la brecha d7: las blancas pueden poner piedra en d7 y e7, y a través de la brecha en d8 y e8. Detrás de los peones b7/c7, donde no hay brecha (b8, c8), no se puede; si los peones estuvieran sin huecos en a7–h7, tampoco valdrían d8, e8."
 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
 msgstr "Dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; el rey está fuera de las trampas."
 
-msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
-msgstr "Trampas: solo la captura normal da piedras — peones y fichas capturados dan 1 piedra, las piezas fuertes 2; el rey y la pieza atrapada por una mina no dan piedras. En la fase de damas se coloca una piedra en lugar de mover (si no hay captura obligatoria) — en un cruce libre con como mucho una pieza alrededor y no en el campo inicial del rival; dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; qué hace exactamente una mina con la pieza atrapada lo decide el chip «Mina»."
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
+msgstr "Trampas: solo la captura normal da piedras — peones y fichas capturados dan 1 piedra, las piezas fuertes 2; el rey y la pieza atrapada por una mina no dan piedras. En la fase de damas se coloca una piedra en lugar de mover (si no hay captura obligatoria) — en un cruce libre con como mucho una pieza alrededor y solo si desde tu borde del tablero hay un paso abierto hasta él (no detrás de un muro de piezas enemigas sin brecha); dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; qué hace exactamente una mina con la pieza atrapada lo decide el chip «Mina»."
 
 msgid "Мина: для всех"
 msgstr "Mina: para todos"
@@ -1996,3 +1999,21 @@ msgstr "Dos piedras propias en la diagonal de una casilla atrapan una pieza enem
 
 msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
 msgstr "Dos piedras propias en la diagonal de una casilla son una trampa de retención: la pieza enemiga queda paralizada en la casilla minada hasta el cambio de fase (damas → ajedrez), mientras las piedras permanecen y atrapan a quien entre en la zona. La propia pieza en una mina está protegida de la captura: el enemigo que la captura queda retenido en la casilla de aterrizaje y no continúa la serie."
+
+msgid "Ловушки: стена фигур"
+msgstr "Trampas: el muro de piezas"
+
+msgid "Стена фигур — сплошной ряд фигур соперника. Пока в стене нет щели (пустой клетки), за неё камня не поставить: туда нет открытого прохода. Щель открывает проход — камень можно поставить в самой щели и сразу за ней. Пример: чёрные пешки на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые ставят на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
+msgstr "El muro de piezas es una fila continua de piezas enemigas. Mientras el muro no tenga brecha (casilla vacía), no se puede colocar una piedra detrás: no hay paso abierto hasta allí. La brecha abre el paso: se puede poner una piedra en la propia brecha y justo detrás. Ejemplo: los peones negros en a7–c7 y e7–h7, con d7 vacío (el peón se fue d7–d5) — es un muro con la brecha d7: las blancas colocan en d7 y e7, y a través de la brecha en d8 y e8. Detrás de los peones b7/c7 sin brecha (b8, c8) no se puede; si los peones estuvieran sin huecos en a7–h7, tampoco valdrían d8, e8."
+
+msgid "Сплошная стена"
+msgstr "Muro sólido"
+
+msgid "Пешки a7–h7 стоят сплошной стеной. Щели нет — d8 и e8 (крестики) за стеной закрыты: открытого прохода туда нет."
+msgstr "Los peones a7–h7 forman un muro sólido. No hay brecha: d8 y e8 (aspas) están cerradas tras el muro, no hay paso abierto hasta allí."
+
+msgid "Щель d7"
+msgstr "Brecha d7"
+
+msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
+msgstr "El peón d7 se ha ido (d7–d5): hay una brecha en el muro. Ahora están disponibles d7 y e7 en la brecha y d8, e8 justo detrás (puntos verdes)."

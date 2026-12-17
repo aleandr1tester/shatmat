@@ -212,6 +212,7 @@ fn main() -> eframe::Result<()> {
     let mut arena_search = arena::Search::Budget;
     let mut arena_auto_max: Option<f32> = None;
     let mut arena_nature = "hybrid".to_string();
+    let mut arena_starter_ends = false;
     let mut arena_out = PathBuf::from("arena.csv");
     let mut replay_path: Option<PathBuf> = None;
     // --lang en — язык на один запуск (скриншоты, тесты), выбор не сохраняется.
@@ -277,6 +278,9 @@ fn main() -> eframe::Result<()> {
         }
         if args[i] == "--arena-full" {
             arena_search = arena::Search::Full;
+        }
+        if args[i] == "--starter-ends" {
+            arena_starter_ends = true;
         }
         if args[i] == "--auto-max" {
             if let Some(p) = args.get(i + 1) {
@@ -378,6 +382,7 @@ fn main() -> eframe::Result<()> {
                 "checkers" => Nature::Checkers,
                 _ => Nature::Hybrid,
             },
+            starter_ends: arena_starter_ends,
         });
         return Ok(());
     }
@@ -1631,6 +1636,7 @@ fn rules_job(width: f32, game: &Game) -> egui::text::LayoutJob {
         "Победа: мат, съеденный король или истребление фигур.",
         "Время шахмат и шашек задаётся отдельно в настройках.",
         "Смена фаз: по времени или по полным ходам — по ходу на каждого.",
+        "«Фазу заканчивает начинающий»: фаза по ходам длится 2N−1 полуходов — начинающий делает N ходов, второй N−1 (6/4: шахматы — белые 6, чёрные 5; шашки — чёрные 4, белые 3).",
         "Длина фазы задаётся отдельно для шахмат и шашек — от 2 до 8 полных ходов; счётчик виден в панели, обе стороны знают срок.",
         "В режиме по ходам у каждого хода есть время 10–180 с; по истечении ход переходит противнику.",
         "В шашках король ходит как дамка, но его можно взять — берегите короля до возврата в шахматы.",
@@ -7040,6 +7046,9 @@ impl App {
                     "Пешка-дамка возвращается в пешки; ферзь — только на последнем ряду."
                 },
             ];
+            if g.starter_ends {
+                lines.push("«Фазу заканчивает начинающий»: фаза по ходам длится 2N−1 полуходов — начинающий делает N ходов, второй N−1 (6/4: шахматы — белые 6, чёрные 5; шашки — чёрные 4, белые 3).");
+            }
             if g.go_traps {
                 lines.push("Ловушки: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2).");
                 lines.push("Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника.");
@@ -7379,16 +7388,20 @@ impl App {
                 } else {
                     // Что означает смена природы в этой партии.
                     if g.twilight_by_moves {
+                        let mut phase_line = i18n::trf(
+                            "Полных ходов в фазе: шахматы — {c}, шашки — {s}.",
+                            &[
+                                ("c", &g.chess_moves.to_string()),
+                                ("s", &g.checkers_moves.to_string()),
+                            ],
+                        );
+                        if g.starter_ends {
+                            phase_line.push_str(i18n::tr(" · фазу заканчивает начинающий"));
+                        }
                         text_fit(
                             painter,
                             Pos2::new(x + setup_pad, setup_top + 34.0),
-                            &i18n::trf(
-                                "Полных ходов в фазе: шахматы — {c}, шашки — {s}.",
-                                &[
-                                    ("c", &g.chess_moves.to_string()),
-                                    ("s", &g.checkers_moves.to_string()),
-                                ],
-                            ),
+                            &phase_line,
                             setup_w,11.0,
                             alpha(cur.text_dim, 0.9),
                         );
@@ -7671,6 +7684,8 @@ max_chain={}
 \
 king_escape={}
 \
+starter_ends={}
+\
 capture_forward={}
 \
 promotion_ends={}
@@ -7727,6 +7742,7 @@ net_host_black={}
             on(g.damka_pawn_queen),
             on(g.max_chain),
             on(g.king_escape),
+            on(g.starter_ends),
             on(g.capture_forward_only),
             on(g.promotion_ends_chain),
         sound::volume(),
@@ -7813,6 +7829,7 @@ net_host_black={}
         rules.damka_pawn_queen = flag("damka_pawn_queen", rules.damka_pawn_queen);
         rules.max_chain = flag("max_chain", rules.max_chain);
         rules.king_escape = flag("king_escape", rules.king_escape);
+        rules.starter_ends = flag("starter_ends", rules.starter_ends);
         rules.capture_forward_only = flag("capture_forward", rules.capture_forward_only);
         self.game.promotion_ends_chain = flag("promotion_ends", self.game.promotion_ends_chain);
         self.game.move_timer = flag("move_timer", self.game.move_timer);
@@ -8912,6 +8929,33 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
                 }
                 ry += 19.0 + 26.0 + 10.0;
             }
+            // Правило «фазу заканчивает начинающий»: нечётный порог — фаза
+            // длится 2N−1 полуходов (начинающий делает N ходов, второй N−1).
+            // В 6/4: шахматы — белые 6 / чёрные 5, шашки — чёрные 4 / белые 3.
+            let starter_chip =
+                Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+            let starter_label = if self.game.starter_ends {
+                i18n::tr("Фазу заканчивает начинающий: да")
+            } else {
+                i18n::tr("Фазу заканчивает начинающий: нет")
+            };
+            if chip(ui, starter_chip, starter_label, self.game.starter_ends, &pal) {
+                self.game.starter_ends = !self.game.starter_ends;
+            }
+            ry += 34.0;
+            wrapped_note(
+                painter,
+                right_x,
+                &mut ry,
+                right_w,
+                if self.game.starter_ends {
+                    i18n::tr("Начинающий делает на ход больше: в 6/4 шахматы — белые 6, чёрные 5; шашки — чёрные 4, белые 3. Оба цвета получают первый и последний ход в своей фазе.")
+                } else {
+                    i18n::tr("По N ходов каждому; последний ход перед сменой всегда за чёрными.")
+                },
+                alpha(pal.text_dim, 0.95),
+            );
+            ry += 10.0;
             if self.game.nature == Nature::Hybrid {
                 pal.accent = shared_acc;
             }
@@ -9749,14 +9793,18 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 }
             }
         } else if self.game.twilight_by_moves {
-            i18n::trf(
+            let mut s = i18n::trf(
                 i18n::tr("Сейчас: полных ходов в фазе — шахматы {c}, шашки {s}; время хода {secs} с"),
                 &[
                     ("c", &self.game.chess_moves.to_string()),
                     ("s", &self.game.checkers_moves.to_string()),
                     ("secs", &format!("{:.0}", self.game.move_time_limit)),
                 ],
-            )
+            );
+            if self.game.starter_ends {
+                s.push_str(i18n::tr(" · фазу заканчивает начинающий"));
+            }
+            s
         } else if self.game.auto_phase {
             if self.game.hide_switch_hint {
                 // Подсказку скрыли — не выдаём и текущую длительность фазы.
@@ -13341,6 +13389,7 @@ fn carry_rules(from: &Game, to: &mut Game) {
     to.no_move_loss = from.no_move_loss;
     to.promotion_ends_chain = from.promotion_ends_chain;
     to.go_traps = from.go_traps;
+    to.starter_ends = from.starter_ends;
 }
 
 /// Зерно генератора из системного времени.
@@ -14261,6 +14310,7 @@ mod tests {
         from.promotion_ends_chain = false;
         from.hide_switch_hint = true;
         from.go_traps = true;
+        from.starter_ends = true;
 
         let mut to = Game::new_nature(20.0, from.nature);
         carry_rules(&from, &mut to);
@@ -14286,6 +14336,7 @@ mod tests {
         assert!(!to.promotion_ends_chain);
         assert!(to.hide_switch_hint);
         assert!(to.go_traps);
+        assert!(to.starter_ends, "«фазу заканчивает начинающий» переносится");
     }
 
     /// Предпросмотр хода-камня: `stone_victim` находит, кого снимет мина,

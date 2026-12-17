@@ -1968,3 +1968,16 @@ msgstr "Zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Fig
 
 msgid "Ловушки: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
 msgstr "Fallen: geschlagene Bauern und Steine geben 1 Stein, starke Figuren 2. Ein Stein wird in der Damespiel-Phase statt eines Zuges gesetzt (wenn kein Schlagen Pflicht ist) — auf eine freie Kreuzung, um die höchstens eine Figur steht, und nicht auf das Startfeld des Gegners; zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur, die ihr Startfeld verlassen hat, samt Steinen; der König ist vor Fallen sicher."
+
+msgid "Фазу заканчивает начинающий: да"
+msgstr "Phase endet mit dem Starter: an"
+msgid "Фазу заканчивает начинающий: нет"
+msgstr "Phase endet mit dem Starter: aus"
+msgid "Начинающий делает на ход больше: в 6/4 шахматы — белые 6, чёрные 5; шашки — чёрные 4, белые 3. Оба цвета получают первый и последний ход в своей фазе."
+msgstr "Der Starter macht einen Zug mehr: in 6/4 Schach — Weiß 6, Schwarz 5; Dame — Schwarz 4, Weiß 3. Beide Farben bekommen den ersten und den letzten Zug in ihrer Phase."
+msgid "По N ходов каждому; последний ход перед сменой всегда за чёрными."
+msgstr "N Züge für jede Seite; der letzte Zug vor dem Wechsel gehört immer Schwarz."
+msgid "«Фазу заканчивает начинающий»: фаза по ходам длится 2N−1 полуходов — начинающий делает N ходов, второй N−1 (6/4: шахматы — белые 6, чёрные 5; шашки — чёрные 4, белые 3)."
+msgstr "„Der Starter beendet die Phase“: Eine Zug-Phase dauert 2N−1 Halbzüge — der Starter macht N Züge, der andere N−1 (6/4: Schach — Weiß 6, Schwarz 5; Dame — Schwarz 4, Weiß 3)."
+msgid " · фазу заканчивает начинающий"
+msgstr " · der Starter beendet die Phase"

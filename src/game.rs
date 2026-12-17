@@ -408,6 +408,12 @@ pub struct Game {
     pub max_chain: bool,
     /// Король под боем может уйти вместо обязательного взятия.
     pub king_escape: bool,
+    /// Нечётный порог смены фаз в «по ходам»: фазу заканчивает тот, кто её
+    /// начинал (начинающий делает N ходов, второй — N−1). Тогда в 6/4
+    /// шахматы — белые 6 / чёрные 5, шашки — чёрные 4 / белые 3: оба цвета
+    /// получают и первый, и последний ход в своей фазе. По умолчанию
+    /// выключено — старое поведение (по N ходов каждому, фазу кончает чёрный).
+    pub starter_ends: bool,
     /// Чип «Пешка-дамка → ферзь» (по умолчанию включён): пешка, ставшая в
     /// шашках дамкой, при переходе в шахматы становится ферзём, где бы ни
     /// стояла. false — ферзём становится только пешка на последнем ряду.
@@ -562,6 +568,7 @@ impl Game {
             // любую; «только самая длинная» — правило международных шашек.
             max_chain: false,
             king_escape: true,
+            starter_ends: false,
             // Чип «Пешка-дамка → ферзь» включён по умолчанию: пешка,
             // ставшая дамкой в шашках, возвращается в шахматы ферзём.
             damka_pawn_queen: true,
@@ -1592,12 +1599,23 @@ impl Game {
         self.move_twilight_pending = false;
     }
 
+    /// Сколько полуходов длится фаза в «по ходам»: 2N, а с правилом «фазу
+    /// заканчивает начинающий» — 2N−1 (начинающий делает N ходов, второй N−1).
+    fn switch_after_plies(&self, phase: Phase) -> u16 {
+        let total = (self.phase_len(phase) as u16) * 2;
+        if self.starter_ends && self.twilight_on() && self.twilight_by_moves && total > 1 {
+            total - 1
+        } else {
+            total
+        }
+    }
+
     /// Сколько полных ходов осталось до смены фаз (для интерфейса).
     pub fn full_moves_to_switch(&self) -> u8 {
         if !self.twilight_by_moves {
             return 0;
         }
-        let total = (self.phase_len(self.phase) as u16) * 2;
+        let total = self.switch_after_plies(self.phase);
         let left = total.saturating_sub(self.plies_in_phase);
         ((left + 1) / 2) as u8
     }
@@ -1630,20 +1648,9 @@ impl Game {
             return;
         }
         self.plies_in_phase += 1;
-        // Диагностика калибровки: нечётный порог — фаза кончается после хода
-        // белых (последний ход перед сменой делает белый, а не чёрный).
-        let mut threshold = (self.phase_len(self.phase) as u16) * 2;
-        if let Ok(v) = std::env::var("SHATMAT_ODD_PHASES") {
-            let apply = match v.as_str() {
-                "chess" => self.phase == Phase::Chess,
-                "checkers" => self.phase == Phase::Checkers,
-                _ => true,
-            };
-            if apply && threshold > 1 {
-                threshold -= 1;
-            }
-        }
-        if self.plies_in_phase >= threshold {
+        // Порог фазы: 2N полуходов, а с правилом «фазу заканчивает начинающий»
+        // (нечётный порог) — 2N−1: начинающий делает N ходов, второй N−1.
+        if self.plies_in_phase >= self.switch_after_plies(self.phase) {
             self.plies_in_phase = 0;
             self.move_twilight_pending = true;
             self.move_twilight_wait = MOVE_TWILIGHT_PAUSE;
@@ -2800,6 +2807,9 @@ impl Game {
         // состояния читаются как «никто не отмечен» — мины ведут себя как раньше.
         b.extend_from_slice(&self.go_fresh[0].to_le_bytes());
         b.extend_from_slice(&self.go_fresh[1].to_le_bytes());
+        // Добавлено в 0.25.1: «фазу заканчивает начинающий». Хвост
+        // необязателен: без него правило выключено.
+        b.push(self.starter_ends as u8);
         b
     }
 
@@ -2827,6 +2837,7 @@ impl Game {
         self.go_caught = st.go_caught;
         self.go_spent = st.go_spent;
         self.go_fresh = st.go_fresh;
+        self.starter_ends = st.starter_ends;
         self.turn = st.turn;
         self.board = st.board;
         self.twilight_by_moves = st.twilight_by_moves;
@@ -3990,6 +4001,7 @@ struct GameStateData {
     go_spent: [u32; 2],
     /// Недвинутые фигуры на стартовых клетках (0.25.1, после счётчиков).
     go_fresh: [u64; 2],
+    starter_ends: bool,
 }
 
 fn rd_u8(d: &[u8], i: &mut usize) -> Option<u8> {
@@ -4166,6 +4178,7 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
     let go_caught = [rd32(tail + 19), rd32(tail + 23)];
     let go_spent = [rd32(tail + 27), rd32(tail + 31)];
     let go_fresh = [rd(tail + 35).unwrap_or(0), rd(tail + 43).unwrap_or(0)];
+    let starter_ends = d.get(tail + 51).map(|b| *b != 0).unwrap_or(false);
     Some(GameStateData {
         phase,
         nature,
@@ -4181,6 +4194,7 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         go_caught,
         go_spent,
         go_fresh,
+        starter_ends,
         turn,
         twilight_by_moves: flags[0] != 0,
         auto_phase: flags[1] != 0,
@@ -4632,6 +4646,46 @@ mod tests {
         assert_eq!(g.plies_in_phase, 0, "счётчик сбрасывается");
         assert!(g.move_twilight_pending, "после четырёх полных ходов — смена");
         assert_eq!(g.phase, phase, "фаза меняется после перехода сумерек");
+    }
+
+    /// «Фазу заканчивает начинающий»: нечётный порог — фаза длится 2N−1
+    /// полуходов (начинающий делает N ходов, второй N−1). В 6/4 шахматы
+    /// кончаются после хода белых (11 полуходов), шашки — после хода чёрных
+    /// (7 полуходов): каждый цвет получает и первый, и последний ход в «своей»
+    /// фазе; цикл повторяется.
+    #[test]
+    fn starter_ends_makes_odd_phase_switch() {
+        let mut g = test_game();
+        g.set_twilight_by_moves(true);
+        g.set_phase_len(Phase::Chess, 6);
+        g.set_phase_len(Phase::Checkers, 4);
+        g.starter_ends = true;
+        assert_eq!(g.phase, Phase::Chess);
+        assert_eq!(g.full_moves_to_switch(), 6, "11 полуходов = 6 полных ходов");
+        for _ in 0..10 {
+            let mv = g.all_moves()[0];
+            g.apply(mv);
+            assert!(!g.move_twilight_pending, "на 10 полуходах смены ещё нет");
+        }
+        assert_eq!(g.turn, Side::White, "11-й полуход — белых");
+        let mv = g.all_moves()[0];
+        g.apply(mv);
+        assert!(g.move_twilight_pending, "после 11-го полухода (ход белых) — смена");
+        g.settle_twilight();
+        assert_eq!(g.phase, Phase::Checkers, "переход в шашки");
+        assert_eq!(g.turn, Side::Black, "шашечную фазу начинает чёрный");
+        for _ in 0..6 {
+            let mv = g.all_moves()[0];
+            g.apply(mv);
+            assert!(!g.move_twilight_pending, "в шашках на 6 полуходах смены нет");
+        }
+        assert_eq!(g.turn, Side::Black, "7-й полуход шашечной фазы — чёрных");
+        let mv = g.all_moves()[0];
+        g.apply(mv);
+        assert!(g.move_twilight_pending, "после 7-го полухода (ход чёрных) — смена");
+        g.settle_twilight();
+        assert_eq!(g.phase, Phase::Chess, "возврат в шахматы");
+        assert_eq!(g.turn, Side::White, "и снова начинают белые");
     }
 
     #[test]

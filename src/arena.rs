@@ -87,6 +87,8 @@ pub struct Config {
     /// Природа партии: сумерки (смена фаз), чистые шахматы или чистые шашки.
     /// Для классики сетка длин фаз не используется — одна комбинация.
     pub nature: Nature,
+    /// Правило «фазу заканчивает начинающий» (нечётный порог по ходам).
+    pub starter_ends: bool,
 }
 
 /// Метка природы для CSV (не зависит от языка и локализации).
@@ -194,6 +196,7 @@ fn play(
     search: Search,
     twilight: Twilight,
     nature: Nature,
+    starter_ends: bool,
 ) -> Row {
     // `new_nature`: шашки — на шашечной доске и с русскими правилами
     // (любая серия), шахматы — обычная расстановка, гибрид — как раньше.
@@ -220,6 +223,7 @@ fn play(
     if nature == Nature::Hybrid {
         g.max_chain = true;
         g.king_escape = true;
+        g.starter_ends = starter_ends;
     }
     g.promotion_choice = false;
     g.hold_max = holds;
@@ -452,6 +456,7 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
                     cfg.search,
                     cfg.twilight,
                     cfg.nature,
+                    cfg.starter_ends,
                 );
                 emit(cfg, row.clone(), &mut rows, out);
                 emit(cfg, row, &mut rows, out);
@@ -469,6 +474,7 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
                     cfg.search,
                     cfg.twilight,
                     cfg.nature,
+                    cfg.starter_ends,
                 );
                 emit(cfg, first, &mut rows, out);
                 let second = play(
@@ -483,6 +489,7 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
                     cfg.search,
                     cfg.twilight,
                     cfg.nature,
+                    cfg.starter_ends,
                 );
                 emit(cfg, second, &mut rows, out);
             }
@@ -798,6 +805,7 @@ mod tests {
             search: Search::Full,
             twilight: Twilight::ByMoves,
             nature: Nature::Hybrid,
+            starter_ends: false,
         }
     }
 
@@ -844,6 +852,7 @@ mod tests {
             Search::Full,
             Twilight::ByMoves,
             Nature::Hybrid,
+            false,
         );
         let b = play(
             4,
@@ -857,6 +866,7 @@ mod tests {
             Search::Full,
             Twilight::ByMoves,
             Nature::Hybrid,
+            false,
         );
         assert_eq!(a.result, b.result);
         assert_eq!(a.plies, b.plies);
@@ -898,6 +908,7 @@ mod tests {
             search: Search::Full,
             twilight: Twilight::ByMoves,
             nature: Nature::Hybrid,
+            starter_ends: false,
         };
         let win = |white: Difficulty, black: Difficulty, winner: Option<Side>, result: &str| Row {
             chess: 4,
@@ -952,6 +963,7 @@ mod tests {
             search: Search::Full,
             twilight: Twilight::ByMoves,
             nature: Nature::Hybrid,
+            starter_ends: false,
         };
         let mk = |pair: usize, white: Difficulty, black: Difficulty, winner: Option<Side>, result: &str| Row {
             chess: 4,
@@ -1000,6 +1012,7 @@ mod tests {
             search: Search::Budget,
             twilight: Twilight::Auto { max_secs: 20.0 },
             nature: Nature::Hybrid,
+            starter_ends: false,
         };
         assert_eq!(combos(&cfg), vec![(0, 0)]);
     }
@@ -1019,6 +1032,7 @@ mod tests {
             Search::Full,
             tw,
             Nature::Hybrid,
+            false,
         );
         let b = play(
             0,
@@ -1032,6 +1046,7 @@ mod tests {
             Search::Full,
             tw,
             Nature::Hybrid,
+            false,
         );
         assert_eq!(a.result, b.result);
         assert_eq!(a.plies, b.plies);
@@ -1059,6 +1074,7 @@ mod tests {
             search: Search::Full,
             twilight: Twilight::ByMoves,
             nature: Nature::Chess,
+            starter_ends: false,
         };
         assert_eq!(combos(&cfg), vec![(0, 0)], "у классики одна комбинация");
         let chk = Config { nature: Nature::Checkers, ..cfg };
@@ -1077,6 +1093,7 @@ mod tests {
             Search::Full,
             Twilight::ByMoves,
             Nature::Chess,
+            false,
         );
         assert!(chess.plies > 0, "шахматная партия сыграна");
         assert_eq!(chess.flips, 0, "в шахматах смены природы нет");
@@ -1096,6 +1113,7 @@ mod tests {
             Search::Full,
             Twilight::ByMoves,
             Nature::Checkers,
+            false,
         );
         assert!(ch.plies > 0, "шашечная партия сыграна");
         assert_eq!(ch.flips, 0);
@@ -1124,6 +1142,7 @@ mod tests {
             search: Search::Full,
             twilight: Twilight::ByMoves,
             nature: Nature::Checkers,
+            starter_ends: false,
         };
         run(&cfg);
         let text = std::fs::read_to_string(&out).expect("CSV записан");

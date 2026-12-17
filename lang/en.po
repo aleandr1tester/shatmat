@@ -1966,3 +1966,16 @@ msgstr "Two of your stones on a cell's diagonal catch an enemy piece that has le
 
 msgid "Ловушки: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
 msgstr "Traps: captured pawns and men give 1 stone, strong pieces give 2. A stone is placed in the checkers phase instead of a move (when no capture is forced) — on a free intersection with at most one piece around it and not on the opponent's starting field; two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; the king is immune to traps."
+
+msgid "Фазу заканчивает начинающий: да"
+msgstr "Phase ends with its starter: on"
+msgid "Фазу заканчивает начинающий: нет"
+msgstr "Phase ends with its starter: off"
+msgid "Начинающий делает на ход больше: в 6/4 шахматы — белые 6, чёрные 5; шашки — чёрные 4, белые 3. Оба цвета получают первый и последний ход в своей фазе."
+msgstr "The starter makes one more move: in 6/4, chess — White 6, Black 5; checkers — Black 4, White 3. Both colours get the first and the last move in their phase."
+msgid "По N ходов каждому; последний ход перед сменой всегда за чёрными."
+msgstr "N moves each; the last move before the switch is always Black's."
+msgid "«Фазу заканчивает начинающий»: фаза по ходам длится 2N−1 полуходов — начинающий делает N ходов, второй N−1 (6/4: шахматы — белые 6, чёрные 5; шашки — чёрные 4, белые 3)."
+msgstr "“The starter ends the phase”: a by-moves phase lasts 2N−1 plies — the starter makes N moves, the other N−1 (6/4: chess — White 6, Black 5; checkers — Black 4, White 3)."
+msgid " · фазу заканчивает начинающий"
+msgstr " · the starter ends the phase"

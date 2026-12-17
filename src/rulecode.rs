@@ -77,6 +77,9 @@ pub struct Rules {
     /// «Ловушки» (прототип): срубленные фигуры возвращаются камнями в
     /// шашечной фазе. Имеет смысл только в сумерках.
     pub go_traps: bool,
+    /// Смена фаз «по ходам» с нечётным порогом: фазу заканчивает тот, кто её
+    /// начинал (начинающий делает N ходов, второй — N−1). Только сумерки.
+    pub starter_ends: bool,
 }
 
 impl Rules {
@@ -102,6 +105,7 @@ impl Rules {
             checkers_moves: game.checkers_moves,
             hide_switch_hint: game.hide_switch_hint && game.nature == Nature::Hybrid,
             go_traps: game.go_traps && game.nature == Nature::Hybrid,
+            starter_ends: game.starter_ends && game.nature == Nature::Hybrid,
         }
     }
 
@@ -129,6 +133,8 @@ impl Rules {
         game.hide_switch_hint = self.hide_switch_hint && self.nature == Nature::Hybrid;
         // «Ловушки» — расширение только для сумерек.
         game.go_traps = self.go_traps && self.nature == Nature::Hybrid;
+        // Нечётный порог смены фаз — правило сумерек «по ходам».
+        game.starter_ends = self.starter_ends && self.nature == Nature::Hybrid;
     }
 
     /// Краткое описание правил для сообщения «применено».
@@ -159,6 +165,9 @@ impl Rules {
             )
         };
         let mut line = crate::i18n::trf("Смена фаз: {mode}", &[("mode", &mode)]);
+        if self.starter_ends {
+            line.push_str(crate::i18n::tr(" · фазу заканчивает начинающий"));
+        }
         if self.hide_switch_hint {
             line.push_str(crate::i18n::tr(" · без подсказки до смены"));
         }
@@ -187,7 +196,8 @@ fn fmt(secs: f32) -> String {
 /// 39     чип «Пешка-дамка → ферзь»
 /// 40     «подсказка до смены» скрыта
 /// 41     «Ловушки» (прототип, только сумерки)
-/// 42..44 запас под будущие правила (нули)
+/// 42     «фазу заканчивает начинающий» (нечётный порог по ходам)
+/// 43..44 запас под будущие правила (нули)
 /// ```
 ///
 /// Длины — с шагом 5 с: для рукопожатия этого достаточно. Запасные значения
@@ -224,6 +234,7 @@ fn bits_of(r: &Rules) -> u64 {
     v |= (r.damka_pawn_queen as u64) << 39;
     v |= (r.hide_switch_hint as u64) << 40;
     v |= (r.go_traps as u64) << 41; // 41: «Ловушки» (прототип)
+    v |= (r.starter_ends as u64) << 42; // 42: фазу заканчивает начинающий
     v
 }
 
@@ -237,10 +248,10 @@ fn rules_from_bits(bits: u64) -> Option<Rules> {
     if ((bits >> 31) & 0xF) as u8 != FORMAT_VERSION {
         return None;
     }
-    // Запас расширения (биты 42–44) — только нули: так код с будущими
-    // правилами не будет прочитан как обычный. Бит 41 занят «Ловушками го»
-    // (прототип; выключенный флаг — ноль, старые коды читаются как раньше).
-    if (bits >> 42) & 0x7 != 0 {
+    // Запас расширения (биты 43–44) — только нули: так код с будущими
+    // правилами не будет прочитан как обычный. Бит 41 занят «Ловушками го»,
+    // бит 42 — правилом «фазу заканчивает начинающий».
+    if (bits >> 43) & 0x3 != 0 {
         return None;
     }
     let nature_raw = ((bits >> 35) & 0x3) as u8;
@@ -272,6 +283,7 @@ fn rules_from_bits(bits: u64) -> Option<Rules> {
         damka_pawn_queen: (bits >> 39) & 1 != 0,
         hide_switch_hint: (bits >> 40) & 1 != 0,
         go_traps: (bits >> 41) & 1 != 0,
+        starter_ends: (bits >> 42) & 1 != 0,
         chess_moves,
         checkers_moves,
         chess_len: (chess_raw as f32) * 5.0 + 5.0,
@@ -655,6 +667,7 @@ mod tests {
                 checkers_moves: 6,
                 hide_switch_hint: false,
                 go_traps: false,
+                starter_ends: false,
             },
             Rules {
                 nature: Nature::Hybrid,
@@ -676,6 +689,7 @@ mod tests {
                 checkers_moves: 8,
                 hide_switch_hint: true,
                 go_traps: false,
+                starter_ends: true,
             },
             Rules {
                 nature: Nature::Checkers,
@@ -697,6 +711,7 @@ mod tests {
                 checkers_moves: 3,
                 hide_switch_hint: false,
                 go_traps: false,
+                starter_ends: false,
             },
             Rules {
                 nature: Nature::Chess,
@@ -718,6 +733,7 @@ mod tests {
                 checkers_moves: 4,
                 hide_switch_hint: false,
                 go_traps: false,
+                starter_ends: false,
             },
         ];
         for r in variants {
@@ -795,12 +811,15 @@ mod tests {
     #[test]
     fn code_rejects_reserved_and_bad_nature() {
         let bits = bits_of_code(&encode(&default_rules()));
-        // Запас теперь 42–44: бит 41 занят «Ловушками го» (прототип).
-        for b in 42..=44 {
+        // Запас теперь 43–44: бит 41 — «Ловушки го», бит 42 — «фазу
+        // заканчивает начинающий».
+        for b in 43..=44 {
             assert!(decode(&code_of_bits(bits | (1 << b))).is_none(), "запасной бит {b}");
         }
         let go = decode(&code_of_bits(bits | (1 << 41))).expect("бит 41 — ловушки го");
         assert!(go.go_traps, "бит 41 включает ловушки го");
+        let st = decode(&code_of_bits(bits | (1 << 42))).expect("бит 42 — нечётный порог фаз");
+        assert!(st.starter_ends, "бит 42 включает правило «фазу заканчивает начинающий»");
         assert!(decode(&code_of_bits(bits | (3 << 35))).is_none(), "природа 3");
     }
 
@@ -963,4 +982,40 @@ mod tests {
         assert!(decode_id("12345").is_none(), "короткий ID отклоняется");
         assert!(decode_id("1234567#").is_none(), "посторонние символы отклоняются");
     }
+
+    /// «Фазу заканчивает начинающий» — бит 42 из запаса: код тот же (9
+    /// символов), старые коды читаются как раньше (флаг выключен), а
+    /// классическим режимам правило не достаётся.
+    #[test]
+    fn starter_ends_rides_in_bit_42() {
+        let mut r = default_rules();
+        assert!(!r.starter_ends, "по умолчанию правило выключено");
+        let off = encode(&r);
+        r.starter_ends = true;
+        let on = encode(&r);
+        assert_eq!(on.len(), 10, "код всё тот же — 9 символов");
+        assert_ne!(on, off, "код с правилом отличается");
+        let back = decode(&on).expect("читается");
+        assert!(back.starter_ends, "флаг пережил код");
+        assert_eq!(back, r);
+        assert!(!decode(&off).unwrap().starter_ends, "старый код — без правила");
+
+        for nature in [Nature::Chess, Nature::Checkers] {
+            let mut g = Game::new(20.0);
+            g.nature = nature;
+            g.starter_ends = true;
+            let rr = Rules::from_game(&g);
+            assert!(!rr.starter_ends, "в классике правила нет: {nature:?}");
+            rr.apply(&mut g);
+            assert!(!g.starter_ends, "и в игре не остаётся: {nature:?}");
+        }
+        let mut g = Game::new(20.0);
+        g.starter_ends = true;
+        let rr = Rules::from_game(&g);
+        assert!(rr.starter_ends, "в сумерках правило в коде");
+        let mut g2 = Game::new(20.0);
+        rr.apply(&mut g2);
+        assert!(g2.starter_ends, "и применяется");
+    }
+
 }

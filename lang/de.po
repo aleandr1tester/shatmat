@@ -1990,11 +1990,11 @@ msgstr "Mine „für alle“: Jede Figur außer dem König, die in eine Mine ger
 msgid "Мина «антидамка»: простая шашка гибнет, дамка становится простой шашкой, король теряет дамку и ходит как обычная шашка; зона после срабатывания деактивируется."
 msgstr "Mine „Anti-Damka“: Ein einfacher Stein stirbt, eine Dame wird zum einfachen Stein, der König verliert seine Dame und zieht wie ein gewöhnlicher Stein; die Zone wird nach der Auslösung deaktiviert."
 
-msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки."
-msgstr "Mine „Festhalten“: Die Steine bleiben, und die gegnerische Figur erstarrt auf der verminten Zelle bis zum Phasenwechsel (Dame → Schach); sie fängt jeden, der die Zone betritt, solange Dame gespielt wird."
+msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки. Своя фигура на мине защищена: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
+msgstr "Mine „Festhalten“: Die Steine bleiben, und die gegnerische Figur erstarrt auf der verminten Zelle bis zum Phasenwechsel (Dame → Schach); sie fängt jeden, der die Zone betritt, solange Dame gespielt wird. Die eigene Figur auf einer Mine ist geschützt: Ein Gegner, der sie schlägt, wird selbst auf dem Landefeld festgehalten und setzt die Schlagserie nicht fort."
 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника: простая шашка гибнет, дамка становится простой шашкой, а король теряет дамку и ходит как обычная шашка."
 msgstr "Zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur, die ihr Startfeld verlassen hat: Ein einfacher Stein stirbt, eine Dame wird zum einfachen Stein, und der König verliert seine Dame und zieht wie ein gewöhnlicher Stein."
 
-msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону."
-msgstr "Zwei eigene Steine auf einer Zellendiagonale sind eine Festhaltefalle: Eine gegnerische Figur erstarrt auf der verminten Zelle bis zum Phasenwechsel (Dame → Schach), während die Steine bleiben und jeden fangen, der die Zone betritt."
+msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
+msgstr "Zwei eigene Steine auf einer Zellendiagonale sind eine Festhaltefalle: Eine gegnerische Figur erstarrt auf der verminten Zelle bis zum Phasenwechsel (Dame → Schach), während die Steine bleiben und jeden fangen, der die Zone betritt. Die eigene Figur auf einer Mine ist vor dem Schlagen geschützt: Der Gegner, der sie schlägt, wird auf dem Landefeld festgehalten und setzt die Serie nicht fort."

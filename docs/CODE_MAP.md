@@ -356,6 +356,10 @@ TCP 47771 — сеанс, UDP 47772 — маяки. Маяк: магия `SMHB`,
   { killed, demoted, held }`, `mine_can_catch`, `apply_mine_hit` (снять /
   разжаловать: дамка `crowned=false`, король `bounded=true` / задержать:
   `held=true`), `release_held` (в `flip_phase` при переходе в шахматы).
+«Задержание» защищает свои фигуры: если враг срубил фигуру на её собственной
+мине (`mines_on(go_stones, victim.side, cap)`), бьющий после приземления
+сам получает `held` (`apply`: `mine_protected_victim`) — серия обрывается,
+`go_caught` растёт; в других режимах защиты нет.
   `Piece.bounded`/`Piece.held`, `Piece::flies()` (дамочный ход: дамка или
   неразжалованный король). В move-gen задержанные (`held`) не ходят и не
   бьют (`checker_captures_from`, `checker_quiet_from`, `captures_on`);

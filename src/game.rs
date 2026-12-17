@@ -2236,6 +2236,19 @@ impl Game {
         // Фигура ушла со стартовой клетки — мина её теперь ловит.
         self.clear_fresh(piece.side, from);
 
+        // «Задержание»: мина защищает свои фигуры. Если враг рубит фигуру,
+        // стоявшую на её собственной мине, бьющий сам задержится на клетке
+        // приземления (held ставится ниже, после взятия и срабатывания мин).
+        let mine_protected_victim = match mv.captured {
+            Some(cap) => {
+                self.mine_mode == MineMode::Detain
+                    && self.traps_active()
+                    && self.board[cap.1][cap.0]
+                        .map(|v| !traps::mines_on(&self.go_stones, v.side, cap).is_empty())
+                        .unwrap_or(false)
+            }
+            None => false,
+        };
         if let Some(cap) = mv.captured {
             if let Some(victim) = self.board[cap.1][cap.0].take() {
                 self.clear_fresh(victim.side, cap);
@@ -2299,6 +2312,20 @@ impl Game {
         } else {
             false
         };
+        // «Задержание»: враг, срубивший фигуру на её собственной мине, сам
+        // задерживается на клетке приземления. `held` обрывает серию:
+        // `checker_captures_from` задержанную фигуру уже не видит.
+        if mine_protected_victim && !mover_died && mine_hit.held.is_empty() {
+            if let Some(mut q) = self.board[to.1][to.0] {
+                if !q.held {
+                    q.held = true;
+                    self.board[to.1][to.0] = Some(q);
+                    mine_hit.held.push((to, q));
+                    let idx = traps::side_idx(q.side.other());
+                    self.go_caught[idx] = self.go_caught[idx].saturating_add(1);
+                }
+            }
+        }
         // Серия взятий — один ход: подсветка показывает, откуда фигура вышла
         // в начале серии, и куда встала в итоге (как последний ход на chess.com).
         // Продолжение серии узнаём по `chain` (на входе в `apply` он уже стоит).
@@ -6001,6 +6028,68 @@ mod tests {
         assert_eq!(g.phase, Phase::Checkers);
         assert!(g.board[3][3].unwrap().held, "снова задержана: зона всё ещё там");
         assert_eq!(g.go_stones[0].count_ones(), 2, "камни остались");
+    }
+
+    /// «Задержание»: мина защищает свои фигуры от сруба — враг, срубивший
+    /// фигуру, стоявшую на своей мине, сам задерживается на клетке
+    /// приземления, и серия взятий обрывается. В других режимах защиты нет.
+    #[test]
+    fn mine_mode_detain_protects_piece_on_own_mine_from_capture() {
+        let setup = |mode: MineMode| -> Game {
+            let mut g = traps_game();
+            g.mine_mode = mode;
+            // Белая мина на d4: камни (4,3) и (3,4).
+            g.go_stones[0] = (1u64 << trap_v(4, 3)) | (1u64 << trap_v(3, 4));
+            g.board[3][3] = Some(Piece::new(Side::White, Kind::Pawn)); // d4 — своя мина
+            g.board[4][2] = Some(Piece::new(Side::Black, Kind::Pawn)); // c5 — бьёт через d4
+            g.board[1][5] = Some(Piece::new(Side::White, Kind::Pawn)); // f2 — продолжение e3xg1
+            g.turn = Side::Black;
+            g
+        };
+        let capture = |g: &Game| {
+            g.all_moves()
+                .into_iter()
+                .find(|m| m.from == (2, 4) && m.to == (4, 2) && m.captured == Some((3, 3)))
+                .expect("чёрные бьют c5xe3 через d4")
+        };
+
+        // «Задержание»: взятие есть, но бьющий задержан на e3 — серия оборвана.
+        let mut g = setup(MineMode::Detain);
+        let mv = capture(&g);
+        g.apply(mv);
+        assert!(g.board[3][3].is_none(), "белая шашка срублена");
+        let b = g.board[2][4].expect("чёрная шашка на e3");
+        assert!(b.held, "бьющий задержан миной");
+        assert_eq!(g.go_caught, [1, 0], "поймано минами: +1 у белых");
+        assert_eq!(g.go_spent, [0, 0], "камни не истрачены");
+        assert_eq!(g.go_stones[0].count_ones(), 2, "зона осталась на доске");
+        assert!(g.chain.is_none(), "серия взятий оборвана");
+        assert_eq!(g.turn, Side::White, "ход перешёл белым");
+        assert!(g.capture_log.iter().any(|c| !c.mine && c.sq == (3, 3)), "срублена обычным взятием");
+        // Продолжения e3xg1 нет: задержанная фигура не бьёт.
+        g.turn = Side::Black;
+        assert!(
+            g.all_moves().iter().all(|m| m.from != (4, 2)),
+            "задержанный не бьёт дальше"
+        );
+        // Освобождение — как обычно, при переходе в шахматы.
+        g.turn = Side::White;
+        g.phase = Phase::Checkers;
+        g.flip_phase();
+        assert!(!g.board[2][4].unwrap().held, "при переходе в шахматы свободен");
+
+        // В «для всех» мина так не защищает: после взятия серия продолжается.
+        let mut h = setup(MineMode::All);
+        let mv = capture(&h);
+        h.apply(mv);
+        let b = h.board[2][4].expect("чёрная шашка на e3");
+        assert!(!b.held, "в «для всех» бьющий не задержан");
+        assert_eq!(h.chain, Some((4, 2)), "серия продолжается");
+        assert!(
+            h.all_moves().iter().any(|m| m.from == (4, 2) && m.to == (6, 0) && m.captured == Some((5, 1))),
+            "доступно продолжение e3xg1"
+        );
+        assert_eq!(h.go_caught, [0, 0], "в «для всех» мина не ловила");
     }
 
     /// Состояние переносит режим мин и флаги фигур (bounded/held).

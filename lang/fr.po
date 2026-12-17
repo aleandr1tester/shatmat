@@ -1988,11 +1988,11 @@ msgstr "Mine « pour tous » : toute pièce sauf le roi prise par une mine meurt
 msgid "Мина «антидамка»: простая шашка гибнет, дамка становится простой шашкой, король теряет дамку и ходит как обычная шашка; зона после срабатывания деактивируется."
 msgstr "Mine « anti-dame » : le pion simple meurt, la dame devient un pion simple, le roi perd sa dame et se déplace comme un pion ordinaire ; la zone se désactive après déclenchement."
 
-msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки."
-msgstr "Mine « rétention » : les pierres restent et la pièce ennemie se fige sur la case minée jusqu'au changement de phase (dames → échecs) ; elle attrape quiconque entre dans la zone tant que durent les dames."
+msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки. Своя фигура на мине защищена: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
+msgstr "Mine « rétention » : les pierres restent et la pièce ennemie se fige sur la case minée jusqu'au changement de phase (dames → échecs) ; elle attrape quiconque entre dans la zone tant que durent les dames. Sa propre pièce sur une mine est protégée : l'ennemi qui la capture est lui-même retenu sur la case d'atterrissage et ne poursuit pas la série de prises."
 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника: простая шашка гибнет, дамка становится простой шашкой, а король теряет дамку и ходит как обычная шашка."
 msgstr "Deux pierres à soi sur la diagonale d'une case capturent une pièce ennemie ayant quitté sa case de départ : le pion simple meurt, la dame devient un pion simple et le roi perd sa dame et se déplace comme un pion ordinaire."
 
-msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону."
-msgstr "Deux pierres à soi sur la diagonale d'une case forment un piège de rétention : la pièce ennemie se fige sur la case minée jusqu'au changement de phase (dames → échecs), tandis que les pierres restent et attrapent quiconque entre dans la zone."
+msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
+msgstr "Deux pierres à soi sur la diagonale d'une case forment un piège de rétention : la pièce ennemie se fige sur la case minée jusqu'au changement de phase (dames → échecs), tandis que les pierres restent et attrapent quiconque entre dans la zone. Sa propre pièce sur une mine est protégée de la prise : l'ennemi qui la capture est retenu sur la case d'atterrissage et ne poursuit pas la série."

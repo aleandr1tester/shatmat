@@ -1988,11 +1988,11 @@ msgstr "«Herkes için» mayın: şah dışında mayına düşen her taş taşla
 msgid "Мина «антидамка»: простая шашка гибнет, дамка становится простой шашкой, король теряет дамку и ходит как обычная шашка; зона после срабатывания деактивируется."
 msgstr "«Anti-dama» mayın: basit taş ölür, dama basit taşa dönüşür, şah damalığını kaybeder ve sıradan bir taş gibi hareket eder; bölge tetiklendikten sonra devre dışı kalır."
 
-msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки."
-msgstr "«Alıkoyma» mayını: taşlar kalır ve düşman taşı faz değişimine kadar (dama → satranç) mayınlı karede donar; damalar sürdüğü sürece bölgeye giren herkesi yakalar."
+msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки. Своя фигура на мине защищена: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
+msgstr "«Alıkoyma» mayını: taşlar kalır ve düşman taşı faz değişimine kadar (dama → satranç) mayınlı karede donar; damalar sürdüğü sürece bölgeye giren herkesi yakalar. Kendi taşınız mayında korunur: onu alan düşman, indiği karede alıkonur ve alma serisine devam edemez."
 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника: простая шашка гибнет, дамка становится простой шашкой, а король теряет дамку и ходит как обычная шашка."
 msgstr "Bir karenin köşegenindeki iki kendi taşınız başlangıç karesinden çıkmış bir düşman taşını yakalar: basit taş ölür, dama basit taşa dönüşür, şah damalığını kaybeder ve sıradan bir taş gibi hareket eder."
 
-msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону."
-msgstr "Bir karenin köşegenindeki iki kendi taşınız alıkoyma tuzağıdır: düşman taşı faz değişimine kadar (dama → satranç) mayınlı karede donar; taşlar kalır ve bölgeye giren herkesi yakalar."
+msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
+msgstr "Bir karenin köşegenindeki iki kendi taşınız alıkoyma tuzağıdır: düşman taşı faz değişimine kadar (dama → satranç) mayınlı karede donar; taşlar kalır ve bölgeye giren herkesi yakalar. Kendi taşınız mayında almaya karşı korunur: onu alan düşman indiği karede alıkonur ve seriye devam edemez."

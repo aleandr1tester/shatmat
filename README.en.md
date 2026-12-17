@@ -228,7 +228,9 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   stay (the zone is not spent), an enemy piece (and the king) freezes on the
   mined cell until the phase flips — it cannot move while checkers last — and
   the zone catches anyone who steps onto it. On the flip to chess the detained
-  pieces are released.
+  pieces are released. Your own piece on a mine is protected from capture: an
+  enemy that captures it is itself detained on the landing square and cannot
+  continue the capture series.
 - **Phases.** Traps work in the checkers phase only. In the chess phase stones
   sleep: a mine under a piece does not fire and no stone can be placed; on the
   next switch to checkers all complete mines on the board fire at once.
@@ -242,7 +244,9 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   outline of the cell in the owner's colour (outline only, no background
   fill): two of your stones on the cell's diagonal slowly melt (≈1.2 s) into
   that outline. The danger zone remains, but the stones are no longer
-  visible; you can still walk through it. Single stones that are not part of
+  visible; you can still walk through it — only landing on it catches you (in
+  "detention", so does capturing a piece that stands on its own mine). Single
+  stones that are not part of
   any mine stay visible as small tokens on the intersections. An amber ring
   marks a threatened piece (the opponent has a stone in hand), and dots show
   where a stone can be placed. In the chess phase there are no stones on the

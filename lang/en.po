@@ -1988,11 +1988,11 @@ msgstr "“For all” mine: any piece except the king that is caught by a mine d
 msgid "Мина «антидамка»: простая шашка гибнет, дамка становится простой шашкой, король теряет дамку и ходит как обычная шашка; зона после срабатывания деактивируется."
 msgstr "“Anti-damka” mine: a simple man dies, a damka becomes a simple man, the king loses its damka and moves like an ordinary man; the zone deactivates after firing."
 
-msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки."
-msgstr "“Detention” mine: the stones stay, and the enemy piece freezes on the mined cell until the phase flips (checkers → chess); it catches anyone who steps onto the zone while checkers last."
+msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки. Своя фигура на мине защищена: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
+msgstr "“Detention” mine: the stones stay, and the enemy piece freezes on the mined cell until the phase flips (checkers → chess); it catches anyone who steps onto the zone while checkers last. Your own piece on a mine is protected: an enemy that captures it is itself detained on the landing square and cannot continue its capture series."
 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника: простая шашка гибнет, дамка становится простой шашкой, а король теряет дамку и ходит как обычная шашка."
 msgstr "Two of your stones on a cell's diagonal catch an enemy piece that has left its starting square: a simple man dies, a damka becomes a simple man, and the king loses its damka and moves like an ordinary man."
 
-msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону."
-msgstr "Two of your stones on a cell's diagonal are a detention trap: an enemy piece freezes on the mined cell until the phase flips (checkers → chess), while the stones stay and catch anyone who steps onto the zone."
+msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
+msgstr "Two of your stones on a cell's diagonal are a detention trap: an enemy piece freezes on the mined cell until the phase flips (checkers → chess), while the stones stay and catch anyone who steps onto the zone. Your own piece on a mine is protected from capture: the enemy that takes it is detained on the landing square and cannot continue the series."

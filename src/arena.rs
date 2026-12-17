@@ -415,6 +415,7 @@ fn diff_tag(d: Difficulty) -> &'static str {
         Difficulty::Easy => "easy",
         Difficulty::Medium => "medium",
         Difficulty::Hard => "hard",
+        Difficulty::Expert => "expert",
     }
 }
 

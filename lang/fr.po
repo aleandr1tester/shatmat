@@ -735,6 +735,8 @@ msgstr "moyen"
 
 msgid "сложно"
 msgstr "difficile"
+msgid "эксперт"
+msgstr "expert"
 
 msgid "Шашка"
 msgstr "Pion de dames"

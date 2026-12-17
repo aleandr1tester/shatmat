@@ -1,6 +1,6 @@
 //! Компьютерный соперник: перебор вариантов с оценкой позиции.
 //!
-//! Сложность задаёт глубину поиска: легко — случайный ход, средне — 3 полухода,
+//! Сложность задаёт глубину поиска: легко — мелкий поиск и жребий, средне — 3 полухода,
 //! сложно — 5 полуходов с отсечением. Перебор переходит через смену фаз.
 //! Оценка учитывает и шахматную, и шашечную силу фигур, потому что через
 //! несколько секунд природа фигур меняется.
@@ -25,14 +25,16 @@ use std::time::{Duration, Instant};
 
 /// Уровни сложности ИИ.
 ///
-/// Отличаются не только глубиной: «легко» вообще не считает варианты,
-/// а выбирает случайный безопасный ход — так новичок видит живую игру,
-/// а не мгновенный разгром.
+/// Отличаются не только глубиной: «легко» считает мелко и выбирает случайный
+/// из разумных ходов — так новичок видит живую игру, а не мгновенный разгром.
+/// «Эксперт» — четвёртый, самый сильный уровень: глубже «сложно» и думает
+/// дольше.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Difficulty {
     Easy,
     Medium,
     Hard,
+    Expert,
 }
 
 impl Difficulty {
@@ -42,6 +44,7 @@ impl Difficulty {
             Difficulty::Easy => crate::i18n::tr("легко"),
             Difficulty::Medium => crate::i18n::tr("средне"),
             Difficulty::Hard => crate::i18n::tr("сложно"),
+            Difficulty::Expert => crate::i18n::tr("эксперт"),
         }
     }
 
@@ -51,6 +54,7 @@ impl Difficulty {
             Difficulty::Easy => crate::i18n::log("легко"),
             Difficulty::Medium => crate::i18n::log("средне"),
             Difficulty::Hard => crate::i18n::log("сложно"),
+            Difficulty::Expert => crate::i18n::log("эксперт"),
         }
     }
 
@@ -68,15 +72,18 @@ impl Difficulty {
             Difficulty::Easy => 2,
             Difficulty::Medium => 3,
             Difficulty::Hard => 4,
+            // «Эксперт» — на полуход глубже «сложно»: в шахматах 5, в шашках 6.
+            Difficulty::Expert => 5,
         }
     }
 }
 
 /// Все уровни в порядке показа — для переключателя в настройках.
-pub const ALL_DIFFICULTIES: [Difficulty; 3] = [
+pub const ALL_DIFFICULTIES: [Difficulty; 4] = [
     Difficulty::Easy,
     Difficulty::Medium,
     Difficulty::Hard,
+    Difficulty::Expert,
 ];
 
 /// «Легко»: насколько ход может быть хуже лучшего, чтобы ещё попасть в
@@ -166,6 +173,11 @@ pub fn time_budget(difficulty: Difficulty) -> Duration {
         // 1,6 с ИИ почти всегда останавливался на глубине 4). Ход всё равно
         // укладывается в ~3 с вместе с паузой перед ним (см. `App::ai_wait`).
         Difficulty::Hard => Duration::from_millis(2500),
+        // «Эксперт» — 6 с: глубина 5 в шахматах / 6 в шашках. Итеративное
+        // углубление берёт лучший ход последней доигранной глубины, поэтому
+        // в тяжёлых позициях он может остановиться на 4–5 — это честный
+        // «глубокий» уровень, а не ожидание впустую.
+        Difficulty::Expert => Duration::from_millis(6000),
     }
 }
 
@@ -1350,7 +1362,9 @@ mod tests {
 
     #[test]
     fn ai_returns_legal_moves() {
-        for d in ALL_DIFFICULTIES {
+        // Полный перебор без срока: «эксперт» (глубина 5 на старте) сюда не
+        // входит — для него проверка ниже, с коротким сроком.
+        for d in [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard] {
             let g = Game::new(25.0);
             let mv = best_move(&g, d, &mut seed()).expect("есть ходы");
             assert!(g
@@ -1358,6 +1372,55 @@ mod tests {
                 .iter()
                 .any(|m| m.from == mv.from && m.to == mv.to));
         }
+        let g = Game::new(25.0);
+        let mv = best_move_budgeted(
+            &g,
+            Difficulty::Expert,
+            &mut seed(),
+            Duration::from_millis(300),
+        )
+        .expect("есть ходы");
+        assert!(g
+            .all_moves()
+            .iter()
+            .any(|m| m.from == mv.from && m.to == mv.to));
+    }
+
+    /// «Эксперт» — четвёртый уровень: на полуход глубже «сложно» и с большим
+    /// сроком на ход (6 с против 2,5 с). В шашках он доигрывает до глубины 6.
+    #[test]
+    fn expert_is_deeper_and_more_patient() {
+        assert_eq!(ALL_DIFFICULTIES.len(), 4);
+        assert_eq!(
+            ALL_DIFFICULTIES,
+            [
+                Difficulty::Easy,
+                Difficulty::Medium,
+                Difficulty::Hard,
+                Difficulty::Expert
+            ]
+        );
+        assert_eq!(Difficulty::Medium.depth(), 3);
+        assert_eq!(Difficulty::Hard.depth(), 4);
+        assert_eq!(Difficulty::Expert.depth(), 5, "шахматы: 5 полуходов");
+        assert_eq!(
+            time_budget(Difficulty::Expert),
+            Duration::from_millis(6000)
+        );
+        assert!(time_budget(Difficulty::Expert) > time_budget(Difficulty::Hard));
+        assert!(time_budget(Difficulty::Hard) > time_budget(Difficulty::Medium));
+        assert!(time_budget(Difficulty::Medium) > time_budget(Difficulty::Easy));
+
+        // Небольшая шашечная позиция: полный перебор эксперта доходит до 6.
+        let mut g = Game::new(25.0);
+        g.board = [[None; 8]; 8];
+        g.phase = Phase::Checkers;
+        g.turn = Side::Black;
+        g.board[4][4] = Some(Piece::new(Side::Black, Kind::King)); // e5
+        g.board[4][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c5
+        let (mv, d) = best_move_with_depth(&g, Difficulty::Expert, &mut seed());
+        assert!(mv.is_some(), "ход есть");
+        assert_eq!(d, 6, "шашки: 6 полуходов (глубина 5 + 1)");
     }
 
     #[test]

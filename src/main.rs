@@ -363,6 +363,7 @@ fn main() -> eframe::Result<()> {
         let parse_diff = |s: &str| match s {
             "easy" => Difficulty::Easy,
             "hard" => Difficulty::Hard,
+            "expert" => Difficulty::Expert,
             _ => Difficulty::Medium,
         };
         let difficulty = parse_diff(&arena_difficulty);
@@ -3299,8 +3300,9 @@ impl App {
                 .wrapping_add(1442695040888963407);
             let (tx, rx) = std::sync::mpsc::channel();
             // Демонстрация играет на выбранной сложности — как и будущая
-            // партия: «легко» — мелкий поиск и жребий среди разумных ходов, «сложно» думает дольше
-            // (до 2,5 с; пауза перед следующим ходом при этом сжимается).
+            // партия: «легко» — мелкий поиск и жребий среди разумных ходов,
+            // «сложно» думает дольше (до 2,5 с), «эксперт» — ещё дольше
+            // (до 6 с; пауза перед следующим ходом при этом сжимается).
             let difficulty = self.difficulty;
             std::thread::spawn(move || {
                 // Как в игре: со сроком, чтобы демо-партия не «зависала» на
@@ -7235,7 +7237,9 @@ impl App {
                 "СЛОЖНОСТЬ",9.0,
                 alpha(cur.text_dim, 0.75),
             );
-            let cw = (chips_w - 16.0) / 3.0;
+            // Четыре уровня: «легко», «средне», «сложно», «эксперт».
+            let cw = (chips_w - 8.0 * (ALL_DIFFICULTIES.len() - 1) as f32)
+                / ALL_DIFFICULTIES.len() as f32;
             for (i, d) in ALL_DIFFICULTIES.iter().enumerate() {
                 let r = Rect::from_min_size(
                     Pos2::new(chips_x + i as f32 * (cw + 8.0), y),
@@ -8103,6 +8107,7 @@ impl App {
             Difficulty::Easy => "easy",
             Difficulty::Medium => "medium",
             Difficulty::Hard => "hard",
+            Difficulty::Expert => "expert",
         };
         let captured = match self.captured_view {
             CapturedView::WhiteLeft => "white_left",
@@ -8367,6 +8372,7 @@ net_host_black={}
         self.difficulty = match get("difficulty").unwrap_or("") {
             "easy" => Difficulty::Easy,
             "hard" => Difficulty::Hard,
+            "expert" => Difficulty::Expert,
             _ => self.difficulty,
         };
         self.log_enabled = flag("log_enabled", self.log_enabled);

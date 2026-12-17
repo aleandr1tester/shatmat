@@ -735,6 +735,8 @@ msgstr "medium"
 
 msgid "сложно"
 msgstr "hard"
+msgid "эксперт"
+msgstr "expert"
 
 msgid "Шашка"
 msgstr "Checker"

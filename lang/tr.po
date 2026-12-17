@@ -735,6 +735,8 @@ msgstr "orta"
 
 msgid "сложно"
 msgstr "zor"
+msgid "эксперт"
+msgstr "uzman"
 
 msgid "Шашка"
 msgstr "Pul"

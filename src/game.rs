@@ -36,7 +36,7 @@ pub const MOVE_ANIM_SECS: f32 = 0.50;
 pub const ZONE_MORPH_SECS: f32 = 1.20;
 pub const MIN_PHASE: f32 = 5.0;
 pub const MAX_PHASE: f32 = 60.0;
-pub const MIN_AUTO_SECS: f32 = 10.0;
+pub const MIN_AUTO_SECS: f32 = 20.0;
 /// Время на один ход в режиме «сумерки по ходам».
 pub const MIN_MOVE_SECS: f32 = 10.0;
 pub const MAX_MOVE_SECS: f32 = 180.0;
@@ -1699,7 +1699,7 @@ impl Game {
         (x % 10_000) as f32 / 10_000.0
     }
 
-    /// Случайная длительность следующей фазы: 10..auto_max секунд,
+    /// Случайная длительность следующей фазы: 20..auto_max секунд,
     /// причём не совпадает с предыдущей, если диапазон это позволяет.
     pub fn random_phase_len(&mut self) -> f32 {
         let max = self.auto_max.clamp(MIN_AUTO_SECS, MAX_PHASE);

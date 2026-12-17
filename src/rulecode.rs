@@ -181,7 +181,7 @@ fn fmt(secs: f32) -> String {
 /// 0      twilight_by_moves      6..7   младшие биты chess_moves
 /// 1      auto_phase             8..11  chess_len   (5..60 с шагом 5)
 /// 2      promotion_choice       12..15 checkers_len (5..60 с шагом 5)
-/// 3      mandatory_capture      16..19 auto_max   (10..60 с шагом 5)
+/// 3      mandatory_capture      16..19 auto_max   (20..60 с шагом 5; коды 0–1 = 10/15 с больше не выдаются)
 /// 4      crown_non_pawns        20..25 move_time  (10..180 с шагом 5)
 /// 5      max_chain              26     king_escape
 /// 27     старший бит chess_moves 28..30 checkers_moves (1..8)

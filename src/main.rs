@@ -10234,12 +10234,12 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             if self.game.hide_switch_hint {
                 // Подсказку скрыли — не выдаём и текущую длительность фазы.
                 i18n::trf(
-                    i18n::tr("Сейчас: автосмена, 10–{max} с"),
+                    i18n::tr("Сейчас: автосмена, 20–{max} с"),
                     &[("max", &format!("{:.0}", self.game.auto_max))],
                 )
             } else {
                 i18n::trf(
-                    i18n::tr("Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)"),
+                    i18n::tr("Сейчас: автосмена, 20–{max} с (текущая фаза {phase} с)"),
                     &[
                         ("max", &format!("{:.0}", self.game.auto_max)),
                         ("phase", &format!("{:.0}", self.game.phase_left)),

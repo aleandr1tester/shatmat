@@ -365,7 +365,7 @@ and **10 bits of extension** (bits 35–44). There is no checksum.
 | 6–7 + 27 | chess phase length in full moves, 1–8 (3 bits, the top bit in 27) |
 | 8–11 | chess phase time, 5–60 s in steps of 5 |
 | 12–15 | checkers phase time, 5–60 s in steps of 5 |
-| 16–19 | auto-switch maximum, 10–60 s in steps of 5 |
+| 16–19 | auto-switch maximum, 20–60 s in steps of 5 (10 and 15 s are no longer offered) |
 | 20–25 | move time limit, 10–180 s in steps of 5 |
 | 26 | the king under attack may escape capture |
 | 28–30 | checkers phase length in full moves, 1–8 |
@@ -415,7 +415,7 @@ The code carries **19 parameters** right now:
   king escapes capture, capture forward only, no move — loss, the **Crowned pawn
   → queen** chip, hide the switch hint, Traps;
 - 6 numeric fields: phase lengths in moves (8 × 8), phase times (12 × 12),
-  auto-switch maximum (11), move time limit (35).
+  auto-switch maximum (9), move time limit (35).
 
 How many combinations the code holds:
 - **valid codes** (pass every check) — **43 599 790 080** ≈ 43.6 billion

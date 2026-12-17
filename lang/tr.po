@@ -310,8 +310,8 @@ msgstr "HAMLE AKICILIĞI"
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "MAT · YÖRÜNGELER"
 
-msgid "Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)"
-msgstr "Şu an: otomatik değişim, 10–{max} s (geçerli faz {phase} s)"
+msgid "Сейчас: автосмена, 20–{max} с (текущая фаза {phase} с)"
+msgstr "Şu an: otomatik değişim, 20–{max} s (geçerli faz {phase} s)"
 
 msgid "Сейчас: шахматы {chess} с · шашки {checkers} с"
 msgstr "Şu an: satranç {chess} s · dama {checkers} s"
@@ -757,8 +757,8 @@ msgstr "Kip: {mode}\n"
 msgid "Смена фаз: по ходам (случайно после каждого хода), время хода {secs} с\n"
 msgstr "Faz değişimi: hamleye göre (her hamleden sonra rastgele), hamle süresi {secs} s\n"
 
-msgid "Автосмена сумерек: случайно 10–{secs} с\n"
-msgstr "Otomatik ModeShift: rastgele 10–{secs} s\n"
+msgid "Автосмена сумерек: случайно 20–{secs} с\n"
+msgstr "Otomatik ModeShift: rastgele 20–{secs} s\n"
 
 msgid "Время фаз: шахматы {chess} с, шашки {checkers} с\n"
 msgstr "Faz süreleri: satranç {chess} s, dama {checkers} s\n"
@@ -830,7 +830,7 @@ msgid "по ходам, {secs} с"
 msgstr "hamleye göre, {secs} sn"
 
 msgid "по времени, случайно 10–{max} с"
-msgstr "süreye göre, rastgele 10–{max} sn"
+msgstr "süreye göre, rastgele 20–{max} sn"
 
 msgid "по времени, шахматы {chess} с, шашки {checkers} с"
 msgstr "süreye göre, satranç {chess} sn, dama {checkers} sn"
@@ -1886,8 +1886,8 @@ msgstr "Değişim ipucu: görünür\n"
 msgid "Подсказка до смены: скрыта\n"
 msgstr "Değişim ipucu: gizli\n"
 
-msgid "Сейчас: автосмена, 10–{max} с"
-msgstr "Şimdi: rastgele değişim, 10–{max} sn"
+msgid "Сейчас: автосмена, 20–{max} с"
+msgstr "Şimdi: rastgele değişim, 20–{max} sn"
 
 msgid " · без подсказки до смены"
 msgstr " · değişim ipucu yok"

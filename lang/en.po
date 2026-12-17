@@ -310,8 +310,8 @@ msgstr "MOVE SMOOTHING"
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "CHECKMATE · TRAJECTORIES"
 
-msgid "Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)"
-msgstr "Now: auto-shift, 10–{max} s (current phase {phase} s)"
+msgid "Сейчас: автосмена, 20–{max} с (текущая фаза {phase} с)"
+msgstr "Now: auto-shift, 20–{max} s (current phase {phase} s)"
 
 msgid "Сейчас: шахматы {chess} с · шашки {checkers} с"
 msgstr "Now: chess {chess} s · checkers {checkers} s"
@@ -757,8 +757,8 @@ msgstr "Mode: {mode}\n"
 msgid "Смена фаз: по ходам (случайно после каждого хода), время хода {secs} с\n"
 msgstr "Phase shift: by moves (random after each move), move time {secs} s\n"
 
-msgid "Автосмена сумерек: случайно 10–{secs} с\n"
-msgstr "ModeShift auto-shift: random 10–{secs} s\n"
+msgid "Автосмена сумерек: случайно 20–{secs} с\n"
+msgstr "ModeShift auto-shift: random 20–{secs} s\n"
 
 msgid "Время фаз: шахматы {chess} с, шашки {checkers} с\n"
 msgstr "Phase time: chess {chess} s, checkers {checkers} s\n"
@@ -1886,7 +1886,7 @@ msgstr "Switch hint: shown\n"
 msgid "Подсказка до смены: скрыта\n"
 msgstr "Switch hint: hidden\n"
 
-msgid "Сейчас: автосмена, 10–{max} с"
+msgid "Сейчас: автосмена, 20–{max} с"
 msgstr "Now: random switch, 10–{max} s"
 
 msgid " · без подсказки до смены"

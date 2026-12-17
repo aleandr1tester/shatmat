@@ -263,7 +263,7 @@ pub fn format_game_log(
         ));
     } else if game.auto_phase {
         s.push_str(&crate::i18n::logf(
-            "Автосмена сумерек: случайно 10–{secs} с\n",
+            "Автосмена сумерек: случайно 20–{secs} с\n",
             &[("secs", &format!("{:.0}", game.auto_max))],
         ));
     } else {

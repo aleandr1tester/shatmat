@@ -310,8 +310,8 @@ msgstr "SUAVIDAD DEL MOVIMIENTO"
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "MATE · TRAYECTORIAS"
 
-msgid "Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)"
-msgstr "Ahora: cambio automático, 10–{max} s (fase actual {phase} s)"
+msgid "Сейчас: автосмена, 20–{max} с (текущая фаза {phase} с)"
+msgstr "Ahora: cambio automático, 20–{max} s (fase actual {phase} s)"
 
 msgid "Сейчас: шахматы {chess} с · шашки {checkers} с"
 msgstr "Ahora: ajedrez {chess} s · damas {checkers} s"
@@ -757,8 +757,8 @@ msgstr "Modo: {mode}\n"
 msgid "Смена фаз: по ходам (случайно после каждого хода), время хода {secs} с\n"
 msgstr "Cambio de fases: por movimientos (aleatorio tras cada movimiento), tiempo del movimiento {secs} s\n"
 
-msgid "Автосмена сумерек: случайно 10–{secs} с\n"
-msgstr "Cambio automático del ModeShift: aleatorio 10–{secs} s\n"
+msgid "Автосмена сумерек: случайно 20–{secs} с\n"
+msgstr "Cambio automático del ModeShift: aleatorio 20–{secs} s\n"
 
 msgid "Время фаз: шахматы {chess} с, шашки {checkers} с\n"
 msgstr "Tiempo de fases: ajedrez {chess} s, damas {checkers} s\n"
@@ -830,7 +830,7 @@ msgid "по ходам, {secs} с"
 msgstr "por movimientos, {secs} s"
 
 msgid "по времени, случайно 10–{max} с"
-msgstr "por tiempo, aleatorio 10–{max} s"
+msgstr "por tiempo, aleatorio 20–{max} s"
 
 msgid "по времени, шахматы {chess} с, шашки {checkers} с"
 msgstr "por tiempo, ajedrez {chess} s, damas {checkers} s"
@@ -1886,8 +1886,8 @@ msgstr "Aviso de cambio: visible\n"
 msgid "Подсказка до смены: скрыта\n"
 msgstr "Aviso de cambio: oculto\n"
 
-msgid "Сейчас: автосмена, 10–{max} с"
-msgstr "Ahora: cambio aleatorio, 10–{max} s"
+msgid "Сейчас: автосмена, 20–{max} с"
+msgstr "Ahora: cambio aleatorio, 20–{max} s"
 
 msgid " · без подсказки до смены"
 msgstr " · sin aviso de cambio"

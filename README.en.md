@@ -22,14 +22,16 @@ Project page with screenshots: <https://aleandr1tester.github.io/shatmat/>
   default, and the **Pieces** tab opens the reference.
 - Click a piece to select it, click a highlighted square to make a move.
 - The last move stays highlighted until the next move: both squares get the
-  same soft tint (30 %), and the destination square is also outlined (like on
-  chess.com). For a capture series, the start of the series and the final
-  square are highlighted; for a stone, a ring marks the placement point.
-  While the computer is thinking, its intended move is shown with a dashed
-  outline, and the capture target with a red ring and line.
+  same soft accent tint (30 %; a blue square in checkers, an orange one in
+  chess), with no outline. For a capture series, the start of the series and
+  the final square are highlighted (the animation hops step by step, from the
+  previous square of the series); for a stone, a ring marks the placement
+  point. While the computer is thinking, its intended move is no longer shown
+  with dashes (the strokes duplicated the fill the move gets); the capture
+  target is still marked with a red ring and line.
 - The start-screen demo plays by your current settings — phase lengths and
   switching mode, checkers rules, traps, difficulty — and shows them in the
-  sidebar: phase, clocks, "switch in N moves", turn, score, "traps in hand",
+  sidebar: phase, clocks, "switch in N moves", turn, score, the "STONES" block,
   the move log and the result. Change the settings and the demo is rebuilt; the
   log keeps itself scrolled to the latest move, and "Game rules" opens with the
   "show" link (collapsed by default). Clicking the board or the plate starts
@@ -180,10 +182,8 @@ Options:
   the classic modes.
 - **Traps** — a prototype extension of ModeShift (off by default): stones
   for captured pieces and mines made of two stones. See "Traps" below.
-- **Traps** — a prototype extension of ModeShift (off by default): stones
-  for captured pieces and mines made of two stones. See "Traps" below.
-- **Traps** — a prototype extension of ModeShift (off by default): stones
-  for captured pieces and mines made of two stones. See "Traps" below.
+- **"Mine" cycler** (active when Traps are on) — what a mine does to a caught
+  piece: "for all", "anti-damka", "detention". See "Traps".
 
 The guide (`H`) has the sections **Rules · ModeShift · Chess · Checkers**: the
 twilight section demonstrates nature changes and the king, the checkers section
@@ -203,16 +203,33 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   a free inner intersection (7×7 inside the 8×8 board; so cells at the wall and
   in the corner cannot be mined) instead of moving a piece. A stone may be
   placed **not in a crowd** — at most one piece around the intersection — and
-  **not on the opponent's starting field** (ranks 7–8 for Black, 1–2 for
-  White); on empty squares stones can be placed in advance. If a capture is
-  compulsory and one is available, no stone may be placed. Placing a stone is a
-  move: it deselects the piece and goes into the journal, the log and the
-  replay.
-- **Mine.** Two of your stones on a cell's diagonal (opposite corners). An enemy
-  piece (except the king) that has left its starting square dies together with
-  both stones; a piece stepping onto a mine dies the same way. Pieces that have
-  not left the starting field cannot be mined: a piece must make its way out of
-  the initial position. The king is immune to traps.
+  only where an **open passage** leads from your own edge of the board: a path
+  through empty squares and your own pieces around the opponent's pieces. This
+  is the **wall of pieces**: a solid row of enemy pieces cuts off the rear — no
+  stone may be placed behind a wall without a gap, while a gap (an empty square,
+  like d7 after d7–d5) opens a passage and the points right behind it become
+  available. Example: Black's pawns a7–c7 and e7–h7, d7 empty — d7, e7 and
+  behind the gap d8, e8 are available; behind the pawns b7/c7 without a gap
+  (b8, c8) they are not. On empty squares stones can be placed in advance. If a
+  capture is compulsory and one is available, no stone may be placed. Placing a
+  stone is a move: it deselects the piece and goes into the journal, the log
+  and the replay. In the guide — the page "Twilight → Traps: the wall of
+  pieces" with a demo (variants "Solid wall" and "Gap d7").
+- **Mine.** Two of your stones on a cell's diagonal (opposite corners). What
+  happens to a caught piece is set by the "Mine" cycler (by default "for all":
+  any piece except the king dies together with both stones; the king is immune
+  to traps). A piece that has not left its starting square cannot be caught by a
+  mine: it must make its way out of the initial position.
+- **"Mine" cycler** (in the settings next to "Traps on"): "for all" — as above,
+  the zone deactivates after firing; "anti-damka" — a simple man dies, a damka
+  becomes a simple man, the king (also caught by the mine) loses its damka and
+  moves like an ordinary man, the zone deactivates; "detention" — the stones
+  stay (the zone is not spent), an enemy piece (and the king) freezes on the
+  mined cell until the phase flips — it cannot move while checkers last — and
+  the zone catches anyone who steps onto it. On the flip to chess the detained
+  pieces are released. Your own piece on a mine is protected from capture: an
+  enemy that captures it is itself detained on the landing square and cannot
+  continue the capture series.
 - **Phases.** Traps work in the checkers phase only. In the chess phase stones
   sleep: a mine under a piece does not fire and no stone can be placed; on the
   next switch to checkers all complete mines on the board fire at once.
@@ -222,11 +239,37 @@ not a fourth mode but a flag. Full rules, open questions and rollback are in
   variation does not "pre-order" a stone); once a stone appears, placements and
   threat evaluation turn on. The quiet search beyond the horizon only looks at
   captures.
-- **In the interface:** stones are small white and black tokens on the
-  intersections, a mine is a line between its stones, an amber ring marks a
-  threatened piece (the opponent has a stone in hand), a reddish ring marks a
-  complete mine under a piece in the chess phase, and dots show where a stone
-  can be placed. The panel shows "Traps in hand: white N · black M".
+- **In the interface (checkers phase only).** A complete mine is a thin
+  outline of the cell in the owner's colour (outline only, no background
+  fill): two of your stones on the cell's diagonal slowly melt (≈1.2 s) into
+  that outline. The danger zone remains, but the stones are no longer
+  visible; you can still walk through it — only landing on it catches you (in
+  "detention", so does capturing a piece that stands on its own mine). Single
+  stones that are not part of
+  any mine stay visible as small tokens on the intersections. An amber ring
+  marks a threatened piece (the opponent has a stone in hand), and dots show
+  where a stone can be placed. In the chess phase there are no stones on the
+  board at all: no stones, no outlines, no rings — only pieces.
+- **How many stones and where from.** The panel has a "STONES" block: for each
+  side "in hand" (how many can be spent; they can only be spent in the
+  checkers phase and when no capture is forced), "earned" (the weight of all
+  captured pieces: a pawn or a man — 1, a strong piece or a checker king — 2,
+  the king and a piece taken by a mine — 0) and "spent" (placed and fired
+  stones); earned = in hand + spent. The block is shown in the checkers phase
+  only: in chess the stones sleep, so the panel has no block, and the board
+  shows no stones, outlines or rings at all — just the pieces.
+  Next to each captured piece by the board
+  there is a badge: 1–2 gems (how many stones it gave **its owner**) or a
+  crossed coin — the piece was taken by a mine and gave no stones. The badge
+  sits in the middle of the piece's bottom edge and is shown in the checkers
+  phase only (on a dark capsule); in the chess phase there are no badges at
+  all — the stones sleep and are not shown on the board. A checker
+  king and a crowned pawn give 2 stones (a crown in checkers; in chess a
+  crowned pawn looks like a pawn but has two gems). Pieces taken by a mine
+  (and the victims of mines that fire on the phase flip) fade exactly like
+  ordinary captures; the ring of the last stone move goes out once the mine
+  has fired (the stone is gone) or fades with the stone as its pair turns
+  into an outline.
 - **Network:** the protocol carries stones, the pool and the stone move, but
   network play with traps has not been tested yet. `--demo traps` is a demo
   position for checking.
@@ -314,7 +357,7 @@ and **10 bits of extension** (bits 35–44). There is no checksum.
 | 6–7 + 27 | chess phase length in full moves, 1–8 (3 bits, the top bit in 27) |
 | 8–11 | chess phase time, 5–60 s in steps of 5 |
 | 12–15 | checkers phase time, 5–60 s in steps of 5 |
-| 16–19 | auto-switch maximum, 10–60 s in steps of 5 |
+| 16–19 | auto-switch maximum, 20–60 s in steps of 5 (10 and 15 s are no longer offered) |
 | 20–25 | move time limit, 10–180 s in steps of 5 |
 | 26 | the king under attack may escape capture |
 | 28–30 | checkers phase length in full moves, 1–8 |
@@ -325,13 +368,14 @@ and **10 bits of extension** (bits 35–44). There is no checksum.
 | 39 | the **Crowned pawn → queen** chip |
 | 40 | hide the switch hint |
 | 41 | "Traps" (twilight only; cleared in the classic modes) |
-| 42–44 | reserved for future rules (zeros) |
+| 42–43 | "Mine" cycler: 0 — for all, 1 — anti-damka, 2 — detention |
+| 44 | reserved for future rules (zero) |
 
 Why 9 characters. 7 characters (35 bits) are fully used, and 8 characters are the
 player ID (`XXXX-XXXX`, 40 random bits), which must not be confused with a rules
 code in the same input field. So there is one format — 9 characters (45 bits).
 The extra 10 bits hold the nature, the flags, the chip, the hint and spare room,
-so future rules no longer change the code length: bits 42–44 are enough. The
+so future rules no longer change the code length: the remaining reserve is enough. The
 extension reserve must be zero, and so must "nature" 3 — a code with future
 rules will not be read as an ordinary one.
 
@@ -363,22 +407,22 @@ The code carries **19 parameters** right now:
   king escapes capture, capture forward only, no move — loss, the **Crowned pawn
   → queen** chip, hide the switch hint, Traps;
 - 6 numeric fields: phase lengths in moves (8 × 8), phase times (12 × 12),
-  auto-switch maximum (11), move time limit (35).
+  auto-switch maximum (9), move time limit (35).
 
 How many combinations the code holds:
 - **valid codes** (pass every check) — **43 599 790 080** ≈ 43.6 billion
   (3 natures × 2¹² flags × 8 × 8 × 12 × 12 × 11 × 35);
 - **actually different rule sets are fewer**: some fields do not apply in the
-  chosen mode. In twilight — **1 226 240** sets (by moves: 8 × 8 × 35 × 2⁹;
-  fixed time: 12 × 12 × 2⁹; random time: 11 × 2⁹; the 2⁹ factor is Traps
-  on/off), in classic chess — 2 (piece choice on promotion), in classic
-  checkers — 16 (mandatory capture, chain, capture forward only, no move);
-  about **1.23 million** meaningful sets in total;
+  chosen mode. In twilight — **3 678 720** sets (by moves: 8 × 8 × 35 × 2⁹ × 3;
+  fixed time: 12 × 12 × 2⁹ × 3; random time: 11 × 2⁹ × 3; the 2⁹ factor is
+  Traps on/off, ×3 is the mine mode), in classic chess — 2 (piece choice on
+  promotion), in classic checkers — 16 (mandatory capture, chain, capture
+  forward only, no move); about **3.68 million** meaningful sets in total;
 - the format itself is 45 bits = **35 184 372 088 832** values (≈ 35.2 trillion).
-  Four bits of the format version and three bits of reserve are fixed, leaving
-  38 bits of data (2³⁸ ≈ 274.9 billion if the fields had no value limits);
-- the free reserve is **3 bits** (bits 42–44): up to 3 new flags or 8 values
-  without changing the code length (bit 41 is taken by Traps). When the
+  Four bits of the format version and one bit of reserve are fixed, leaving
+  40 bits of data (2⁴⁰ ≈ 1.1 trillion if the fields had no value limits);
+- the free reserve is **1 bit** (bit 44): bit 41 is taken by Traps and bits
+  42–43 by the "Mine" cycler (3 values). When the
   reserve runs out — a new format version and/or 10 characters (50 bits; 8
   characters are the player ID).
 

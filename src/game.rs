@@ -31,9 +31,12 @@ use crate::traps;
 // превращается в ожидание.
 pub const TRANS_SECS: f32 = 1.7;
 pub const MOVE_ANIM_SECS: f32 = 0.50;
+/// «Камни → контур зоны»: сколько секунд камни пары медленно тают, а контур
+/// клетки проявляется после постановки, замкнувшей мину.
+pub const ZONE_MORPH_SECS: f32 = 1.20;
 pub const MIN_PHASE: f32 = 5.0;
 pub const MAX_PHASE: f32 = 60.0;
-pub const MIN_AUTO_SECS: f32 = 10.0;
+pub const MIN_AUTO_SECS: f32 = 20.0;
 /// Время на один ход в режиме «сумерки по ходам».
 pub const MIN_MOVE_SECS: f32 = 10.0;
 pub const MAX_MOVE_SECS: f32 = 180.0;
@@ -165,6 +168,12 @@ pub struct Piece {
     pub kind: Kind,
     /// Пешка/конь, дошедшие до последнего ряда в шашечной фазе, становятся дамкой.
     pub crowned: bool,
+    /// Король, потерявший дамку (мягкая мина «антидамка»): в шашках ходит и
+    /// бьёт как простая шашка. В шахматах на него не влияет.
+    pub bounded: bool,
+    /// Фигура задержана миной-ловушкой: не может ходить до смены фаз
+    /// (шашки → шахматы). При переходе в шахматы снимается.
+    pub held: bool,
 }
 
 impl Piece {
@@ -173,11 +182,104 @@ impl Piece {
             side,
             kind,
             crowned: false,
+            bounded: false,
+            held: false,
         }
     }
 
     pub fn is_damka(&self) -> bool {
         self.crowned
+    }
+
+    /// «Летает» по диагонали, как дамка: дамка — да; король — пока не
+    /// разжалован миной; простая шашка и разжалованный король — нет.
+    pub fn flies(&self) -> bool {
+        if self.kind == Kind::King {
+            !self.bounded
+        } else {
+            self.crowned
+        }
+    }
+}
+
+/// Что мина делает с попавшейся фигурой — циклер «Мина» в настройках.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum MineMode {
+    /// «Для всех»: любая фигура, кроме короля, гибнет вместе с камнями
+    /// (король вне ловушек). Зона после срабатывания деактивируется.
+    #[default]
+    All,
+    /// «Антидамка»: простая шашка гибнет; дамка становится простой шашкой;
+    /// король теряет дамку и ходит как обычная шашка. Зона деактивируется.
+    AntiDamka,
+    /// «Задержание»: камни остаются (зона не расходуется); вражеская фигура
+    /// замирает на заминированной клетке до смены фаз. Ловит всякого, кто
+    /// попадёт на зону, всю шашечную фазу.
+    Detain,
+}
+
+impl MineMode {
+    pub fn as_u8(self) -> u8 {
+        match self {
+            MineMode::All => 0,
+            MineMode::AntiDamka => 1,
+            MineMode::Detain => 2,
+        }
+    }
+
+    pub fn from_u8(v: u8) -> Option<Self> {
+        match v {
+            0 => Some(MineMode::All),
+            1 => Some(MineMode::AntiDamka),
+            2 => Some(MineMode::Detain),
+            _ => None,
+        }
+    }
+
+    /// Следующий режим циклера: для всех → антидамка → задержание → …
+    pub fn next(self) -> Self {
+        match self {
+            MineMode::All => MineMode::AntiDamka,
+            MineMode::AntiDamka => MineMode::Detain,
+            MineMode::Detain => MineMode::All,
+        }
+    }
+
+    /// Строка для журнала/настроек (стабильный ключ settings.cfg).
+    pub fn key(self) -> &'static str {
+        match self {
+            MineMode::All => "all",
+            MineMode::AntiDamka => "anti",
+            MineMode::Detain => "detain",
+        }
+    }
+}
+
+/// Что мина сделала с одной фигурой (см. `Game::apply_mine_hit`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MineHit {
+    Killed,
+    Demoted,
+    Held,
+}
+
+/// Итог срабатывания мин (за ход или при смене фаз): кого сняли, кого
+/// разжаловали («антидамка»), кого задержали («задержание»).
+#[derive(Clone, Default)]
+pub struct MineOutcome {
+    pub killed: Vec<(Square, Piece)>,
+    pub demoted: Vec<(Square, Piece)>,
+    pub held: Vec<(Square, Piece)>,
+}
+
+impl MineOutcome {
+    pub fn is_empty(&self) -> bool {
+        self.killed.is_empty() && self.demoted.is_empty() && self.held.is_empty()
+    }
+
+    /// Сколько фигур поймано минами (снято + разжаловано + задержано).
+    pub fn caught(&self) -> usize {
+        self.killed.len() + self.demoted.len() + self.held.len()
     }
 }
 
@@ -313,6 +415,31 @@ pub struct MoveRecord {
     pub phase: Phase,
 }
 
+/// Одна снятая фигура — для показа «срублено» и счёта камней.
+///
+/// В отличие от `MoveRecord.captured` (одна жертва на запись, только ходы),
+/// журнал снятий помнит **всех**: и обычные взятия, и фигур, снятых миной
+/// (в том числе несколько за один ход и разом при смене фаз). По нему
+/// интерфейс рисует срубленные фигуры, камешки за них и перечёркивает
+/// пойманных миной: камней они не дают.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CaptureNote {
+    /// Чья фигура снята (владелец; ему и достаются камни).
+    pub side: Side,
+    pub kind: Kind,
+    /// Была ли фигура дамкой (коронованной) на момент снятия.
+    pub damka: bool,
+    /// Камней владельцу: 1 — простая, 2 — сильная, 0 — мина или король.
+    pub stones: u8,
+    /// Снята миной (камней не дала).
+    pub mine: bool,
+    /// Сколько записей `history` было после хода, которым она снята:
+    /// показывается, когда в разборе/листании включено не меньше `ply` ходов.
+    pub ply: usize,
+    /// Клетка снятой фигуры — по ней интерфейс рисует плавное исчезновение.
+    pub sq: Square,
+}
+
 /// Состояние партии: идёт, шах, победа, ничья.
 ///
 /// `Check` — отдельное состояние, а не флаг: шах должен показываться
@@ -379,11 +506,30 @@ pub struct Game {
     pub move_anim: f32,
     /// Длительность анимации хода в секундах (настраивается в меню).
     pub move_anim_secs: f32,
+    /// Анимация жертв мин, сработавших при смене фаз: 1.0 — не идёт.
+    /// Отдельная от `move_anim`: у перехода нет хода, а прошлый ход
+    /// переигрывать нельзя.
+    pub flip_anim: f32,
+    /// С какого места `capture_log` начинаются жертвы этой вспышки.
+    pub flip_anim_from: usize,
+    /// Анимация «камни → контур зоны» после постановки, замкнувшей мину:
+    /// 0 — только что замкнули, 1 — закончена (или не идёт).
+    pub zone_anim: f32,
+    /// Клетки (ряд * 8 + файл), где только что замкнули мину: их контур
+    /// проявляется, а камни новых пар тают.
+    pub zone_anim_cells: u64,
+    /// Камни (маска по точкам, [белые, чёрные]), которые тают в этой анимации.
+    pub zone_anim_stones: [u64; 2],
     pub log: Vec<String>,
     /// Структурированная история полуходов для файла лога.
     pub history: Vec<MoveRecord>,
     /// Позиции: начальная и после каждого полухода.
     pub snapshots: Vec<Snapshot>,
+    /// Журнал снятых фигур для показа «срублено» и камней: в отличие от
+    /// `history`, помнит и всех, кого сняли миной (включая нескольких за ход
+    /// и разом при смене фаз), и сколько камней фигура дала владельцу.
+    /// Как и `history`, в сетевое состояние не входит.
+    pub capture_log: Vec<CaptureNote>,
     pub ply: u32,
     pub captured_by_white: u32,
     pub captured_by_black: u32,
@@ -438,6 +584,9 @@ pub struct Game {
     /// см. `traps.rs`. Входит в код правил (бит 41) и в настройки; по
     /// умолчанию выключено, в классических режимах не действует.
     pub go_traps: bool,
+    /// Циклер «Мина»: что мина делает с попавшейся фигурой («для всех»,
+    /// «антидамка», «задержание»). По умолчанию «для всех».
+    pub mine_mode: MineMode,
     /// Камни на внутренних 7×7 пересечениях: `[белые, чёрные]`, бит
     /// `(ряд-1)*7 + (файл-1)`. Ставятся только в шашечной фазе, в шахматной
     /// «спят» (не ставятся и не срабатывают).
@@ -538,8 +687,14 @@ impl Game {
             last_capture: None,
             move_anim: 1.0,
             move_anim_secs: MOVE_ANIM_SECS,
+            flip_anim: 1.0,
+            flip_anim_from: 0,
+            zone_anim: 1.0,
+            zone_anim_cells: 0,
+            zone_anim_stones: [0, 0],
             log: Vec::new(),
             history: Vec::new(),
+            capture_log: Vec::new(),
             snapshots: vec![Snapshot {
                 board,
                 turn: Side::White,
@@ -582,6 +737,7 @@ impl Game {
         hide_switch_hint: false,
             // «Ловушки»: расширение выключено по умолчанию.
             go_traps: false,
+            mine_mode: MineMode::All,
             go_stones: [0; 2],
             go_pool: [0; 2],
             go_caught: [0; 2],
@@ -854,6 +1010,8 @@ impl Game {
                         (1 + p.kind as u64)
                             + 8 * (p.side as u64)
                             + 16 * (p.crowned as u64)
+                            + 32 * (p.bounded as u64)
+                            + 64 * (p.held as u64)
                     }
                 };
                 mix(v);
@@ -867,9 +1025,10 @@ impl Game {
             Phase::Chess => 3,
             Phase::Checkers => 4,
         });
-        // Ловушки: позиция включает камни на доске, пул в руке и сам
-        // флаг — иначе повтор с другими камнями считался бы той же позицией.
+        // Ловушки: позиция включает камни на доске, пул в руке, режим мин и
+        // сам флаг — иначе повтор с другими камнями считался бы той же позицией.
         mix(self.go_traps as u64);
+        mix(self.mine_mode.as_u8() as u64);
         for s in self.go_stones {
             mix(s);
         }
@@ -948,8 +1107,9 @@ impl Game {
         if !self.can_place_stone() {
             return Vec::new();
         }
+        let reach = traps::passage_mask(&self.board, self.turn);
         (0..traps::VERTICES)
-            .filter(|v| traps::stone_placeable(&self.board, &self.go_stones, self.turn, *v))
+            .filter(|v| traps::stone_placeable_with_reach(&self.board, &self.go_stones, *v, reach))
             .map(|v| {
                 let sq = traps::vertex_sq(v);
                 Move {
@@ -982,17 +1142,62 @@ impl Game {
         n
     }
 
-    /// Последствия постановки камня: снимает вражеские фигуры (кроме короля),
-    /// у которых на клетке собралась мина, и убирает камни сработавших мин.
-    /// Возвращает снятые фигуры (для журнала и счётчиков).
-    pub(crate) fn fire_mines_after_stone(&mut self, by: Side) -> Vec<(Square, Piece)> {
+    /// Попадает ли фигура под мину в текущем режиме: король — только не в
+    /// режиме «для всех» (там он вне ловушек, как и раньше).
+    fn mine_can_catch(&self, p: &Piece) -> bool {
+        p.kind != Kind::King || self.mine_mode != MineMode::All
+    }
+
+    /// Применяет попадание мины к фигуре по режиму `mine_mode`: снимает,
+    /// разжаловывает (дамка → шашка, король без дамки) или задерживает.
+    /// `miner` — сторона, чья мина сработала.
+    fn apply_mine_hit(&mut self, cell: Square, p: Piece, miner: Side) -> MineHit {
+        match self.mine_mode {
+            MineMode::Detain => {
+                // Ловушка-задержание: фигура остаётся, но замирает до смены фаз.
+                let mut q = p;
+                q.held = true;
+                self.board[cell.1][cell.0] = Some(q);
+                MineHit::Held
+            }
+            MineMode::AntiDamka if p.kind == Kind::King || p.is_damka() => {
+                // «Антидамка»: дамка становится простой шашкой, король теряет
+                // дамку и ходит как обычная шашка.
+                let mut q = p;
+                if q.kind == Kind::King {
+                    q.bounded = true;
+                } else {
+                    q.crowned = false;
+                }
+                self.board[cell.1][cell.0] = Some(q);
+                MineHit::Demoted
+            }
+            _ => {
+                self.board[cell.1][cell.0] = None;
+                self.clear_fresh(p.side, cell);
+                match miner {
+                    Side::White => self.captured_by_white += 1,
+                    Side::Black => self.captured_by_black += 1,
+                }
+                self.last_capture = Some((cell, p));
+                MineHit::Killed
+            }
+        }
+    }
+
+    /// Последствия постановки камня: мина срабатывает по попавшимся вражеским
+    /// фигурам (режим `mine_mode`: снимает / разжаловывает / задерживает) и —
+    /// кроме режима «задержание» — убирает камни сработавших мин.
+    /// Возвращает, кого сняли, разжаловали и задержали (для журнала и счётчиков).
+    pub(crate) fn fire_mines_after_stone(&mut self, by: Side) -> MineOutcome {
         let enemy = by.other();
-        let mut victims: Vec<(Square, Piece)> = Vec::new();
+        let mut out = MineOutcome::default();
         let mut used: u64 = 0;
+        let detain = self.mine_mode == MineMode::Detain;
         for r in 0..8 {
             for f in 0..8 {
                 let Some(p) = self.board[r][f] else { continue };
-                if p.side != enemy || p.kind == Kind::King {
+                if p.side != enemy || !self.mine_can_catch(&p) {
                     continue;
                 }
                 // Недвинутая фигура на старте миной не ловится.
@@ -1003,85 +1208,110 @@ impl Game {
                 if pairs.is_empty() {
                     continue;
                 }
-                for pair in &pairs {
-                    used |= (1u64 << pair[0]) | (1u64 << pair[1]);
+                // Задержанная уже стоит под этой ловушкой — второй раз не считаем.
+                if p.held {
+                    continue;
                 }
-                victims.push(((f, r), p));
+                if !detain {
+                    for pair in &pairs {
+                        used |= (1u64 << pair[0]) | (1u64 << pair[1]);
+                    }
+                }
+                match self.apply_mine_hit((f, r), p, by) {
+                    MineHit::Killed => out.killed.push(((f, r), p)),
+                    MineHit::Demoted => {
+                        if let Some(q) = self.board[r][f] {
+                            out.demoted.push(((f, r), q));
+                        }
+                    }
+                    MineHit::Held => {
+                        if let Some(q) = self.board[r][f] {
+                            out.held.push(((f, r), q));
+                        }
+                    }
+                }
             }
         }
-        if victims.is_empty() {
-            return victims;
+        if !out.is_empty() {
+            let idx = traps::side_idx(by);
+            self.go_caught[idx] = self.go_caught[idx].saturating_add(out.caught() as u32);
         }
-        for (cell, p) in &victims {
-            self.board[cell.1][cell.0] = None;
-            self.clear_fresh(p.side, *cell);
-            match by {
-                Side::White => self.captured_by_white += 1,
-                Side::Black => self.captured_by_black += 1,
-            }
-            self.last_capture = Some((*cell, *p));
-        }
-        let idx = traps::side_idx(by);
-        self.go_caught[idx] = self.go_caught[idx].saturating_add(victims.len() as u32);
         self.spend_stones(by, used);
-        victims
+        out
     }
 
-    /// Мина под фигурой, вставшей (или оставшейся) на клетке: снимает её
-    /// (король неуязвим для мин) вместе с парой вражеских камней. Возвращает
-    /// снятую фигуру, если мина сработала.
-    pub(crate) fn fire_mine_on(&mut self, cell: Square) -> Option<Piece> {
+    /// Мина под фигурой, вставшей на клетке: срабатывает по режиму
+    /// `mine_mode`. В режиме «задержание» камни остаются. Пустой итог —
+    /// мина не сработала (король в режиме «для всех», свежая фигура, нет мины).
+    pub(crate) fn fire_mine_on(&mut self, cell: Square) -> MineOutcome {
+        let mut out = MineOutcome::default();
         if !self.traps_active() {
-            return None;
+            return out;
         }
-        let p = self.board[cell.1][cell.0]?;
-        if p.kind == Kind::King {
-            return None;
+        let Some(p) = self.board[cell.1][cell.0] else {
+            return out;
+        };
+        if !self.mine_can_catch(&p) {
+            return out;
         }
         // Недвинутая фигура на старте миной не ловится (мина остаётся).
-        if self.is_fresh(p.side, cell) {
-            return None;
+        if self.is_fresh(p.side, cell) || p.held {
+            return out;
         }
         let miner = p.side.other();
         let pairs = traps::mines_on(&self.go_stones, miner, cell);
         if pairs.is_empty() {
-            return None;
+            return out;
         }
-        self.board[cell.1][cell.0] = None;
-        self.clear_fresh(p.side, cell);
+        if self.mine_mode == MineMode::Detain {
+            // Ловушка-задержание: камни не расходуются, зона остаётся.
+            let mut q = p;
+            q.held = true;
+            self.board[cell.1][cell.0] = Some(q);
+            out.held.push((cell, q));
+            let idx = traps::side_idx(miner);
+            self.go_caught[idx] = self.go_caught[idx].saturating_add(1);
+            return out;
+        }
         let mut used: u64 = 0;
         for pair in &pairs {
             used |= (1u64 << pair[0]) | (1u64 << pair[1]);
         }
-        match miner {
-            Side::White => self.captured_by_white += 1,
-            Side::Black => self.captured_by_black += 1,
+        match self.apply_mine_hit(cell, p, miner) {
+            MineHit::Killed => out.killed.push((cell, p)),
+            MineHit::Demoted => {
+                if let Some(q) = self.board[cell.1][cell.0] {
+                    out.demoted.push((cell, q));
+                }
+            }
+            MineHit::Held => {}
         }
-        self.last_capture = Some((cell, p));
         let idx = traps::side_idx(miner);
         self.go_caught[idx] = self.go_caught[idx].saturating_add(1);
         self.spend_stones(miner, used);
-        Some(p)
+        out
     }
 
     /// Разом сработавшие мины на всех клетках — при входе в шашечную фазу
     /// «просыпаются» и мины, поставленные в прошлую шашечную фазу и спавшие
     /// в шахматах. Сначала находим все мины (пары могут делить камни), потом
-    /// снимаем фигуры и только затем — камни. Возвращает число снятых фигур.
-    pub(crate) fn fire_all_mines(&mut self) -> usize {
+    /// применяем попадания и только затем — камни (кроме режима «задержание»).
+    pub(crate) fn fire_all_mines(&mut self) -> MineOutcome {
+        let mut out = MineOutcome::default();
         if !self.traps_active() {
-            return 0;
+            return out;
         }
-        let mut victims: Vec<(Square, Piece, Side)> = Vec::new();
+        let detain = self.mine_mode == MineMode::Detain;
+        let mut hits: Vec<(Square, Piece, Side)> = Vec::new();
         let mut used: [u64; 2] = [0, 0];
         for r in 0..8 {
             for f in 0..8 {
                 let Some(p) = self.board[r][f] else { continue };
-                if p.kind == Kind::King {
+                if !self.mine_can_catch(&p) {
                     continue;
                 }
                 // Недвинутые фигуры на старте миной не ловятся.
-                if self.is_fresh(p.side, (f, r)) {
+                if self.is_fresh(p.side, (f, r)) || p.held {
                     continue;
                 }
                 let miner = p.side.other();
@@ -1089,32 +1319,47 @@ impl Game {
                 if pairs.is_empty() {
                     continue;
                 }
-                let idx = traps::side_idx(miner);
-                for pair in &pairs {
-                    used[idx] |= (1u64 << pair[0]) | (1u64 << pair[1]);
+                if !detain {
+                    let idx = traps::side_idx(miner);
+                    for pair in &pairs {
+                        used[idx] |= (1u64 << pair[0]) | (1u64 << pair[1]);
+                    }
                 }
-                victims.push(((f, r), p, miner));
+                hits.push(((f, r), p, miner));
             }
         }
-        if victims.is_empty() {
-            return 0;
-        }
-        for (cell, p, miner) in &victims {
-            self.board[cell.1][cell.0] = None;
-            self.clear_fresh(p.side, *cell);
-            match miner {
-                Side::White => self.captured_by_white += 1,
-                Side::Black => self.captured_by_black += 1,
+        for (cell, p, miner) in hits {
+            match self.apply_mine_hit(cell, p, miner) {
+                MineHit::Killed => out.killed.push((cell, p)),
+                MineHit::Demoted => {
+                    if let Some(q) = self.board[cell.1][cell.0] {
+                        out.demoted.push((cell, q));
+                    }
+                }
+                MineHit::Held => {
+                    if let Some(q) = self.board[cell.1][cell.0] {
+                        out.held.push((cell, q));
+                    }
+                }
             }
-            let idx = traps::side_idx(*miner);
+        }
+        // Все пойманные (снятые, разжалованные, задержанные) — «поймано минами».
+        for (_, p) in out
+            .killed
+            .iter()
+            .chain(out.demoted.iter())
+            .chain(out.held.iter())
+        {
+            let idx = traps::side_idx(p.side.other());
             self.go_caught[idx] = self.go_caught[idx].saturating_add(1);
-            self.last_capture = Some((*cell, *p));
         }
-        for idx in 0..2 {
-            let miner = if idx == 0 { Side::White } else { Side::Black };
-            self.spend_stones(miner, used[idx]);
+        if !detain {
+            for idx in 0..2 {
+                let miner = if idx == 0 { Side::White } else { Side::Black };
+                self.spend_stones(miner, used[idx]);
+            }
         }
-        victims.len()
+        out
     }
 
     /// Постановка камня: ход без движения фигуры. `sq` — пересечение (i, j)
@@ -1131,29 +1376,78 @@ impl Game {
             return false;
         }
         let idx = traps::side_idx(me);
+        let stones_before = self.go_stones;
         self.go_pool[idx] -= 1;
         self.go_stones[idx] |= 1u64 << v;
         self.move_anim = 0.0;
+        self.flip_anim = 1.0;
         self.last_capture = None;
         self.last_move = Some((sq, sq));
         self.selected = None;
         self.legal.clear();
-        let killed = self.fire_mines_after_stone(me);
+        let outcome = self.fire_mines_after_stone(me);
+        // Мина камней не даёт — и всем снятым за этот ход, даже если их
+        // несколько. В `history` попадает только первый (как и раньше).
+        for (cell, p) in &outcome.killed {
+            self.capture_log.push(CaptureNote {
+                side: p.side,
+                kind: p.kind,
+                damka: p.is_damka(),
+                stones: 0,
+                mine: true,
+                ply: self.history.len() + 1,
+                sq: *cell,
+            });
+        }
+        // Мины, которые только что замкнулись: их камни медленно тают, а на
+        // клетках проявляются контуры зон (`zone_anim`). В «для всех» и
+        // «антидамке» сработавшая мина камней не оставляет — зоны нет; в
+        // «задержании» камни остаются, и зона остаётся.
+        let mut new_zones: u64 = 0;
+        let mut new_stones: [u64; 2] = [0, 0];
+        for (f, r) in traps::vertex_cells(v) {
+            if !traps::mines_on(&stones_before, me, (f, r)).is_empty() {
+                continue; // такая мина уже была до этого камня
+            }
+            let pairs = traps::mines_on(&self.go_stones, me, (f, r));
+            if pairs.is_empty() {
+                continue; // мина сработала и камни ушли вместе с жертвой
+            }
+            new_zones |= 1u64 << (r * 8 + f);
+            for pair in pairs {
+                new_stones[idx] |= (1u64 << pair[0]) | (1u64 << pair[1]);
+            }
+        }
+        if new_zones != 0 {
+            self.zone_anim = 0.0;
+            self.zone_anim_cells = new_zones;
+            self.zone_anim_stones = new_stones;
+        }
         let mut captured_info: Option<(Side, Kind)> = None;
-        if let Some((_, p)) = killed.first() {
+        if let Some((_, p)) = outcome.killed.first() {
             captured_info = Some((p.side, p.kind));
         }
-        // Журнал: «камень d4» и кого сняла мина. Таблица лога собирается
+        // Журнал: «камень d4» и что сделала мина. Таблица лога собирается
         // из истории (`from == to` — строка «камень»).
         let mut text = format!("камень {}", sq_name(sq));
-        if let Some((_, p)) = killed.first() {
+        if let Some((_, p)) = outcome.killed.first() {
             text.push_str(&format!(
                 " (мина: {})",
                 crate::logging::kind_name(p.kind, self.phase, p.is_damka())
             ));
-            if killed.len() > 1 {
-                text.push_str(&format!(" и ещё {}", killed.len() - 1));
+            if outcome.killed.len() > 1 {
+                text.push_str(&format!(" и ещё {}", outcome.killed.len() - 1));
             }
+        }
+        for (_, p) in &outcome.demoted {
+            if p.kind == Kind::King {
+                text.push_str(" (мина: король без дамки)");
+            } else {
+                text.push_str(" (мина: дамка → шашка)");
+            }
+        }
+        for _ in &outcome.held {
+            text.push_str(" (мина: задержана)");
         }
         self.pending = text;
         self.note_kings_only_ply(captured_info.is_some());
@@ -1415,7 +1709,7 @@ impl Game {
         (x % 10_000) as f32 / 10_000.0
     }
 
-    /// Случайная длительность следующей фазы: 10..auto_max секунд,
+    /// Случайная длительность следующей фазы: 20..auto_max секунд,
     /// причём не совпадает с предыдущей, если диапазон это позволяет.
     pub fn random_phase_len(&mut self) -> f32 {
         let max = self.auto_max.clamp(MIN_AUTO_SECS, MAX_PHASE);
@@ -1561,6 +1855,12 @@ impl Game {
     pub fn trim_for_search(&mut self) {
         self.log.clear();
         self.snapshots.clear();
+        self.capture_log.clear();
+        self.flip_anim = 1.0;
+        self.flip_anim_from = 0;
+        self.zone_anim = 1.0;
+        self.zone_anim_cells = 0;
+        self.zone_anim_stones = [0, 0];
         self.pending.clear();
     }
 
@@ -1947,6 +2247,7 @@ impl Game {
             }
         }
         self.move_anim = 0.0;
+        self.flip_anim = 1.0;
         self.last_capture = None;
         let from = mv.from;
         let to = mv.to;
@@ -1959,6 +2260,19 @@ impl Game {
         // Фигура ушла со стартовой клетки — мина её теперь ловит.
         self.clear_fresh(piece.side, from);
 
+        // «Задержание»: мина защищает свои фигуры. Если враг рубит фигуру,
+        // стоявшую на её собственной мине, бьющий сам задержится на клетке
+        // приземления (held ставится ниже, после взятия и срабатывания мин).
+        let mine_protected_victim = match mv.captured {
+            Some(cap) => {
+                self.mine_mode == MineMode::Detain
+                    && self.traps_active()
+                    && self.board[cap.1][cap.0]
+                        .map(|v| !traps::mines_on(&self.go_stones, v.side, cap).is_empty())
+                        .unwrap_or(false)
+            }
+            None => false,
+        };
         if let Some(cap) = mv.captured {
             if let Some(victim) = self.board[cap.1][cap.0].take() {
                 self.clear_fresh(victim.side, cap);
@@ -1972,31 +2286,70 @@ impl Game {
                 // «Ловушки»: срубленная фигура возвращается владельцу
                 // камнями (пешка/шашка — 1, сильная — 2). Это обычное взятие;
                 // фигура, снятая миной, камней не даёт — см. `fire_mine_on`.
-                if self.traps_enabled() {
+                let stones = if self.traps_enabled() {
                     let idx = traps::side_idx(victim.side);
-                    self.go_pool[idx] =
-                        self.go_pool[idx].saturating_add(traps::stone_value(&victim));
-                }
+                    let v = traps::stone_value(&victim);
+                    self.go_pool[idx] = self.go_pool[idx].saturating_add(v);
+                    v
+                } else {
+                    0
+                };
+                self.capture_log.push(CaptureNote {
+                    side: victim.side,
+                    kind: victim.kind,
+                    damka: victim.is_damka(),
+                    stones,
+                    mine: false,
+                    ply: self.history.len() + 1,
+                    sq: cap,
+                });
                 captured_info = Some((victim.side, victim.kind));
                 self.last_capture = Some((cap, victim));
             }
         }
 
         self.board[to.1][to.0] = Some(piece);
-        // «Ловушки»: фигура, вставшая на мину, гибнет вместе с камнями
-        // (король — исключение: он ходит по своим правилам). Только в
-        // шашечной фазе; в шахматной камни «спят».
+        // «Ловушки»: фигура, вставшая на мину, по режиму `mine_mode` гибнет,
+        // разжаловывается или задерживается (король в режиме «для всех» —
+        // исключение). Только в шашечной фазе; в шахматной камни «спят».
+        let mut mine_hit = MineOutcome::default();
         let mover_died = if self.royal_captured.is_none() && self.traps_active() {
-            let died = self.fire_mine_on(to).is_some();
-            if died && captured_info.is_none() {
-                // В истории полухода — погибшая фигура: по `captured.is_some()`
-                // считаются ничьи «без взятий», и мина — это взятие.
-                captured_info = Some((piece.side, orig_kind));
+            mine_hit = self.fire_mine_on(to);
+            if let Some((_, victim)) = mine_hit.killed.first().copied() {
+                // Мина камней не даёт: фигура сгорела вместе с камнями.
+                self.capture_log.push(CaptureNote {
+                    side: victim.side,
+                    kind: victim.kind,
+                    damka: victim.is_damka(),
+                    stones: 0,
+                    mine: true,
+                    ply: self.history.len() + 1,
+                    sq: to,
+                });
+                if captured_info.is_none() {
+                    // В истории полухода — погибшая фигура: по `captured.is_some()`
+                    // считаются ничьи «без взятий», и мина — это взятие.
+                    captured_info = Some((piece.side, orig_kind));
+                }
             }
-            died
+            !mine_hit.killed.is_empty()
         } else {
             false
         };
+        // «Задержание»: враг, срубивший фигуру на её собственной мине, сам
+        // задерживается на клетке приземления. `held` обрывает серию:
+        // `checker_captures_from` задержанную фигуру уже не видит.
+        if mine_protected_victim && !mover_died && mine_hit.held.is_empty() {
+            if let Some(mut q) = self.board[to.1][to.0] {
+                if !q.held {
+                    q.held = true;
+                    self.board[to.1][to.0] = Some(q);
+                    mine_hit.held.push((to, q));
+                    let idx = traps::side_idx(q.side.other());
+                    self.go_caught[idx] = self.go_caught[idx].saturating_add(1);
+                }
+            }
+        }
         // Серия взятий — один ход: подсветка показывает, откуда фигура вышла
         // в начале серии, и куда встала в итоге (как последний ход на chess.com).
         // Продолжение серии узнаём по `chain` (на входе в `apply` он уже стоит).
@@ -2053,6 +2406,17 @@ impl Game {
             self.pending = s;
         }
 
+        // «Ловушки»: пометка в журнале о том, что мина сделала с фигурой.
+        for (_, p) in &mine_hit.demoted {
+            if p.kind == Kind::King {
+                self.pending.push_str(" (мина: король без дамки)");
+            } else {
+                self.pending.push_str(" (мина: дамка → шашка)");
+            }
+        }
+        if !mine_hit.held.is_empty() {
+            self.pending.push_str(" (мина: задержана)");
+        }
         if mover_died {
             // Фигура погибла на мине: ни превращения, ни серии — ход окончен,
             // очередь переходит сопернику (как после обычного хода).
@@ -2230,6 +2594,17 @@ impl Game {
         if self.move_anim < 1.0 {
             self.move_anim =
                 (self.move_anim + dt / self.move_anim_secs.max(0.03)).min(1.0);
+        }
+        if self.flip_anim < 1.0 {
+            self.flip_anim =
+                (self.flip_anim + dt / self.move_anim_secs.max(0.03)).min(1.0);
+        }
+        if self.zone_anim < 1.0 {
+            self.zone_anim = (self.zone_anim + dt / ZONE_MORPH_SECS).min(1.0);
+            if self.zone_anim >= 1.0 {
+                self.zone_anim_cells = 0;
+                self.zone_anim_stones = [0, 0];
+            }
         }
         if let Some((_, t)) = self.crowned_flash {
             let t = t - dt * 1.6;
@@ -2512,6 +2887,20 @@ impl Game {
         }
     }
 
+    /// «Ловушки»: отпускает задержанных миной фигур (при переходе в шахматы).
+    pub(crate) fn release_held(&mut self) {
+        for r in 0..8 {
+            for f in 0..8 {
+                if let Some(mut p) = self.board[r][f] {
+                    if p.held {
+                        p.held = false;
+                        self.board[r][f] = Some(p);
+                    }
+                }
+            }
+        }
+    }
+
     /// Меняет природу фигур: шахматы ↔ шашки.
     ///
     /// Сбрасывается всё временное: выбор, серия взятий, ожидание превращения,
@@ -2525,6 +2914,11 @@ impl Game {
             return;
         }
         self.phase = self.phase.other();
+        // «Ловушки»: задержанные фигуры свободны, как только шашки сменяются
+        // шахматами, — задержание длится весь период сумерек (шашечную фазу).
+        if self.phase == Phase::Chess {
+            self.release_held();
+        }
         self.twilight_hold_secs = 0.0;
         self.refresh_phase_timer();
         self.trans = 0.0;
@@ -2580,12 +2974,46 @@ impl Game {
         // «Ловушки»: при входе в шашечную фазу мины «просыпаются» — в том
         // числе поставленные в прошлую шашечную фазу и спавшие в шахматах.
         if self.phase == Phase::Checkers && self.traps_active() {
-            let n = self.fire_all_mines();
+            let outcome = self.fire_all_mines();
+            let n = outcome.killed.len();
+            for (cell, p) in &outcome.killed {
+                // Мины при смене фаз: камней пойманные не дают. `ply` — без
+                // новой записи истории (переход — не ход), на текущей длине.
+                self.capture_log.push(CaptureNote {
+                    side: p.side,
+                    kind: p.kind,
+                    damka: p.is_damka(),
+                    stones: 0,
+                    mine: true,
+                    ply: self.history.len(),
+                    sq: *cell,
+                });
+            }
             if n > 0 {
-                self.log.push(crate::i18n::logf(
-                    "— ловушки: мины сработали, снято фигур: {n}",
-                    &[("n", &n.to_string())],
-                ));
+                // Жертвы мин тают отдельной анимацией `flip_anim` (переход —
+                // не ход, `move_anim` прошлого хода не трогаем); запоминаем,
+                // с какого места `capture_log` начинаются эти жертвы.
+                self.flip_anim_from = self.capture_log.len() - n;
+                self.flip_anim = 0.0;
+            }
+            let d = outcome.demoted.len();
+            let h = outcome.held.len();
+            if n > 0 || d > 0 || h > 0 {
+                if d == 0 && h == 0 {
+                    self.log.push(crate::i18n::logf(
+                        "— ловушки: мины сработали, снято фигур: {n}",
+                        &[("n", &n.to_string())],
+                    ));
+                } else {
+                    self.log.push(crate::i18n::logf(
+                        "— ловушки: мины сработали: снято {n}, разжаловано {d}, задержано {h}",
+                        &[
+                            ("n", &n.to_string()),
+                            ("d", &d.to_string()),
+                            ("h", &h.to_string()),
+                        ],
+                    ));
+                }
                 if self.log.len() > 240 {
                     self.log.remove(0);
                 }
@@ -2810,8 +3238,29 @@ impl Game {
         // состояния читаются как «никто не отмечен» — мины ведут себя как раньше.
         b.extend_from_slice(&self.go_fresh[0].to_le_bytes());
         b.extend_from_slice(&self.go_fresh[1].to_le_bytes());
-        // Добавлено в 0.25.1: «фазу заканчивает начинающий». Хвост
-        // необязателен: без него правило выключено.
+        // После 0.25.1: режим мин («для всех» / «антидамка» / «задержание»)
+        // и флаги фигур — маски клеток (король без дамки, задержанные).
+        // Хвост необязателен: старые состояния читаются как «для всех».
+        b.push(self.mine_mode.as_u8());
+        let mut bounded_mask: u64 = 0;
+        let mut held_mask: u64 = 0;
+        for r in 0..8 {
+            for f in 0..8 {
+                if let Some(p) = self.board[r][f] {
+                    let bit = 1u64 << (r * 8 + f);
+                    if p.bounded {
+                        bounded_mask |= bit;
+                    }
+                    if p.held {
+                        held_mask |= bit;
+                    }
+                }
+            }
+        }
+        b.extend_from_slice(&bounded_mask.to_le_bytes());
+        b.extend_from_slice(&held_mask.to_le_bytes());
+        // Далее: «фазу заканчивает начинающий». Хвост необязателен: без него
+        // правило выключено (старые состояния читаются как выключенное).
         b.push(self.starter_ends as u8);
         b
     }
@@ -2841,6 +3290,7 @@ impl Game {
         self.go_spent = st.go_spent;
         self.go_fresh = st.go_fresh;
         self.starter_ends = st.starter_ends;
+        self.mine_mode = st.mine_mode;
         self.turn = st.turn;
         self.board = st.board;
         self.twilight_by_moves = st.twilight_by_moves;
@@ -2877,6 +3327,15 @@ impl Game {
         self.selected = None;
         self.legal.clear();
         self.pending.clear();
+        // Журнал снятий — локальная история (в сеть не входит): после
+        // синхронизации начинаем заново; срубленные до неё, как и раньше,
+        // достраиваются по `history`.
+        self.capture_log.clear();
+        self.flip_anim = 1.0;
+        self.flip_anim_from = 0;
+        self.zone_anim = 1.0;
+        self.zone_anim_cells = 0;
+        self.zone_anim_stones = [0, 0];
         self.anim = 0.0;
         self.move_anim = 1.0;
         self.crowned_flash = None;
@@ -3166,10 +3625,14 @@ impl Game {
             Some(p) if p.side == self.turn => p,
             _ => return Vec::new(),
         };
+        // Задержанная миной фигура до смены фаз не ходит и не бьёт.
+        if p.held {
+            return Vec::new();
+        }
         let (f, r) = (sq.0 as i32, sq.1 as i32);
         let mut out = Vec::new();
-        // Король в шашках — сильная фигура: бьёт как дамка.
-        if p.is_damka() || p.kind == Kind::King {
+        // Король в шашках — сильная фигура: бьёт как дамка (если не разжалован).
+        if p.flies() {
             for (dx, dy) in DIAG {
                 let (mut x, mut y) = (f + dx, r + dy);
                 while self.inb(x, y) && self.empty_i(x, y) {
@@ -3293,10 +3756,14 @@ impl Game {
             Some(p) if p.side == self.turn => p,
             _ => return Vec::new(),
         };
+        // Задержанная миной фигура до смены фаз не ходит.
+        if p.held {
+            return Vec::new();
+        }
         let (f, r) = (sq.0 as i32, sq.1 as i32);
         let mut out = Vec::new();
-        // Король в шашках ходит как дамка — у него есть мобильность и защита.
-        if p.is_damka() || p.kind == Kind::King {
+        // Король в шашках ходит как дамка — пока не разжалован миной.
+        if p.flies() {
             for (dx, dy) in DIAG {
                 let (mut x, mut y) = (f + dx, r + dy);
                 while self.inb(x, y) && self.empty_i(x, y) {
@@ -3734,7 +4201,7 @@ pub(crate) fn can_capture_at(
         return false;
     }
     let (sx, sy) = (df.signum(), dr.signum());
-    let flyer = p.is_damka() || p.kind == Kind::King;
+    let flyer = p.flies();
     // «Бить только вперёд»: простая шашка назад не бьёт.
     if forward_only && !flyer && sy != p.side.forward() {
         return false;
@@ -3818,9 +4285,13 @@ fn captures_on(b: &Board, sq: Square, policy: &ChainPolicy) -> Vec<Move> {
     let Some(p) = board_at(b, sq) else {
         return Vec::new();
     };
+    // Задержанная фигура не бьёт — и серии у неё нет.
+    if p.held {
+        return Vec::new();
+    }
     let (f, r) = (sq.0 as i32, sq.1 as i32);
     let mut out = Vec::new();
-    if p.is_damka() || p.kind == Kind::King {
+    if p.flies() {
         for (dx, dy) in DIAG {
             let (mut x, mut y) = (f + dx, r + dy);
             while inb_b(x, y) && empty_b(b, x, y) {
@@ -4004,6 +4475,9 @@ struct GameStateData {
     go_spent: [u32; 2],
     /// Недвинутые фигуры на стартовых клетках (0.25.1, после счётчиков).
     go_fresh: [u64; 2],
+    /// Режим мин (после 0.25.1); без хвоста — «для всех».
+    mine_mode: MineMode,
+    /// «Фазу заканчивает начинающий» (хвост после масок); без байта — выкл.
     starter_ends: bool,
 }
 
@@ -4117,7 +4591,7 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
                 _ => return None,
             };
             let crowned = rd_u8(d, &mut i)? != 0;
-            board[r][f] = Some(Piece { side, kind, crowned });
+            board[r][f] = Some(Piece { side, kind, crowned, bounded: false, held: false });
         }
     }
     let opt_sq = |d: &[u8], i: &mut usize| -> Option<Option<Square>> {
@@ -4181,7 +4655,25 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
     let go_caught = [rd32(tail + 19), rd32(tail + 23)];
     let go_spent = [rd32(tail + 27), rd32(tail + 31)];
     let go_fresh = [rd(tail + 35).unwrap_or(0), rd(tail + 43).unwrap_or(0)];
-    let starter_ends = d.get(tail + 51).map(|b| *b != 0).unwrap_or(false);
+    // После 0.25.1: режим мин и маски флагов фигур; без хвоста — «для всех».
+    let mine_mode = d
+        .get(tail + 51)
+        .and_then(|b| MineMode::from_u8(*b))
+        .unwrap_or(MineMode::All);
+    let bounded_mask = rd(tail + 52).unwrap_or(0);
+    let held_mask = rd(tail + 60).unwrap_or(0);
+    if bounded_mask != 0 || held_mask != 0 {
+        for r in 0..8 {
+            for f in 0..8 {
+                if let Some(p) = board[r][f].as_mut() {
+                    let bit = 1u64 << (r * 8 + f);
+                    p.bounded = bounded_mask & bit != 0;
+                    p.held = held_mask & bit != 0;
+                }
+            }
+        }
+    }
+    let starter_ends = d.get(tail + 68).map(|b| *b != 0).unwrap_or(false);
     Some(GameStateData {
         phase,
         nature,
@@ -4197,6 +4689,7 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         go_caught,
         go_spent,
         go_fresh,
+        mine_mode,
         starter_ends,
         turn,
         twilight_by_moves: flags[0] != 0,
@@ -4929,8 +5422,8 @@ mod tests {
         );
         // Повреждённые данные отклоняются. Хвост «Ловушек» необязателен
         // (старые сборки его не присылают), поэтому отрезаем больше — до
-        // обязательной части состояния.
-        assert!(!back.import_state(&data[..data.len() - 80]));
+        // обязательной части состояния (хвост: 51 байт ловушек + 17 новых).
+        assert!(!back.import_state(&data[..data.len() - 140]));
         assert!(!back.import_state(b"XXXX"));
     }
 
@@ -5513,14 +6006,10 @@ mod tests {
         // Углы только d4: (4,3) и (3,4) — вокруг по одной фигуре → можно.
         assert!(stones.contains(&(4, 3)), "угол d4 (4,3) — можно");
         assert!(stones.contains(&(3, 4)), "угол d4 (3,4) — можно");
-        // Пустое место — камни ставятся заранее, где угодно, кроме
-        // стартового поля противника (у чёрных это ряды 7–8: точки с j ≥ 6).
+        // Пустое место — камни ставятся заранее, если к точке есть открытый
+        // проход от своего края (здесь доска почти пустая — проход везде).
         assert!(stones.contains(&(2, 5)), "пустое пересечение в шашечной зоне — можно заранее");
         assert!(stones.contains(&(6, 2)), "пустое пересечение — можно заранее");
-        assert!(!stones.contains(&(1, 7)), "стартовое поле чёрных (j=7) — нельзя");
-        assert!(!stones.contains(&(4, 6)), "стартовое поле чёрных (j=6) — нельзя");
-        assert!(!stones.contains(&(3, 6)), "стартовое поле чёрных (j=6) — нельзя");
-        // Своё стартовое поле не запрещено правилом, но там пока толпа.
         // Постановка в «толпе» отклоняется и пул не тратится.
         g.apply(Move { from: (4, 4), to: (4, 4), captured: None });
         assert_eq!(g.go_stones[0].count_ones(), 0, "камень в толпу не встал");
@@ -5536,36 +6025,387 @@ mod tests {
         assert_eq!(g.go_caught, [1, 0]);
     }
 
-    /// Стартовое поле противника защищено: белые не ставят камни в рядах
-    /// 7–8 (j ≥ 6), чёрные — в рядах 1–2 (j ≤ 2); на своём поле и в
-    /// шашечной зоне — можно (если не толпа).
+    /// Замкнутая мина без жертвы запускает «камни → контур зоны»: клетка
+    /// запоминается, камни пары — в `zone_anim_stones`, а по `tick` анимация
+    /// доходит до конца и обнуляется. Мина, сработавшая сразу, зоны не оставляет.
     #[test]
-    fn go_stones_not_on_opponent_start_field() {
-        let mut w = traps_game(); // ход белых
-        w.go_pool = [1, 0];
-        let ws: Vec<(usize, usize)> = w
+    fn stone_mine_completion_starts_zone_morph() {
+        let mut g = traps_game();
+        g.go_pool = [2, 0];
+        g.apply(stone_move(&g, 4, 3));
+        assert_eq!(
+            (g.zone_anim, g.zone_anim_cells),
+            (1.0, 0),
+            "полумина — ещё не зона"
+        );
+        g.turn = Side::White;
+        g.apply(stone_move(&g, 3, 4));
+        let cell_bit = 1u64 << (3 * 8 + 3); // d4
+        assert_eq!(g.zone_anim, 0.0, "замкнутая мина запускает анимацию");
+        assert_eq!(g.zone_anim_cells, cell_bit, "зона — клетка d4");
+        let pair = (1u64 << trap_v(4, 3)) | (1u64 << trap_v(3, 4));
+        assert_eq!(g.zone_anim_stones, [pair, 0], "тают камни новой пары");
+        assert!(
+            !traps::mines_on(&g.go_stones, Side::White, (3, 3)).is_empty(),
+            "мина на d4 осталась в логике"
+        );
+        for _ in 0..3 {
+            g.tick(0.1);
+        }
+        assert!(
+            g.zone_anim > 0.0 && g.zone_anim < 1.0,
+            "анимация идёт: {}",
+            g.zone_anim
+        );
+        for _ in 0..20 {
+            g.tick(0.1);
+        }
+        assert_eq!(g.zone_anim, 1.0, "анимация дошла до конца");
+        assert_eq!(
+            (g.zone_anim_cells, g.zone_anim_stones),
+            (0, [0, 0]),
+            "состояние анимации очищено"
+        );
+
+        // Мина с жертвой (чёрная пешка на d4): камни ушли вместе с фигурой —
+        // зоны не остаётся, анимация не запускается.
+        let mut h = traps_game();
+        h.go_pool = [2, 0];
+        h.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4
+        h.apply(stone_move(&h, 4, 3));
+        h.turn = Side::White;
+        h.apply(stone_move(&h, 3, 4));
+        assert!(h.board[3][3].is_none(), "жертва снята");
+        assert_eq!(
+            (h.zone_anim, h.zone_anim_cells),
+            (1.0, 0),
+            "сработавшая мина зоны не оставляет"
+        );
+    }
+
+    /// «Антидамка»: дамка под миной не гибнет, а становится простой шашкой;
+    /// простая шашка по-прежнему гибнет; камни мины истрачены, зона деактивирована.
+    #[test]
+    fn mine_mode_anti_damka_demotes_damka_not_kills() {
+        let mut g = traps_game();
+        g.mine_mode = MineMode::AntiDamka;
+        g.go_pool = [2, 0];
+        let mut d = Piece::new(Side::Black, Kind::Pawn);
+        d.crowned = true;
+        g.board[3][3] = Some(d); // d4 — чёрная дамка
+        g.apply(stone_move(&g, 4, 3));
+        g.turn = Side::White;
+        g.apply(stone_move(&g, 3, 4));
+        let p = g.board[3][3].expect("дамка осталась на d4");
+        assert!(!p.crowned, "дамка стала простой шашкой");
+        assert_eq!(g.go_caught, [1, 0], "поймана миной");
+        assert_eq!(g.captured_by_white, 0, "не снята — счёт взятий прежний");
+        assert!(g.capture_log.is_empty(), "не снята — в журнал снятий не попала");
+        assert_eq!(g.go_spent, [2, 0], "камни мины истрачены");
+        assert_eq!(g.go_stones[0], 0, "зона деактивирована");
+        assert_eq!(g.zone_anim, 1.0, "зоны-контура нет — мина сработала");
+
+        // Простая шашка в том же режиме гибнет.
+        let mut h = traps_game();
+        h.mine_mode = MineMode::AntiDamka;
+        h.go_pool = [2, 0];
+        h.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn));
+        h.apply(stone_move(&h, 4, 3));
+        h.turn = Side::White;
+        h.apply(stone_move(&h, 3, 4));
+        assert!(h.board[3][3].is_none(), "простая шашка гибнет");
+        assert_eq!(h.go_caught, [1, 0]);
+        assert_eq!(h.capture_log.len(), 1, "снятая — в журнале");
+        assert!(h.capture_log[0].mine);
+    }
+
+    /// «Антидамка»: король под миной не гибнет, а теряет дамку (bounded).
+    /// В режиме «для всех» король по-прежнему вне ловушек.
+    #[test]
+    fn mine_mode_anti_damka_king_loses_damka_but_survives() {
+        let mut g = traps_game();
+        g.mine_mode = MineMode::AntiDamka;
+        g.go_pool = [2, 0];
+        g.board[3][3] = Some(Piece::new(Side::Black, Kind::King)); // d4
+        g.apply(stone_move(&g, 4, 3));
+        g.turn = Side::White;
+        g.apply(stone_move(&g, 3, 4));
+        let p = g.board[3][3].expect("король остался");
+        assert_eq!(p.kind, Kind::King);
+        assert!(p.bounded, "король потерял дамку");
+        assert_eq!(g.go_caught, [1, 0]);
+        assert!(g.capture_log.is_empty(), "король не снят");
+        assert_eq!(g.go_spent, [2, 0], "камни мины истрачены");
+
+        // «Для всех»: король вне ловушек — мина под ним не срабатывает.
+        let mut h = traps_game();
+        h.go_pool = [2, 0];
+        h.board[3][3] = Some(Piece::new(Side::Black, Kind::King));
+        h.apply(stone_move(&h, 4, 3));
+        h.turn = Side::White;
+        h.apply(stone_move(&h, 3, 4));
+        let k = h.board[3][3].expect("король на месте");
+        assert!(!k.bounded, "в «для всех» король вне ловушек");
+        assert_eq!(h.go_caught, [0, 0], "никого не поймали");
+        assert_eq!(h.go_stones[0].count_ones(), 2, "камни остались — зона ждёт");
+    }
+
+    /// Разжалованный король (bounded) в шашках ходит и бьёт как простая шашка,
+    /// а обычный король — летит как дамка.
+    #[test]
+    fn bounded_king_moves_and_captures_like_simple_checker() {
+        let mut g = traps_game();
+        g.board = [[None; 8]; 8];
+        g.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+        g.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
+        let mut k = Piece::new(Side::White, Kind::King);
+        k.bounded = true;
+        g.board[3][3] = Some(k); // d4
+        g.turn = Side::White;
+        let quiet: Vec<(usize, usize)> = g
             .all_moves()
             .into_iter()
-            .filter(|m| m.from == m.to)
-            .map(|m| m.from)
+            .filter(|m| m.from == (3, 3) && m.captured.is_none())
+            .map(|m| m.to)
             .collect();
-        assert!(ws.iter().all(|m| m.1 <= 5), "белые не ставят на поле чёрных: {ws:?}");
-        assert!(ws.contains(&(3, 5)), "ряд 6 (j=5) ещё можно");
-        assert!(!ws.contains(&(3, 6)), "ряд 7 (j=6) — уже поле чёрных");
-        // Чёрные: поле белых — j ≤ 2, туда нельзя; j ≥ 3 — можно.
+        assert_eq!(quiet.len(), 4, "только соседние клетки: {quiet:?}");
+        for d in [(2, 2), (4, 2), (2, 4), (4, 4)] {
+            assert!(quiet.contains(&d), "тихий ход на {d:?}");
+        }
+
+        // Обычный король (не разжалован) летит как дамка.
+        let mut f = traps_game();
+        f.board = [[None; 8]; 8];
+        f.board[3][3] = Some(Piece::new(Side::White, Kind::King));
+        f.board[7][7] = Some(Piece::new(Side::Black, Kind::King));
+        f.turn = Side::White;
+        let n = f
+            .all_moves()
+            .into_iter()
+            .filter(|m| m.from == (3, 3))
+            .count();
+        assert!(n > 4, "обычный король летит по диагонали: {n} ходов");
+
+        // Бьёт разжалованный король как простая шашка: прыжок через соседнюю
+        // фигуру ровно на клетку за ней (а не на любое расстояние).
+        let mut c = traps_game();
+        c.board = [[None; 8]; 8];
+        c.board[0][0] = Some(Piece::new(Side::White, Kind::King));
+        c.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
+        let mut ck = Piece::new(Side::White, Kind::King);
+        ck.bounded = true;
+        c.board[3][3] = Some(ck); // d4
+        c.board[4][4] = Some(Piece::new(Side::Black, Kind::Pawn)); // e5
+        c.turn = Side::White;
+        let caps: Vec<Move> = c
+            .all_moves()
+            .into_iter()
+            .filter(|m| m.from == (3, 3) && m.captured.is_some())
+            .collect();
+        assert!(
+            caps.iter().any(|m| m.to == (5, 5) && m.captured == Some((4, 4))),
+            "прыжок через e5 на f6: {caps:?}"
+        );
+        assert!(
+            !caps.iter().any(|m| m.to == (6, 6)),
+            "дальше одной клетки не летит: {caps:?}"
+        );
+    }
+
+    /// «Задержание»: камни остаются (зона не расходуется), вражеская фигура
+    /// замирает на мине до смены фаз; ловит всякого, кто попадёт на зону.
+    #[test]
+    fn mine_mode_detain_freezes_piece_and_keeps_stones() {
+        let mut g = traps_game();
+        g.mine_mode = MineMode::Detain;
+        g.go_pool = [2, 0];
+        g.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4
+        g.apply(stone_move(&g, 4, 3));
+        g.turn = Side::White;
+        g.apply(stone_move(&g, 3, 4));
+        let p = g.board[3][3].expect("задержанная фигура осталась");
+        assert!(p.held, "фигура задержана");
+        assert_eq!(g.go_caught, [1, 0], "поймана миной");
+        assert_eq!(g.go_spent, [0, 0], "камни не истрачены");
+        assert_eq!(g.go_stones[0].count_ones(), 2, "зона осталась на доске");
+        assert!(g.capture_log.is_empty(), "никто не снят");
+        assert_eq!(g.zone_anim, 0.0, "новую зону показываем анимацией");
+
+        // Задержанная фигура не ходит.
+        g.turn = Side::Black;
+        assert!(
+            g.all_moves().iter().all(|m| m.from != (3, 3)),
+            "задержанная фигура не ходит"
+        );
+
+        // «Всякий раз»: как только клетка освободилась, следующий враг,
+        // вставший на зону, тоже задерживается — камни всё ещё там.
+        g.board[3][3] = None;
+        g.board[4][2] = Some(Piece::new(Side::Black, Kind::Pawn)); // c5
+        g.turn = Side::Black;
+        let mv = g
+            .all_moves()
+            .into_iter()
+            .find(|m| m.from == (2, 4) && m.to == (3, 3) && m.captured.is_none())
+            .expect("ход c5-d4 на заминированную клетку");
+        g.apply(mv);
+        assert!(g.board[3][3].unwrap().held, "вторая фигура тоже задержана");
+        assert_eq!(g.go_caught, [2, 0], "поймано минами: 2");
+        assert_eq!(g.go_stones[0].count_ones(), 2, "зона по-прежнему на доске");
+
+        // Смена фаз (шашки → шахматы) освобождает задержанную.
+        g.phase = Phase::Checkers;
+        g.flip_phase();
+        assert_eq!(g.phase, Phase::Chess);
+        assert!(!g.board[3][3].unwrap().held, "освобождена при переходе в шахматы");
+
+        // Вернулись в шашки — мина снова «просыпается» и держит фигуру на зоне.
+        g.flip_phase();
+        assert_eq!(g.phase, Phase::Checkers);
+        assert!(g.board[3][3].unwrap().held, "снова задержана: зона всё ещё там");
+        assert_eq!(g.go_stones[0].count_ones(), 2, "камни остались");
+    }
+
+    /// «Задержание»: мина защищает свои фигуры от сруба — враг, срубивший
+    /// фигуру, стоявшую на своей мине, сам задерживается на клетке
+    /// приземления, и серия взятий обрывается. В других режимах защиты нет.
+    #[test]
+    fn mine_mode_detain_protects_piece_on_own_mine_from_capture() {
+        let setup = |mode: MineMode| -> Game {
+            let mut g = traps_game();
+            g.mine_mode = mode;
+            // Белая мина на d4: камни (4,3) и (3,4).
+            g.go_stones[0] = (1u64 << trap_v(4, 3)) | (1u64 << trap_v(3, 4));
+            g.board[3][3] = Some(Piece::new(Side::White, Kind::Pawn)); // d4 — своя мина
+            g.board[4][2] = Some(Piece::new(Side::Black, Kind::Pawn)); // c5 — бьёт через d4
+            g.board[1][5] = Some(Piece::new(Side::White, Kind::Pawn)); // f2 — продолжение e3xg1
+            g.turn = Side::Black;
+            g
+        };
+        let capture = |g: &Game| {
+            g.all_moves()
+                .into_iter()
+                .find(|m| m.from == (2, 4) && m.to == (4, 2) && m.captured == Some((3, 3)))
+                .expect("чёрные бьют c5xe3 через d4")
+        };
+
+        // «Задержание»: взятие есть, но бьющий задержан на e3 — серия оборвана.
+        let mut g = setup(MineMode::Detain);
+        let mv = capture(&g);
+        g.apply(mv);
+        assert!(g.board[3][3].is_none(), "белая шашка срублена");
+        let b = g.board[2][4].expect("чёрная шашка на e3");
+        assert!(b.held, "бьющий задержан миной");
+        assert_eq!(g.go_caught, [1, 0], "поймано минами: +1 у белых");
+        assert_eq!(g.go_spent, [0, 0], "камни не истрачены");
+        assert_eq!(g.go_stones[0].count_ones(), 2, "зона осталась на доске");
+        assert!(g.chain.is_none(), "серия взятий оборвана");
+        assert_eq!(g.turn, Side::White, "ход перешёл белым");
+        assert!(g.capture_log.iter().any(|c| !c.mine && c.sq == (3, 3)), "срублена обычным взятием");
+        // Продолжения e3xg1 нет: задержанная фигура не бьёт.
+        g.turn = Side::Black;
+        assert!(
+            g.all_moves().iter().all(|m| m.from != (4, 2)),
+            "задержанный не бьёт дальше"
+        );
+        // Освобождение — как обычно, при переходе в шахматы.
+        g.turn = Side::White;
+        g.phase = Phase::Checkers;
+        g.flip_phase();
+        assert!(!g.board[2][4].unwrap().held, "при переходе в шахматы свободен");
+
+        // В «для всех» мина так не защищает: после взятия серия продолжается.
+        let mut h = setup(MineMode::All);
+        let mv = capture(&h);
+        h.apply(mv);
+        let b = h.board[2][4].expect("чёрная шашка на e3");
+        assert!(!b.held, "в «для всех» бьющий не задержан");
+        assert_eq!(h.chain, Some((4, 2)), "серия продолжается");
+        assert!(
+            h.all_moves().iter().any(|m| m.from == (4, 2) && m.to == (6, 0) && m.captured == Some((5, 1))),
+            "доступно продолжение e3xg1"
+        );
+        assert_eq!(h.go_caught, [0, 0], "в «для всех» мина не ловила");
+    }
+
+    /// Состояние переносит режим мин и флаги фигур (bounded/held).
+    #[test]
+    fn state_carries_mine_mode_and_piece_flags() {
+        for mode in [MineMode::All, MineMode::AntiDamka, MineMode::Detain] {
+            let mut g = traps_game();
+            g.mine_mode = mode;
+            let mut k = Piece::new(Side::Black, Kind::King);
+            k.bounded = true;
+            g.board[4][4] = Some(k);
+            g.board[2][2] = Some(Piece {
+                side: Side::Black,
+                kind: Kind::Pawn,
+                crowned: false,
+                bounded: false,
+                held: true,
+            });
+            let data = g.export_state();
+            let mut b = Game::new(25.0);
+            assert!(b.import_state(&data), "состояние читается: {mode:?}");
+            assert_eq!(b.mine_mode, mode, "режим мин пережил перенос");
+            assert!(b.board[4][4].unwrap().bounded, "король без дамки");
+            assert!(b.board[2][2].unwrap().held, "задержанная");
+        }
+    }
+
+    /// «Стена фигур»: сплошной ряд чужих фигур отрезает тыл — за стеной
+    /// камень не поставить; щель в стене (пустая клетка, как d7 после d7–d5)
+    /// открывает проход, и точки сразу за щелью становятся доступны.
+    #[test]
+    fn go_stones_wall_blocks_behind_until_gap() {
+        let mut g = traps_game(); // ход белых; белый король a1, чёрный h8
+        g.go_pool = [1, 0];
+        // Сплошная стена чёрных пешек на 7-м ряду: a7…h7.
+        for f in 0..8 {
+            g.board[6][f] = Some(Piece::new(Side::Black, Kind::Pawn));
+        }
+        let stones = |gg: &Game| -> Vec<(usize, usize)> {
+            gg.all_moves()
+                .into_iter()
+                .filter(|m| m.from == m.to)
+                .map(|m| m.from)
+                .collect()
+        };
+        let ws = stones(&g);
+        // d8 — за стеной (вокруг одна фигура — d7 — «не в толпе» проходит),
+        // но открытого прохода нет: стена сплошная.
+        assert!(!ws.contains(&(3, 7)), "за сплошной стеной d8 — нельзя: {ws:?}");
+        // Перед стеной — можно.
+        assert!(ws.contains(&(3, 5)), "перед стеной (d6) — можно");
+        assert!(ws.contains(&(4, 5)), "перед стеной (e6) — можно");
+
+        // Щель: пешка d7 ушла (d7–d5) — d7 пуст.
+        g.board[6][3] = None;
+        let ws = stones(&g);
+        assert!(ws.contains(&(3, 6)), "d7 в щели — можно");
+        assert!(ws.contains(&(4, 6)), "e7 в щели — можно");
+        assert!(ws.contains(&(3, 7)), "d8 за щелью — можно");
+        assert!(ws.contains(&(4, 7)), "e8 за щелью — можно");
+        // А за пешками, где щели нет, по-прежнему нельзя.
+        assert!(!ws.contains(&(0, 7)), "a8 за пешками a7/b7 — нельзя");
+        assert!(!ws.contains(&(6, 7)), "g8 за пешками g7/h7 — нельзя");
+
+        // То же зеркально для чёрных: белая стена на 2-м ряду без щели.
         let mut b = traps_game();
         b.turn = Side::Black;
         b.go_pool = [0, 1];
-        let bs: Vec<(usize, usize)> = b
-            .all_moves()
-            .into_iter()
-            .filter(|m| m.from == m.to)
-            .map(|m| m.from)
-            .collect();
-        assert!(bs.iter().all(|m| m.1 >= 3), "чёрные не ставят на поле белых: {bs:?}");
-        assert!(bs.contains(&(3, 3)), "ряд 4 (j=3) — можно");
-        assert!(bs.contains(&(3, 7)), "ряд 8 (j=7) — своё поле, можно");
-        assert!(!bs.contains(&(3, 2)), "ряд 3 (j=2) — поле белых, нельзя");
+        for f in 0..8 {
+            b.board[1][f] = Some(Piece::new(Side::White, Kind::Pawn));
+        }
+        let bs = stones(&b);
+        assert!(!bs.contains(&(3, 1)), "за сплошной белой стеной — нельзя");
+        assert!(!bs.contains(&(3, 2)), "в стене без щели — нельзя");
+        b.board[1][3] = None; // щель d2
+        let bs = stones(&b);
+        assert!(bs.contains(&(3, 2)), "d3 в щели d2 — можно");
+        assert!(bs.contains(&(4, 2)), "e3 в щели d2 — можно");
+        assert!(bs.contains(&(3, 1)), "d2 за щелью — можно");
+        assert!(bs.contains(&(4, 1)), "e2 за щелью — можно");
     }
 
     /// Недвинутая фигура на стартовой клетке миной не ловится — «должна
@@ -5577,16 +6417,12 @@ mod tests {
         let mut g = traps_game();
         g.board[0][0] = None; // убираем белого короля a1, чтобы не мешал
         g.board[1][3] = Some(Piece::new(Side::White, Kind::Pawn)); // d2 — на старте, ещё не ходила
-        // Чёрная мина на d2 — как будто поставлена до правила о стартовом
-        // поле (сейчас туда камни не ставятся: поле белых защищено).
+        // Чёрная мина на d2 поставлена вручную (проверяем правило «свежей»
+        // фигуры, а не постановку).
         g.go_stones[traps::side_idx(Side::Black)] =
             (1u64 << trap_v(3, 1)) | (1u64 << trap_v(4, 2));
         assert!(g.is_fresh(Side::White, (3, 1)), "d2 — стартовая клетка");
-        assert!(
-            traps::on_start_field(Side::White, trap_v(3, 1)),
-            "угол d2 — на стартовом поле белых"
-        );
-        let n = g.fire_all_mines();
+        let n = g.fire_all_mines().killed.len();
         assert_eq!(n, 0, "недвинутую фигуру мина не берёт");
         assert!(g.board[1][3].is_some(), "d2 уцелела");
         assert_eq!(
@@ -5599,12 +6435,166 @@ mod tests {
         // Фигура «сходила» (вышла со старта) — мина её теперь берёт.
         g.clear_fresh(Side::White, (3, 1));
         g.turn = Side::Black;
-        let n = g.fire_all_mines();
+        let n = g.fire_all_mines().killed.len();
         assert_eq!(n, 1, "ходившая фигура поймана");
         assert!(g.board[1][3].is_none(), "d2 снята");
         assert_eq!(g.go_stones, [0, 0], "камни мины ушли");
         assert_eq!(g.go_caught, [0, 1]);
         assert_eq!(g.go_spent, [0, 2]);
+    }
+
+    /// Журнал снятий: обычное взятие — запись с весом (1 — пешка, 2 — конь
+    /// или дамка), мина — с нулём и пометкой `mine`; `ply` — число полуходов
+    /// после хода, которым фигура снята.
+    #[test]
+    fn go_capture_log_records_stones_and_mines() {
+        let mut g = traps_game();
+        g.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c3
+        g.board[3][3] = Some(Piece::new(Side::Black, Kind::Knight)); // d4
+        g.apply(Move {
+            from: (2, 2),
+            to: (4, 4),
+            captured: Some((3, 3)),
+        });
+        assert_eq!(g.capture_log.len(), 1);
+        let n = g.capture_log[0];
+        assert_eq!(
+            (n.side, n.kind, n.damka, n.stones, n.mine, n.ply, n.sq),
+            (Side::Black, Kind::Knight, false, 2, false, 1, (3, 3)),
+            "конь — 2 камня, запись видна после первого полухода; клетка — d4"
+        );
+
+        // Пешка — 1 камень; дамка (коронованная пешка) — 2.
+        let mut h = traps_game();
+        h.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn));
+        h.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn));
+        h.apply(Move {
+            from: (2, 2),
+            to: (4, 4),
+            captured: Some((3, 3)),
+        });
+        assert_eq!((h.capture_log[0].stones, h.capture_log[0].kind), (1, Kind::Pawn));
+        assert_eq!(h.capture_log[0].sq, (3, 3), "клетка снятой фигуры");
+
+        let mut d = traps_game();
+        d.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn));
+        let mut damka = Piece::new(Side::Black, Kind::Pawn);
+        damka.crowned = true;
+        d.board[3][3] = Some(damka);
+        d.apply(Move {
+            from: (2, 2),
+            to: (4, 4),
+            captured: Some((3, 3)),
+        });
+        assert_eq!((d.capture_log[0].stones, d.capture_log[0].damka), (2, true));
+        assert_eq!(d.capture_log[0].sq, (3, 3));
+
+        // Без «Ловушек» запись есть, но камней ноль: значков не будет.
+        let mut off = traps_game();
+        off.go_traps = false;
+        off.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn));
+        off.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn));
+        off.apply(Move {
+            from: (2, 2),
+            to: (4, 4),
+            captured: Some((3, 3)),
+        });
+        assert_eq!(off.capture_log.len(), 1);
+        assert_eq!((off.capture_log[0].stones, off.capture_log[0].mine), (0, false));
+    }
+
+    /// Фигура, снятая миной (стрельба камнем, ход на мину, взятие с
+    /// приземлением на мину, мины при смене фаз), попадает в журнал с нулём
+    /// камней и пометкой `mine` — «перечёркнутый камешек».
+    #[test]
+    fn go_capture_log_marks_every_mine_kill_with_zero_stones() {
+        // 1) Стрельба камнем: второй камень добирает мину на d4.
+        let mut g = traps_game();
+        g.go_pool = [2, 0];
+        g.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4 — под миной
+        g.apply(stone_move(&g, 3, 3));
+        assert!(g.capture_log.is_empty(), "полумина ещё никого не сняла");
+        g.turn = Side::White;
+        g.apply(stone_move(&g, 4, 4));
+        assert_eq!(g.capture_log.len(), 1);
+        let n = g.capture_log[0];
+        assert_eq!(
+            (n.side, n.kind, n.stones, n.mine, n.ply, n.sq),
+            (Side::Black, Kind::Pawn, 0, true, 2, (3, 3)),
+            "снятая миной пешка камней не дала; клетка — d4"
+        );
+
+        // 2) Ход на мину: гибнет сама ходившая фигура.
+        let mut g = traps_game();
+        g.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c3 → d4
+        g.go_stones[traps::side_idx(Side::Black)] =
+            (1u64 << trap_v(3, 3)) | (1u64 << trap_v(4, 4)); // мина на d4
+        g.apply(Move {
+            from: (2, 2),
+            to: (3, 3),
+            captured: None,
+        });
+        assert_eq!(g.capture_log.len(), 1);
+        let n = g.capture_log[0];
+        assert_eq!(
+            (n.side, n.kind, n.stones, n.mine, n.sq),
+            (Side::White, Kind::Pawn, 0, true, (3, 3))
+        );
+
+        // 3) Взятие с приземлением на мину: две записи — обычная жертва и
+        // погибшая бьющая фигура.
+        let mut g = traps_game();
+        g.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c3
+        g.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4 — жертва
+        g.go_stones[traps::side_idx(Side::Black)] =
+            (1u64 << trap_v(5, 4)) | (1u64 << trap_v(4, 5)); // мина на e5
+        g.apply(Move {
+            from: (2, 2),
+            to: (4, 4),
+            captured: Some((3, 3)),
+        });
+        assert_eq!(g.capture_log.len(), 2);
+        assert_eq!(
+            (g.capture_log[0].side, g.capture_log[0].kind, g.capture_log[0].stones, g.capture_log[0].mine, g.capture_log[0].sq),
+            (Side::Black, Kind::Pawn, 1, false, (3, 3)),
+            "обычная жертва даёт камни владельцу (клетка d4)"
+        );
+        assert_eq!(
+            (g.capture_log[1].side, g.capture_log[1].kind, g.capture_log[1].stones, g.capture_log[1].mine, g.capture_log[1].sq),
+            (Side::White, Kind::Pawn, 0, true, (4, 4)),
+            "бьющая фигура на мине камней не даёт (клетка e5 — куда встала)"
+        );
+        assert!(g.capture_log.iter().all(|n| n.ply == 1));
+    }
+
+    /// Мины при входе в шашечную фазу: срабатывают разом, и **каждая**
+    /// жертва попадает в журнал с нулём камней (а не только первая, как в
+    /// `history`).
+    #[test]
+    fn go_capture_log_records_all_phase_flip_mine_victims() {
+        let mut g = traps_game();
+        g.phase = Phase::Chess; // flip_phase вернёт шашки и «разбудит» мины
+        g.board[3][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d4
+        g.board[5][5] = Some(Piece::new(Side::Black, Kind::Knight)); // f6
+        g.go_stones[0] = (1u64 << trap_v(3, 3))
+            | (1u64 << trap_v(4, 4))
+            | (1u64 << trap_v(5, 5))
+            | (1u64 << trap_v(6, 6));
+        g.flip_phase();
+        assert_eq!(g.phase, Phase::Checkers);
+        assert!(g.board[3][3].is_none() && g.board[5][5].is_none(), "обе жертвы мин сняты");
+        let notes: Vec<&CaptureNote> = g.capture_log.iter().filter(|n| n.mine).collect();
+        assert_eq!(notes.len(), 2, "обе жертвы мин попали в журнал");
+        assert!(notes.iter().all(|n| n.side == Side::Black && n.stones == 0));
+        let mut kinds: Vec<Kind> = notes.iter().map(|n| n.kind).collect();
+        kinds.sort_by_key(|k| k.material());
+        assert_eq!(kinds, vec![Kind::Pawn, Kind::Knight]);
+        assert!(notes.iter().all(|n| n.ply == g.history.len()), "переход — не ход");
+        let mut sqs: Vec<Square> = notes.iter().map(|n| n.sq).collect();
+        sqs.sort();
+        assert_eq!(sqs, vec![(3, 3), (5, 5)], "клетки жертв — d4 и f6");
+        assert_eq!(g.go_pool, [0, 0], "мины камней не дают");
+        assert_eq!((g.flip_anim, g.flip_anim_from), (0.0, 0), "запущена анимация жертв мин");
     }
 
     /// Выход со старта снимает «недвинутость»: пешка d2 пошла d2–d4 —
@@ -6994,6 +7984,8 @@ mod russian_checkers {
                 side,
                 kind: Kind::Pawn,
                 crowned: false,
+                bounded: false,
+                held: false,
             };
             g.board[0][0] = Some(man(Side::White));
             g.board[1][1] = Some(man(Side::Black));

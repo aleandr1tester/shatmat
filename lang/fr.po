@@ -310,8 +310,8 @@ msgstr "FLUIDITÉ DU COUP"
 msgid "МАТ · ТРАЕКТОРИИ"
 msgstr "MAT · TRAJECTOIRES"
 
-msgid "Сейчас: автосмена, 10–{max} с (текущая фаза {phase} с)"
-msgstr "Actuel : auto-changement, 10–{max} s (phase actuelle {phase} s)"
+msgid "Сейчас: автосмена, 20–{max} с (текущая фаза {phase} с)"
+msgstr "Actuel : auto-changement, 20–{max} s (phase actuelle {phase} s)"
 
 msgid "Сейчас: шахматы {chess} с · шашки {checkers} с"
 msgstr "Actuel : échecs {chess} s · dames {checkers} s"
@@ -757,8 +757,8 @@ msgstr "Mode : {mode}\n"
 msgid "Смена фаз: по ходам (случайно после каждого хода), время хода {secs} с\n"
 msgstr "Changement de phase : par coups (aléatoire après chaque coup), durée du coup {secs} s\n"
 
-msgid "Автосмена сумерек: случайно 10–{secs} с\n"
-msgstr "ModeShift automatique : aléatoire 10–{secs} s\n"
+msgid "Автосмена сумерек: случайно 20–{secs} с\n"
+msgstr "ModeShift automatique : aléatoire 20–{secs} s\n"
 
 msgid "Время фаз: шахматы {chess} с, шашки {checkers} с\n"
 msgstr "Durée des phases : échecs {chess} s, dames {checkers} s\n"
@@ -830,7 +830,7 @@ msgid "по ходам, {secs} с"
 msgstr "par coups, {secs} s"
 
 msgid "по времени, случайно 10–{max} с"
-msgstr "par temps, aléatoire 10–{max} s"
+msgstr "par temps, aléatoire 20–{max} s"
 
 msgid "по времени, шахматы {chess} с, шашки {checkers} с"
 msgstr "par temps, échecs {chess} s, dames {checkers} s"
@@ -1886,8 +1886,8 @@ msgstr "Indice de changement : visible\n"
 msgid "Подсказка до смены: скрыта\n"
 msgstr "Indice de changement : masqué\n"
 
-msgid "Сейчас: автосмена, 10–{max} с"
-msgstr "Maintenant : changement aléatoire, 10–{max} s"
+msgid "Сейчас: автосмена, 20–{max} с"
+msgstr "Maintenant : changement aléatoire, 20–{max} s"
 
 msgid " · без подсказки до смены"
 msgstr " · sans indice de changement"
@@ -1940,8 +1940,14 @@ msgstr "Au crépuscule, sans coup, le trait passe ; si les deux sont bloqués, l
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "Aux échecs, ne plus avoir de coup est un pat (nulle), pas une défaite."
 
-msgid "Ловушки в руке: белые {w} · чёрные {b}"
-msgstr "Pièges en main : blancs {w} · noirs {b}"
+msgid "КАМНИ"
+msgstr "PIERRES"
+
+msgid "белые: {held} в руке · получено {earned} · потрачено {spent}"
+msgstr "blancs : {held} en main · gagnées {earned} · dépensées {spent}"
+
+msgid "чёрные: {held} в руке · получено {earned} · потрачено {spent}"
+msgstr "noirs : {held} en main · gagnées {earned} · dépensées {spent}"
 
 msgid "камень"
 msgstr "pierre"
@@ -1955,11 +1961,14 @@ msgstr "Pièges oui"
 msgid "Ловушки выкл"
 msgstr "Pièges non"
 
-msgid "Ловушки: срубленные фигуры дают камни (пешка и шашка — 1, сильная фигура — 2)."
-msgstr "Pièges : les pièces capturées donnent des pierres (pion ou dame 1, pièce forte 2)."
+msgid "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают."
+msgstr "Pièges : seule une prise ordinaire donne des pierres — au propriétaire de la pièce prise : pion ou dame — 1, pièce forte (cavalier, fou, tour, reine, dame) — 2. Le roi et une pièce prise par une mine ne donnent pas de pierres."
 
-msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника."
-msgstr "En phase de dames, on pose une pierre au lieu de jouer — sur une intersection libre avec au plus une pièce autour et pas sur le camp de départ adverse."
+msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и только если к точке есть открытый проход от своего края доски (не за стеной фигур соперника)."
+msgstr "Une pierre se place en phase de dames au lieu d'un coup — sur une intersection libre avec au plus une pièce autour et seulement si un passage ouvert mène à ce point depuis ton bord de l'échiquier (pas derrière un mur de pièces ennemies)."
+
+msgid "Стена фигур: сплошной ряд фигур соперника отрезает тыл — за стеной камень не поставить, пока в стене нет щели (пустой клетки). Пример: чёрные пешки стоят на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые могут поставить камень на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
+msgstr "Mur de pièces : une rangée continue de pièces ennemies coupe l'arrière — on ne peut pas poser de pierre derrière le mur tant qu'il n'y a pas de brèche (case vide). Exemple : les pions noirs sont en a7–c7 et e7–h7, et d7 est vide (le pion est parti d7–d5) — c'est un mur avec la brèche d7 : les blancs peuvent poser sur d7 et e7, et par la brèche sur d8 et e8. Derrière les pions b7/c7, sans brèche (b8, c8), c'est interdit ; si les pions étaient pleins sur a7–h7, d8 et e8 seraient aussi interdits."
 
 msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
 msgstr "Deux pierres à soi sur la diagonale d'une case capturent une pièce ennemie ayant quitté sa case de départ avec les pierres ; le roi est hors des pièges."
@@ -1979,3 +1988,48 @@ msgid "«Фазу заканчивает начинающий»: фаза по �
 msgstr "« La phase se termine par celui qui l'a commencée » : une phase par coups dure 2N−1 demi-coups — celui qui commence joue N coups, l'autre N−1 (6/4 : échecs — Blancs 6, Noirs 5 ; dames — Noirs 4, Blancs 3)."
 msgid " · фазу заканчивает начинающий"
 msgstr " · la phase se termine par celui qui l'a commencée"
+
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
+msgstr "Pièges : seule une prise ordinaire donne des pierres — pions et dames capturés donnent 1 pierre, les pièces fortes 2 ; le roi et une pièce prise par une mine ne donnent pas de pierres. En phase de dames, on pose une pierre au lieu de jouer (si aucune prise n'est obligatoire) — sur une intersection libre avec au plus une pièce autour et seulement si un passage ouvert y mène depuis ton bord de l'échiquier (pas derrière un mur de pièces ennemies sans brèche) ; deux pierres à soi sur la diagonale d'une case capturent une pièce ennemie ayant quitté sa case de départ avec les pierres ; ce que fait exactement une mine à une pièce prise est réglé par le chip « Mine »."
+
+msgid "Мина: для всех"
+msgstr "Mine : pour tous"
+
+msgid "Мина: антидамка"
+msgstr "Mine : anti-dame"
+
+msgid "Мина: задержание"
+msgstr "Mine : rétention"
+
+msgid "Мина «для всех»: всякая фигура, кроме короля, попавшая под мину, гибнет вместе с камнями; зона после срабатывания деактивируется."
+msgstr "Mine « pour tous » : toute pièce sauf le roi prise par une mine meurt avec les pierres ; la zone se désactive après déclenchement."
+
+msgid "Мина «антидамка»: простая шашка гибнет, дамка становится простой шашкой, король теряет дамку и ходит как обычная шашка; зона после срабатывания деактивируется."
+msgstr "Mine « anti-dame » : le pion simple meurt, la dame devient un pion simple, le roi perd sa dame et se déplace comme un pion ordinaire ; la zone se désactive après déclenchement."
+
+msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки. Своя фигура на мине защищена: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
+msgstr "Mine « rétention » : les pierres restent et la pièce ennemie se fige sur la case minée jusqu'au changement de phase (dames → échecs) ; elle attrape quiconque entre dans la zone tant que durent les dames. Sa propre pièce sur une mine est protégée : l'ennemi qui la capture est lui-même retenu sur la case d'atterrissage et ne poursuit pas la série de prises."
+
+msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника: простая шашка гибнет, дамка становится простой шашкой, а король теряет дамку и ходит как обычная шашка."
+msgstr "Deux pierres à soi sur la diagonale d'une case capturent une pièce ennemie ayant quitté sa case de départ : le pion simple meurt, la dame devient un pion simple et le roi perd sa dame et se déplace comme un pion ordinaire."
+
+msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
+msgstr "Deux pierres à soi sur la diagonale d'une case forment un piège de rétention : la pièce ennemie se fige sur la case minée jusqu'au changement de phase (dames → échecs), tandis que les pierres restent et attrapent quiconque entre dans la zone. Sa propre pièce sur une mine est protégée de la prise : l'ennemi qui la capture est retenu sur la case d'atterrissage et ne poursuit pas la série."
+
+msgid "Ловушки: стена фигур"
+msgstr "Pièges : le mur de pièces"
+
+msgid "Стена фигур — сплошной ряд фигур соперника. Пока в стене нет щели (пустой клетки), за неё камня не поставить: туда нет открытого прохода. Щель открывает проход — камень можно поставить в самой щели и сразу за ней. Пример: чёрные пешки на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые ставят на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
+msgstr "Le mur de pièces est une rangée continue de pièces ennemies. Tant que le mur n'a pas de brèche (case vide), on ne peut pas poser de pierre derrière : il n'y a pas de passage ouvert jusque-là. Une brèche ouvre le passage — on peut poser une pierre dans la brèche même et juste derrière. Exemple : les pions noirs en a7–c7 et e7–h7, avec d7 vide (le pion est parti d7–d5) — c'est un mur avec la brèche d7 : les blancs posent sur d7 et e7, et par la brèche sur d8 et e8. Derrière les pions b7/c7 sans brèche (b8, c8), c'est interdit ; si les pions étaient pleins sur a7–h7, d8 et e8 seraient aussi interdits."
+
+msgid "Сплошная стена"
+msgstr "Mur plein"
+
+msgid "Пешки a7–h7 стоят сплошной стеной. Щели нет — d8 и e8 (крестики) за стеной закрыты: открытого прохода туда нет."
+msgstr "Les pions a7–h7 forment un mur plein. Pas de brèche : d8 et e8 (croix) sont fermées derrière le mur, aucun passage ouvert n'y mène."
+
+msgid "Щель d7"
+msgstr "Brèche d7"
+
+msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
+msgstr "Le pion d7 est parti (d7–d5) — il y a une brèche dans le mur. Maintenant d7 et e7 dans la brèche et d8, e8 juste derrière sont disponibles (points verts)."

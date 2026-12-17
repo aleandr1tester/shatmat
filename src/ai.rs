@@ -748,13 +748,28 @@ fn eval_side(g: &Game, side: Side, traps: bool) -> f32 {
     }
     // «Ловушки»: угрозы и мины. В шашечной фазе фигура под реальной
     // угрозой, если у соперника есть камень в руке и он может прямо сейчас
-    // замкнуть на её клетке мину: свободный угол не в толпе и не на стартовом
-    // поле жертвы (`completing_vertex`). В шахматной фазе камни спят:
+    // замкнуть на её клетке мину: свободный угол не в толпе и с открытым
+    // проходом (`completing_vertex_with_reach`). В шахматной фазе камни спят:
     // считается только уже собранная мина под фигурой — при перевороте она
     // сработает. `traps == false` — в переборе камней ещё нет (см.
     // `stones_in_search`): угрозы не считаем, чтобы не «думать о камнях»
-    // раньше времени.
+    // раньше времени. Считаем только свои фигуры: штраф за угрозу — этой
+    // стороне (в eval_white_in её ценность вычитается из ценности белых).
     if traps && g.traps_enabled() {
+        let risk = if g.phase == Phase::Chess {
+            king_risk_weight(g)
+        } else {
+            0.0
+        };
+        // Открытые проходы сторон — один раз на оценку, а не на каждую фигуру.
+        let reach = if g.phase == Phase::Checkers {
+            (
+                crate::traps::passage_mask(&g.board, Side::White),
+                crate::traps::passage_mask(&g.board, Side::Black),
+            )
+        } else {
+            (0, 0)
+        };
         for own_r in 0..8usize {
             let r = if side == Side::White { own_r } else { 7 - own_r };
             for f in 0..8usize {
@@ -762,22 +777,46 @@ fn eval_side(g: &Game, side: Side, traps: bool) -> f32 {
                 if p.side != side {
                     continue;
                 }
-                // Король вне ловушек; недвинутая фигура на старте миной не
-                // ловится, пока не сойдёт с начальной клетки.
-                if p.kind == Kind::King || g.is_fresh(side, (f, r)) {
+                // Король вне ловушек в режиме «для всех»; недвинутая фигура
+                // на старте миной не ловится, пока не сойдёт с начальной клетки.
+                if (p.kind == Kind::King && g.mine_mode == crate::game::MineMode::All)
+                    || g.is_fresh(side, (f, r))
+                {
                     continue;
                 }
                 let enemy = side.other();
-                let ev = trap_value(&p);
+                // Цена попадания под мину по режиму: «антидамка» и «задержание»
+                // не снимают фигуру, а разжаловывают/задерживают — потеря меньше.
+                let ev = match g.mine_mode {
+                    crate::game::MineMode::All => trap_value(&p),
+                    crate::game::MineMode::AntiDamka => {
+                        if p.kind == Kind::King {
+                            3.0
+                        } else if p.is_damka() {
+                            1.2
+                        } else {
+                            trap_value(&p)
+                        }
+                    }
+                    crate::game::MineMode::Detain => {
+                        if p.kind == Kind::King {
+                            1.5
+                        } else {
+                            0.6
+                        }
+                    }
+                };
                 if g.phase == Phase::Checkers {
                     // Угроза фигуре: у врага есть камень в руке, и он реально
                     // может замкнуть мину на этой клетке следующим ходом.
+                    let reach_enemy = if enemy == Side::White { reach.0 } else { reach.1 };
                     if g.go_pool[crate::traps::side_idx(enemy)] > 0
-                        && crate::traps::completing_vertex(
+                        && crate::traps::completing_vertex_with_reach(
                             &g.board,
                             &g.go_stones,
                             enemy,
                             (f, r),
+                            reach_enemy,
                         )
                         .is_some()
                     {
@@ -1083,9 +1122,22 @@ fn canon_move_key(mv: Move, side: Side) -> [u8; 4] {
 /// обходило бы равные ходы наоборот, и жребий/отсечение ломали бы симметрию.
 fn order(g: &Game, mut moves: Vec<Move>) -> Vec<Move> {
     // Ключ считается один раз на ход: при 40–60 ходах в шашках это заметно
-    // дешевле, чем звать `move_priority` из компаратора.
+    // Ключ считается один раз на ход: при 40–60 ходах в шашках это заметно
+    // дешевле, чем звать `move_priority` из компаратора. Открытые проходы
+    // считаем один раз на сортировку (а не на каждый камень). При равном
+    // приоритете порядок задаёт канонический ключ хода (`canon_move_key`) —
+    // иначе зеркало обходило бы равные ходы наоборот и жребий/отсечение
+    // ломали бы симметрию.
+    let (rw, rb) = if g.traps_active() {
+        (
+            crate::traps::passage_mask(&g.board, Side::White),
+            crate::traps::passage_mask(&g.board, Side::Black),
+        )
+    } else {
+        (0, 0)
+    };
     moves.sort_by_cached_key(|m| {
-        let p = move_priority(g, *m);
+        let p = move_priority(g, *m, rw, rb);
         (
             -((p * 1000.0).round() as i64),
             canon_move_key(*m, g.turn),
@@ -1097,7 +1149,7 @@ fn order(g: &Game, mut moves: Vec<Move>) -> Vec<Move> {
 /// Приоритет хода для сортировки: взятие — по ценности жертвы; ход-камень —
 /// по локальной выгоде (см. `stone_priority`). Полный обход доски не нужен:
 /// камень влияет только на клетки, для которых он угол (их не больше четырёх).
-fn move_priority(g: &Game, m: Move) -> f32 {
+fn move_priority(g: &Game, m: Move, rw: u64, rb: u64) -> f32 {
     if m.from != m.to {
         return m.captured.map(|sq| capture_value(g, sq)).unwrap_or(0.0);
     }
@@ -1105,7 +1157,7 @@ fn move_priority(g: &Game, m: Move) -> f32 {
         return 0.0;
     }
     match crate::traps::vertex_of_sq(m.from) {
-        Some(v) => stone_priority(g, g.turn, v),
+        Some(v) => stone_priority(g, g.turn, v, rw, rb),
         None => 0.0,
     }
 }
@@ -1142,6 +1194,8 @@ fn ai_moves_in(g: &Game, stones: bool) -> Vec<Move> {
         return all;
     }
     let me = g.turn;
+    let rw = crate::traps::passage_mask(&g.board, Side::White);
+    let rb = crate::traps::passage_mask(&g.board, Side::Black);
     let mut regular: Vec<Move> = Vec::new();
     let mut stones: Vec<(f32, Move)> = Vec::new();
     for mv in &all {
@@ -1152,7 +1206,7 @@ fn ai_moves_in(g: &Game, stones: bool) -> Vec<Move> {
         let Some(v) = crate::traps::vertex_of_sq(mv.from) else {
             continue;
         };
-        let pr = stone_priority(g, me, v);
+        let pr = stone_priority(g, me, v, rw, rb);
         if pr > 0.0 {
             stones.push((pr, *mv));
         }
@@ -1183,8 +1237,9 @@ fn ai_moves_in(g: &Game, stones: bool) -> Vec<Move> {
 ///   на ту же клетку ничего не добавляет;
 /// - `1.5` — перекрывает реальную угрозу своей фигуре: у врага есть камень в
 ///   руке, он мог замкнуть мину на клетке, а после нашей постановки — уже нет.
-fn stone_priority(g: &Game, me: Side, v: usize) -> f32 {
-    if !crate::traps::stone_placeable(&g.board, &g.go_stones, me, v) {
+fn stone_priority(g: &Game, me: Side, v: usize, rw: u64, rb: u64) -> f32 {
+    let (reach_me, reach_enemy) = if me == Side::White { (rw, rb) } else { (rb, rw) };
+    if !crate::traps::stone_placeable_with_reach(&g.board, &g.go_stones, v, reach_me) {
         return 0.0;
     }
     let old = g.go_stones;
@@ -1199,24 +1254,57 @@ fn stone_priority(g: &Game, me: Side, v: usize) -> f32 {
         let Some(p) = g.board[cell.1][cell.0] else {
             continue;
         };
-        // Король вне ловушек; недвинутая фигура на старте миной не ловится.
-        if p.kind == Kind::King || g.is_fresh(p.side, cell) {
+        // Король вне ловушек в режиме «для всех»; недвинутая фигура на
+        // старте миной не ловится.
+        if (p.kind == Kind::King && g.mine_mode == crate::game::MineMode::All)
+            || g.is_fresh(p.side, cell)
+        {
             continue;
         }
         if p.side == enemy {
             if !crate::traps::mines_on(&new, me, cell).is_empty() {
-                // Камень замыкает мину — фигура гибнет сразу.
-                best = best.max(30.0 + capture_value(g, cell));
+                // Камень замыкает мину: в «для всех» фигура гибнет, в
+                // «антидамке» — разжаловывается, в «задержании» — замирает.
+                let val = match g.mine_mode {
+                    crate::game::MineMode::All => capture_value(g, cell),
+                    crate::game::MineMode::AntiDamka => {
+                        if p.kind == Kind::King {
+                            5.0
+                        } else if p.is_damka() {
+                            2.0
+                        } else {
+                            capture_value(g, cell)
+                        }
+                    }
+                    crate::game::MineMode::Detain => 1.5,
+                };
+                best = best.max(30.0 + val);
             } else if my_ammo_after
-                && crate::traps::completing_vertex(&g.board, &new, me, cell).is_some()
-                && crate::traps::completing_vertex(&g.board, &old, me, cell).is_none()
+                && crate::traps::completing_vertex_with_reach(&g.board, &new, me, cell, reach_me)
+                    .is_some()
+                && crate::traps::completing_vertex_with_reach(&g.board, &old, me, cell, reach_me)
+                    .is_none()
             {
                 // Новая реальная угроза: следующим камнем мина замкнётся.
                 best = best.max(1.0 + 0.2 * capture_value(g, cell));
             }
         } else if enemy_ammo
-            && crate::traps::completing_vertex(&g.board, &old, enemy, cell).is_some()
-            && crate::traps::completing_vertex(&g.board, &new, enemy, cell).is_none()
+            && crate::traps::completing_vertex_with_reach(
+                &g.board,
+                &old,
+                enemy,
+                cell,
+                reach_enemy,
+            )
+            .is_some()
+            && crate::traps::completing_vertex_with_reach(
+                &g.board,
+                &new,
+                enemy,
+                cell,
+                reach_enemy,
+            )
+            .is_none()
         {
             // Перекрываем врагу реальный способ замкнуть мину на нашей фигуре.
             best = best.max(1.5);

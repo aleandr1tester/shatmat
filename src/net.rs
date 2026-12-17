@@ -911,6 +911,14 @@ pub fn position_hash(g: &crate::game::Game) -> u64 {
                     mix(&mut h, p.side as u64);
                     mix(&mut h, p.kind as u64);
                     mix(&mut h, p.crowned as u64);
+                    // Флаги «Ловушек» (0.25.1): король без дамки и задержанная
+                    // фигура. В дефолтном состоянии хеш прежний.
+                    if p.bounded {
+                        mix(&mut h, 0xB0);
+                    }
+                    if p.held {
+                        mix(&mut h, 0xE1);
+                    }
                 }
                 None => mix(&mut h, 0),
             }
@@ -926,6 +934,12 @@ pub fn position_hash(g: &crate::game::Game) -> u64 {
     mix(&mut h, g.go_stones[1]);
     mix(&mut h, g.go_pool[0] as u64);
     mix(&mut h, g.go_pool[1] as u64);
+    // Режим мин входит в хеш только когда он не «для всех» — старые хеши
+    // дефолтных позиций не меняются.
+    if g.mine_mode != crate::game::MineMode::All {
+        mix(&mut h, 0x42);
+        mix(&mut h, g.mine_mode.as_u8() as u64);
+    }
     h
 }
 

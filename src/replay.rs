@@ -59,6 +59,8 @@ struct Logged {
     damka_pawn_queen: bool,
     /// «Ловушки» из шапки лога; в старых логах строки нет — выключено.
     go_traps: bool,
+    /// Режим мин из шапки лога; в старых логах строки нет — «для всех».
+    mine_mode: crate::game::MineMode,
     result: String,
     moves: Vec<MoveRow>,
 }
@@ -182,6 +184,7 @@ fn check(path: &Path) -> Result<Outcome, String> {
     g.king_escape = logged.king_escape;
     g.damka_pawn_queen = logged.damka_pawn_queen;
     g.go_traps = logged.go_traps;
+    g.mine_mode = logged.mine_mode;
 
     for (i, mv) in logged.moves.iter().enumerate() {
         settle(&mut g);
@@ -291,6 +294,7 @@ pub fn load_game(path: &Path) -> Option<Game> {
     g.king_escape = logged.king_escape;
     g.damka_pawn_queen = logged.damka_pawn_queen;
     g.go_traps = logged.go_traps;
+    g.mine_mode = logged.mine_mode;
     // Доска ведётся строго по логу: правила не перепроверяем, поэтому
     // откроется любая партия, даже если движок уже играет иначе.
     for row in &logged.moves {
@@ -335,7 +339,10 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
         g.phase = row.phase;
         g.turn = row.side;
         if g.phase == Phase::Checkers && g.traps_enabled() {
-            g.fire_all_mines();
+            let _ = g.fire_all_mines();
+        }
+        if g.phase == Phase::Chess {
+            g.release_held();
         }
     } else {
         g.turn = row.side;
@@ -348,7 +355,8 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
         let idx = crate::traps::side_idx(row.side);
         g.go_stones[idx] |= 1u64 << v;
         g.go_pool[idx] = g.go_pool[idx].saturating_sub(1);
-        let killed = g.fire_mines_after_stone(row.side);
+        let outcome = g.fire_mines_after_stone(row.side);
+        let killed = outcome.killed;
         g.last_move = Some((row.from, row.from));
         g.last_capture = killed.last().map(|(sq, p)| (*sq, *p));
         g.history.push(crate::game::MoveRecord {
@@ -418,7 +426,7 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
     // «Ловушки»: фигура, вставшая на мину, гибнет вместе с камнями
     // (король — исключение); в шахматной фазе мины спят.
     let mover_died = if g.phase == Phase::Checkers && g.traps_enabled() {
-        g.fire_mine_on(row.to).is_some()
+        !g.fire_mine_on(row.to).killed.is_empty()
     } else {
         false
     };
@@ -603,6 +611,7 @@ fn parse(text: &str) -> Result<Logged, String> {
         // Старые логи без строки «Пешка-дамка» игрались по старому правилу.
         damka_pawn_queen: false,
         go_traps: false,
+        mine_mode: crate::game::MineMode::All,
         result: String::new(),
         moves: Vec::new(),
     };
@@ -711,6 +720,19 @@ fn parse(text: &str) -> Result<Logged, String> {
             // Старые логи (до переименования) — «Ловушки го: …».
             let v = rest.trim();
             logged.go_traps = v.starts_with("вкл") || v.starts_with("on");
+        } else if let Some(rest) = line
+            .strip_prefix("Мина: ")
+            .or_else(|| line.strip_prefix("Mine: "))
+        {
+            // «Мина: для всех / антидамка / задержание» (en: for all / anti-damka / detention).
+            let v = rest.trim();
+            logged.mine_mode = if v.contains("антидамка") || v.contains("anti-damka") {
+                crate::game::MineMode::AntiDamka
+            } else if v.contains("задерж") || v.contains("detain") {
+                crate::game::MineMode::Detain
+            } else {
+                crate::game::MineMode::All
+            };
         } else if line.starts_with("Пешка-дамка") || line.starts_with("Crowned pawn") {
             // Русская и английская шапка (в не-русских локализациях строки
             // журнала пишутся по-английски). Строка лога повторяет чип:

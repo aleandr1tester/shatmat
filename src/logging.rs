@@ -263,7 +263,7 @@ pub fn format_game_log(
         ));
     } else if game.auto_phase {
         s.push_str(&crate::i18n::logf(
-            "Автосмена сумерек: случайно 10–{secs} с\n",
+            "Автосмена сумерек: случайно 20–{secs} с\n",
             &[("secs", &format!("{:.0}", game.auto_max))],
         ));
     } else {
@@ -318,6 +318,15 @@ pub fn format_game_log(
                 }),
             )],
         ));
+    }
+    // Циклер «Мина»: режим важен для воспроизведения, пока ловушки включены;
+    // в старых логах строки нет — «для всех».
+    if game.nature == crate::game::Nature::Hybrid && game.go_traps {
+        s.push_str(crate::i18n::log(match game.mine_mode {
+            crate::game::MineMode::All => "Мина: для всех\n",
+            crate::game::MineMode::AntiDamka => "Мина: антидамка\n",
+            crate::game::MineMode::Detain => "Мина: задержание\n",
+        }));
     }
     // Направление боя в шашках: важно для воспроизведения партии.
     if game.nature != crate::game::Nature::Chess {

@@ -133,7 +133,7 @@ Traps are a prototype: the full rules and open questions are in
 The **"Settings"** button in the right panel. There you can change:
 
 - **Game mode** — Twilight, 15th-century chess or Russian checkers.
-- **Computer strength** — easy, medium, hard.
+- **Computer strength** — easy, medium, hard, expert.
 - **Phase switch** — by moves or by time; phase lengths; "Phase ends with its
   starter"; "Hide the switch hint" (then you do not see how much is left).
 - **Rules** — mandatory capture, "Damkas: all" or "Damkas: pawns only", "King
@@ -164,7 +164,9 @@ The strength is chosen in the settings:
   reasonable ones. It may make a mistake, but it will not give away a queen for
   free and will notice a mate in one.
 - **Medium** — thinks longer and looks deeper; clearly stronger than Easy.
-- **Hard** — thinks the longest and looks deepest.
+- **Hard** — thinks longer and looks deeper.
+- **Expert** — the strongest level: looks even deeper and thinks the longest
+  (up to 6 seconds a move).
 
 The computer does not cheat: it sees only what you see and respects every rule
 of the phase, including mandatory captures and capture chains. While it thinks,
@@ -215,7 +217,11 @@ in slow motion.
   [docs/TECHNICAL.md](docs/TECHNICAL.md) ("If the graphics card is older than
   OpenGL 3.3").
 - **I want the factory settings back.** Delete `settings.cfg` next to
-  `shatmat.exe` — the game will recreate it at the next launch.
+  `shatmat.exe` — the game will recreate it at the next launch. The same resets
+  the pack choice (`packs/current.txt`) and the chosen language
+  (`lang/current.txt`). The list of files and what else can be deleted is in
+  [docs/TECHNICAL.md](docs/TECHNICAL.md) ("Files next to the game and resetting
+  settings").
 - **Where are the logs.** In `logs/`; `startup.log` there explains a failed
   start.
 - **The rules code is not accepted.** Most likely it is from another game

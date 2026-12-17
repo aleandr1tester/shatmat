@@ -73,7 +73,7 @@ the rules is always in the right panel.
 The **"Settings"** button:
 
 - **Strength** — "easy" (looks a couple of moves ahead and may make a mistake),
-  "medium", "hard" (thinks the longest);
+  "medium", "hard", "expert" (the strongest and thinks the longest — up to 6 s);
 - **phase switch** — by moves or by time, phase lengths; "Phase ends with its
   starter" (on by default);
 - **rules** — mandatory capture, damkas, "King escapes from capture" and others;
@@ -90,14 +90,17 @@ presses "Wait for opponent", the other enters the invitation code.
   written to `logs/startup.log`. If the graphics card is old — put two Mesa
   files next to `shatmat.exe`, as described in [TECHNICAL.md](TECHNICAL.md)
   ("If the graphics card is older than OpenGL 3.3").
-- **Factory settings back** — delete `settings.cfg` next to `shatmat.exe`.
+- **Factory settings back** — delete `settings.cfg` next to `shatmat.exe` (the
+  pack choice is `packs/current.txt`, the language is `lang/current.txt`; see
+  [TECHNICAL.md](TECHNICAL.md), "Files next to the game and resetting
+  settings").
 - **Where the logs are** — in the `logs/` folder next to the game.
 - **The rules code is not accepted** — the code is from another game version.
   Take a code from the current version.
 - **The network does not find the opponent** — both computers on the same
   subnet, UDP 47772 and TCP 47771 allowed in the firewall.
-- **"Easy" still loses** — try "medium" or "hard": "easy" looks little and
-  errs on purpose.
+- **"Easy" still loses** — try "medium", "hard" or "expert": "easy" looks
+  little and errs on purpose.
 
 ## Where to go next
 

@@ -210,6 +210,7 @@ fn main() -> eframe::Result<()> {
     let mut arena_holds = 2u8;
     let mut arena_draw_plies = 20usize;
     let mut arena_search = arena::Search::Budget;
+    let mut arena_auto_max: Option<f32> = None;
     let mut arena_out = PathBuf::from("arena.csv");
     let mut replay_path: Option<PathBuf> = None;
     // --lang en — язык на один запуск (скриншоты, тесты), выбор не сохраняется.
@@ -275,6 +276,14 @@ fn main() -> eframe::Result<()> {
         }
         if args[i] == "--arena-full" {
             arena_search = arena::Search::Full;
+        }
+        if args[i] == "--auto-max" {
+            if let Some(p) = args.get(i + 1) {
+                if let Ok(v) = p.parse::<f32>() {
+                    arena_auto_max = Some(v);
+                }
+                i += 1;
+            }
         }
         if args[i] == "--games" {
             if let Some(p) = args.get(i + 1) {
@@ -353,6 +362,10 @@ fn main() -> eframe::Result<()> {
             draw_plies: arena_draw_plies,
             out: arena_out,
             search: arena_search,
+            twilight: match arena_auto_max {
+                Some(max_secs) => arena::Twilight::Auto { max_secs },
+                None => arena::Twilight::ByMoves,
+            },
         });
         return Ok(());
     }

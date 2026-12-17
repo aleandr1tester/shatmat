@@ -12,7 +12,9 @@
 //! детерминирован и годится как эталон для сравнений.
 //!
 //! Каждая партия играется до конца (или до 400 полуходов), метрики пишутся
-//! в CSV, а сводка печатается в stdout.
+//! в CSV сразу после партии, а сводка печатается в stdout. При равной силе
+//! вторая партия пары — копия первой (тот же seed и те же силы), поиск для неё
+//! не повторяется: это экономит половину времени и не теряет информации.
 //!
 //! Турнир нужен, чтобы подбирать длины фаз не на глаз: при каком отношении
 //! «сколько ходов в шахматах на сколько в шашках» партии заканчиваются
@@ -29,7 +31,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use crate::ai::{self, Difficulty};
-use crate::game::{Game, Kind, Phase, Side, Status};
+use crate::game::{Game, Kind, Phase, Side, Status, MAX_PHASE, MIN_AUTO_SECS};
 
 /// Режим поиска хода в турнире.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -39,6 +41,25 @@ pub enum Search {
     /// Полный перебор без срока: детерминирован и не зависит от машины.
     Full,
 }
+
+/// Как в турнире меняется природа фигур.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Twilight {
+    /// По ходам: длины фаз `chess`/`checkers` в полных ходах.
+    ByMoves,
+    /// По времени, как в игре: каждая фаза длится случайные `10..max_secs`
+    /// секунд (`set_auto`). Часы фазы в безоконном прогоне виртуальные:
+    /// каждый полуход тратит 3 с (как `TIME_PLY_SECS` в ИИ), тик — 0,1 с.
+    Auto { max_secs: f32 },
+}
+
+/// Виртуальные часы турнира для смены по времени.
+///
+/// `tick` режет шаг до 0,1 с и списывает время фазы только после анимации
+/// хода (`MOVE_ANIM_SECS` = 0,5 с): 5 тиков на анимацию и 30 тиков по 0,1 с
+/// на ровно 3 с хода, как `TIME_PLY_SECS` в ИИ. Итого 35 тиков = 3 с фазы.
+const VIRTUAL_TICK: f32 = 0.1;
+const VIRTUAL_PLY_TICKS: usize = 35;
 
 /// Настройки турнира.
 ///
@@ -61,9 +82,41 @@ pub struct Config {
     pub out: PathBuf,
     /// Бюджетный поиск (как в игре) или старый полный перебор.
     pub search: Search,
+    /// Смена природы: по ходам (сетка `chess` × `checkers`) или авто по времени.
+    pub twilight: Twilight,
+}
+
+/// Ограниченный максимум авто-фазы для подписи и CSV: как в `game.rs`.
+fn auto_max_clamped(max_secs: f32) -> f32 {
+    max_secs.clamp(MIN_AUTO_SECS, MAX_PHASE)
+}
+
+/// Одна комбинация длин фаз. В авто-режиме длины в ходах не задаются —
+/// одна строка `(0, 0)`, сетка `chess`/`checkers` не используется.
+fn combos(cfg: &Config) -> Vec<(u8, u8)> {
+    match cfg.twilight {
+        Twilight::Auto { .. } => vec![(0, 0)],
+        Twilight::ByMoves => cfg
+            .chess
+            .iter()
+            .flat_map(|&c| cfg.checkers.iter().map(move |&k| (c, k)))
+            .collect(),
+    }
+}
+
+/// Подписи колонок «шахм./шашки» для сводки: в авто-режиме длин в ходах нет.
+fn combo_labels(cfg: &Config, chess: u8, checkers: u8) -> (String, String) {
+    match cfg.twilight {
+        Twilight::Auto { max_secs } => (
+            "авто".to_string(),
+            format!("10–{:.0}с", auto_max_clamped(max_secs)),
+        ),
+        Twilight::ByMoves => (chess.to_string(), checkers.to_string()),
+    }
 }
 
 /// Результат одной партии — строка будущего CSV и данные для сводки.
+#[derive(Clone)]
 struct Row {
     chess: u8,
     checkers: u8,
@@ -118,11 +171,19 @@ fn play(
     seed0: u64,
     pair: usize,
     search: Search,
+    twilight: Twilight,
 ) -> Row {
     let mut g = Game::new(60.0);
-    g.set_twilight_by_moves(true);
+    // Длительности авто-фаз берутся из RNG игры; один seed на пару — те же
+    // «случайные» интервалы у обеих партий пары.
+    g.seed_rng(seed0);
     g.set_phase_len(Phase::Chess, chess);
     g.set_phase_len(Phase::Checkers, checkers);
+    g.set_twilight_by_moves(matches!(twilight, Twilight::ByMoves));
+    if let Twilight::Auto { max_secs } = twilight {
+        g.set_auto_max(max_secs);
+        g.set_auto(true);
+    }
     g.set_move_time_limit(180.0);
     g.mandatory_capture = true;
     g.crown_non_pawns = true;
@@ -145,6 +206,7 @@ fn play(
     let mut ms_total = 0u128;
     let mut depth_sum = 0u64;
     let mut depth_max = 0u8;
+    let time_mode = matches!(twilight, Twilight::Auto { .. });
 
     while !g.is_over() && plies < 400 {
         // Докручиваем паузу сумерек и сам переход, чтобы следующий ход
@@ -154,7 +216,15 @@ fn play(
             if g.pending_promotion.is_some() {
                 g.choose_promotion(Kind::Queen);
             }
-            if g.trans == 0.0 && !g.move_twilight_pending && g.pending_promotion.is_none() {
+            // В режиме по времени часы могли истечь и ждать «решающей
+            // ситуации» (`twilight_hold_secs`): докручиваем, пока переход
+            // не начнётся и не завершится.
+            let timer_wait = time_mode && g.twilight_on() && g.phase_left <= 0.0;
+            if g.trans == 0.0
+                && !g.move_twilight_pending
+                && g.pending_promotion.is_none()
+                && !timer_wait
+            {
                 break;
             }
             g.tick(0.1);
@@ -195,6 +265,17 @@ fn play(
                 caps_chess += 1;
             } else {
                 caps_checkers += 1;
+            }
+        }
+        if time_mode {
+            // Выбор превращения — часть хода: без него `tick` стоит на месте.
+            if g.pending_promotion.is_some() {
+                g.choose_promotion(Kind::Queen);
+            }
+            // Виртуальные часы: 3 с хода на полуход (0,5 с из них уходит на
+            // анимацию, когда часы фазы в игре стоят).
+            for _ in 0..VIRTUAL_PLY_TICKS {
+                g.tick(VIRTUAL_TICK);
             }
         }
         if g.phase != prev_phase {
@@ -260,16 +341,43 @@ fn diff_tag(d: Difficulty) -> &'static str {
 }
 
 /// Играет сетку партий и возвращает строки.
-fn play_all(cfg: &Config) -> Vec<Row> {
+///
+/// `out` — открытый CSV: каждая партия дописывается и сбрасывается на диск
+/// сразу, поэтому длинный прогон не теряет результаты при остановке. При
+/// равной силе вторая партия пары — точная копия первой: тот же seed и те же
+/// силы дают тот же ход, повторять поиск незачем.
+fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
     let mut rows: Vec<Row> = Vec::new();
     let a = cfg.difficulty;
     let b = cfg.difficulty_black.unwrap_or(a);
-    for &chess in &cfg.chess {
-        for &checkers in &cfg.checkers {
-            for index in 0..cfg.games {
-                let seed = seed_for(index);
+    let equal = a == b;
+    for (chess, checkers) in combos(cfg) {
+        let label = match cfg.twilight {
+            Twilight::Auto { max_secs } => format!("авто 10–{:.0} с", auto_max_clamped(max_secs)),
+            Twilight::ByMoves => format!("шахматы {chess} / шашки {checkers}"),
+        };
+        let started = Instant::now();
+        for index in 0..cfg.games {
+            let seed = seed_for(index);
+            if equal {
+                // Пара при равной силе: играем один раз, вторую строку копируем.
+                let row = play(
+                    chess,
+                    checkers,
+                    a,
+                    b,
+                    cfg.holds,
+                    cfg.draw_plies,
+                    seed,
+                    index,
+                    cfg.search,
+                    cfg.twilight,
+                );
+                emit(cfg, row.clone(), &mut rows, out);
+                emit(cfg, row, &mut rows, out);
+            } else {
                 // Пара: A белыми, затем B белыми — тот же seed, те же часы.
-                rows.push(play(
+                let first = play(
                     chess,
                     checkers,
                     a,
@@ -279,8 +387,10 @@ fn play_all(cfg: &Config) -> Vec<Row> {
                     seed,
                     index,
                     cfg.search,
-                ));
-                rows.push(play(
+                    cfg.twilight,
+                );
+                emit(cfg, first, &mut rows, out);
+                let second = play(
                     chess,
                     checkers,
                     b,
@@ -290,66 +400,80 @@ fn play_all(cfg: &Config) -> Vec<Row> {
                     seed,
                     index,
                     cfg.search,
-                ));
+                    cfg.twilight,
+                );
+                emit(cfg, second, &mut rows, out);
             }
+            let done = index + 1;
+            let elapsed = started.elapsed().as_secs_f64();
+            let per = elapsed / done as f64;
+            let eta = per * (cfg.games - done) as f64;
             eprint!(
-                "\rсыграно: шахматы {} / шашки {} — {} пар ({} партий)",
-                chess,
-                checkers,
-                cfg.games,
-                cfg.games * 2
+                "\r{label}: пара {done}/{}; {:.0} с; осталось ~{:.0} с",
+                cfg.games, elapsed, eta
             );
         }
+        eprintln!();
     }
-    eprintln!();
     rows
 }
 
-/// CSV: подробные данные по каждой партии (по нему можно строить свои срезы).
-///
-/// Старые колонки оставлены на своих местах, новые добавлены в конец, чтобы
-/// внешние срезы не ломались.
-fn csv_text(cfg: &Config, rows: &[Row]) -> String {
-    let mut csv = String::from(
-        "holds,draw_plies,chess_moves,checkers_moves,seed,result,winner,plies,caps_chess,caps_checkers,flips,last_flip_material,winner_behind,flip_decided,plies_chess,plies_checkers,pair,white_diff,black_diff,ms,ms_total,depth,depth_max\n",
-    );
-    for r in rows {
-        let winner = match r.winner {
-            Some(Side::White) => "white",
-            Some(Side::Black) => "black",
-            None => "",
-        };
-        let moves = r.plies.max(1) as u128;
-        let ms = r.ms_total / moves;
-        let depth = r.depth_sum as f32 / r.plies.max(1) as f32;
-        csv.push_str(&format!(
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:.1},{}\n",
-            cfg.holds,
-            cfg.draw_plies,
-            r.chess,
-            r.checkers,
-            r.seed,
-            r.result.replace(',', ";"),
-            winner,
-            r.plies,
-            r.caps_chess,
-            r.caps_checkers,
-            r.flips,
-            r.last_flip_material,
-            r.winner_behind as u8,
-            r.flip_decided as u8,
-            r.plies_chess,
-            r.plies_checkers,
-            r.pair,
-            diff_tag(r.white),
-            diff_tag(r.black),
-            ms,
-            r.ms_total,
-            depth,
-            r.depth_max,
-        ));
+/// Дописывает строку в CSV (если файл открыт) и в память для сводки.
+fn emit(cfg: &Config, row: Row, rows: &mut Vec<Row>, out: &mut Option<std::fs::File>) {
+    if let Some(f) = out.as_mut() {
+        let _ = f.write_all(csv_row(cfg, &row).as_bytes());
+        let _ = f.flush();
     }
-    csv
+    rows.push(row);
+}
+
+/// Шапка CSV: одна на весь турнир.
+fn csv_header() -> &'static str {
+    "holds,draw_plies,chess_moves,checkers_moves,seed,result,winner,plies,caps_chess,caps_checkers,flips,last_flip_material,winner_behind,flip_decided,plies_chess,plies_checkers,pair,white_diff,black_diff,ms,ms_total,depth,depth_max,twilight,auto_max_secs\n"
+}
+
+/// Одна строка CSV. `result` может содержать запятую — заменяем на `;`.
+fn csv_row(cfg: &Config, r: &Row) -> String {
+    let (tw_tag, auto_max_secs) = match cfg.twilight {
+        Twilight::Auto { max_secs } => ("auto", auto_max_clamped(max_secs)),
+        Twilight::ByMoves => ("moves", 0.0),
+    };
+    let winner = match r.winner {
+        Some(Side::White) => "white",
+        Some(Side::Black) => "black",
+        None => "",
+    };
+    let moves = r.plies.max(1) as u128;
+    let ms = r.ms_total / moves;
+    let depth = r.depth_sum as f32 / r.plies.max(1) as f32;
+    format!(
+        "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:.1},{},{},{:.0}\n",
+        cfg.holds,
+        cfg.draw_plies,
+        r.chess,
+        r.checkers,
+        r.seed,
+        r.result.replace(',', ";"),
+        winner,
+        r.plies,
+        r.caps_chess,
+        r.caps_checkers,
+        r.flips,
+        r.last_flip_material,
+        r.winner_behind as u8,
+        r.flip_decided as u8,
+        r.plies_chess,
+        r.plies_checkers,
+        r.pair,
+        diff_tag(r.white),
+        diff_tag(r.black),
+        ms,
+        r.ms_total,
+        depth,
+        r.depth_max,
+        tw_tag,
+        auto_max_secs,
+    )
 }
 
 /// Очки стороны `side` в одной партии: победа 1, ничья 0.5, поражение 0.
@@ -406,22 +530,48 @@ fn pair_score(cfg: &Config, set: &[&Row]) -> Option<(f32, f32)> {
 /// комбинациям длин фаз. Прогресс печатается в stderr через `\r`: при
 /// сотнях партий турнир идёт минуты, и видеть, что он не завис, важно.
 pub fn run(cfg: &Config) {
-    let rows = play_all(cfg);
-
     let mode = match cfg.search {
         Search::Budget => "бюджетный, как в игре",
         Search::Full => "полный перебор (--arena-full)",
     };
-    println!("поиск: {mode}; парные игры с обменом цветов");
+    let tw = match cfg.twilight {
+        Twilight::ByMoves => "смена по ходам".to_string(),
+        Twilight::Auto { max_secs } => format!(
+            "смена по времени: авто 10–{:.0} с (виртуальные 3 с/полуход)",
+            auto_max_clamped(max_secs)
+        ),
+    };
+    // Печатаем эффективный конфиг до старта: опечатка в ключах не должна
+    // приводить к многочасовому прогону «не того» турнира.
+    println!(
+        "конфиг: пар={}, шахматы={:?}, шашки={:?}, A={:?}, B={:?}, holds={}, draw_plies={}",
+        cfg.games,
+        cfg.chess,
+        cfg.checkers,
+        cfg.difficulty,
+        cfg.difficulty_black,
+        cfg.holds,
+        cfg.draw_plies
+    );
+    println!("поиск: {mode}; {tw}; парные игры с обменом цветов");
+    if cfg.difficulty == cfg.difficulty_black.unwrap_or(cfg.difficulty) {
+        println!("равная сила: вторая партия пары — копия первой (поиск не повторяется)");
+    }
     println!();
 
-    let csv = csv_text(cfg, &rows);
-    if let Ok(mut f) = std::fs::File::create(&cfg.out) {
-        let _ = f.write_all(csv.as_bytes());
+    // CSV открываем сразу: каждая партия дописывается на диск, и обрыв
+    // длинного прогона не теряет уже сыгранное.
+    let mut out = std::fs::File::create(&cfg.out).ok();
+    if let Some(f) = out.as_mut() {
+        let _ = f.write_all(csv_header().as_bytes());
+        let _ = f.flush();
         println!("CSV: {}", cfg.out.display());
     } else {
         println!("не удалось записать {}", cfg.out.display());
     }
+
+    let rows = play_all(cfg, &mut out);
+    drop(out);
 
     println!();
     // Сводка 1: результаты по цветам и парный счёт.
@@ -440,48 +590,47 @@ pub fn run(cfg: &Config) {
         "перевес",
         "счёт A:B"
     );
-    for &chess in &cfg.chess {
-        for &checkers in &cfg.checkers {
-            let set: Vec<&Row> = rows
-                .iter()
-                .filter(|r| r.chess == chess && r.checkers == checkers)
-                .collect();
-            let games = set.len().max(1) as f32;
-            let white = set.iter().filter(|r| r.winner == Some(Side::White)).count();
-            let black = set.iter().filter(|r| r.winner == Some(Side::Black)).count();
-            let draws = set.iter().filter(|r| r.result.starts_with("draw")).count();
-            let unfinished = set
-                .iter()
-                .filter(|r| r.result.starts_with("unfinished"))
-                .count();
-            let white_pct = white as f32 / games * 100.0;
-            let black_pct = black as f32 / games * 100.0;
-            let equal = cfg.difficulty == cfg.difficulty_black.unwrap_or(cfg.difficulty);
-            let edge = if equal {
-                format!("{:+.0} п.п.", white_pct - black_pct)
-            } else {
-                "—".to_string()
-            };
-            let score = match pair_score(cfg, &set) {
-                Some((a, b)) => format!("{a:.1}:{b:.1}"),
-                None => "—".to_string(),
-            };
-            println!(
-                "{:>6} {:>7} | {:>4} {:>6} {:>4} {:>4} {:>4} {:>4} | {:>6.0} {:>6.0} {:>8} | {:>9}",
-                chess,
-                checkers,
-                set.len() / 2,
-                set.len(),
-                white,
-                black,
-                draws,
-                unfinished,
-                white_pct,
-                black_pct,
-                edge,
-                score
-            );
-        }
+    for (chess, checkers) in combos(cfg) {
+        let (chess_label, checkers_label) = combo_labels(cfg, chess, checkers);
+        let set: Vec<&Row> = rows
+            .iter()
+            .filter(|r| r.chess == chess && r.checkers == checkers)
+            .collect();
+        let games = set.len().max(1) as f32;
+        let white = set.iter().filter(|r| r.winner == Some(Side::White)).count();
+        let black = set.iter().filter(|r| r.winner == Some(Side::Black)).count();
+        let draws = set.iter().filter(|r| r.result.starts_with("draw")).count();
+        let unfinished = set
+            .iter()
+            .filter(|r| r.result.starts_with("unfinished"))
+            .count();
+        let white_pct = white as f32 / games * 100.0;
+        let black_pct = black as f32 / games * 100.0;
+        let equal = cfg.difficulty == cfg.difficulty_black.unwrap_or(cfg.difficulty);
+        let edge = if equal {
+            format!("{:+.0} п.п.", white_pct - black_pct)
+        } else {
+            "—".to_string()
+        };
+        let score = match pair_score(cfg, &set) {
+            Some((a, b)) => format!("{a:.1}:{b:.1}"),
+            None => "—".to_string(),
+        };
+        println!(
+            "{:>6} {:>7} | {:>4} {:>6} {:>4} {:>4} {:>4} {:>4} | {:>6.0} {:>6.0} {:>8} | {:>9}",
+            chess_label,
+            checkers_label,
+            set.len() / 2,
+            set.len(),
+            white,
+            black,
+            draws,
+            unfinished,
+            white_pct,
+            black_pct,
+            edge,
+            score
+        );
     }
 
     println!();
@@ -490,35 +639,34 @@ pub fn run(cfg: &Config) {
         "{:>6} {:>7} | {:>6} {:>6} {:>7} {:>6} | {:>6} {:>6} {:>6} {:>6}",
         "шахм.", "шашки", "длина", "смены", "лидер↓", "флип", "шах.х", "шаш.х", "шах.вз", "шаш.вз"
     );
-    for &chess in &cfg.chess {
-        for &checkers in &cfg.checkers {
-            let set: Vec<&Row> = rows
-                .iter()
-                .filter(|r| r.chess == chess && r.checkers == checkers)
-                .collect();
-            let n = set.len().max(1) as f32;
-            let plies: f32 = set.iter().map(|r| r.plies as f32).sum::<f32>() / n;
-            let flips: f32 = set.iter().map(|r| r.flips as f32).sum::<f32>() / n;
-            let behind = set.iter().filter(|r| r.winner_behind).count() as f32 / n;
-            let decided = set.iter().filter(|r| r.flip_decided).count() as f32 / n;
-            let pc: f32 = set.iter().map(|r| r.plies_chess as f32).sum::<f32>() / n;
-            let pk: f32 = set.iter().map(|r| r.plies_checkers as f32).sum::<f32>() / n;
-            let cc: f32 = set.iter().map(|r| r.caps_chess as f32).sum::<f32>() / n;
-            let ck: f32 = set.iter().map(|r| r.caps_checkers as f32).sum::<f32>() / n;
-            println!(
-                "{:>6} {:>7} | {:>6.1} {:>6.1} {:>6.0}% {:>5.0}% | {:>6.1} {:>6.1} {:>6.1} {:>6.1}",
-                chess,
-                checkers,
-                plies,
-                flips,
-                behind * 100.0,
-                decided * 100.0,
-                pc,
-                pk,
-                cc,
-                ck
-            );
-        }
+    for (chess, checkers) in combos(cfg) {
+        let (chess_label, checkers_label) = combo_labels(cfg, chess, checkers);
+        let set: Vec<&Row> = rows
+            .iter()
+            .filter(|r| r.chess == chess && r.checkers == checkers)
+            .collect();
+        let n = set.len().max(1) as f32;
+        let plies: f32 = set.iter().map(|r| r.plies as f32).sum::<f32>() / n;
+        let flips: f32 = set.iter().map(|r| r.flips as f32).sum::<f32>() / n;
+        let behind = set.iter().filter(|r| r.winner_behind).count() as f32 / n;
+        let decided = set.iter().filter(|r| r.flip_decided).count() as f32 / n;
+        let pc: f32 = set.iter().map(|r| r.plies_chess as f32).sum::<f32>() / n;
+        let pk: f32 = set.iter().map(|r| r.plies_checkers as f32).sum::<f32>() / n;
+        let cc: f32 = set.iter().map(|r| r.caps_chess as f32).sum::<f32>() / n;
+        let ck: f32 = set.iter().map(|r| r.caps_checkers as f32).sum::<f32>() / n;
+        println!(
+            "{:>6} {:>7} | {:>6.1} {:>6.1} {:>6.0}% {:>5.0}% | {:>6.1} {:>6.1} {:>6.1} {:>6.1}",
+            chess_label,
+            checkers_label,
+            plies,
+            flips,
+            behind * 100.0,
+            decided * 100.0,
+            pc,
+            pk,
+            cc,
+            ck
+        );
     }
 
     println!();
@@ -531,6 +679,10 @@ pub fn run(cfg: &Config) {
     println!("«флип» — доля партий, решённых в первые два полухода после смены фаз.");
     println!("«шах.х/шаш.х» — средние полуходы в фазе, «вз» — средние взятия в фазе.");
     println!("В CSV: ms — среднее время на полуход, ms_total — сумма за партию, depth — средняя глубина, depth_max — максимум.");
+    if matches!(cfg.twilight, Twilight::Auto { .. }) {
+        println!("«авто» — смена по времени: каждая фаза 10..auto_max с; часы виртуальные, 3 с фазы на полуход.");
+        println!("В CSV: twilight — moves/auto, auto_max_secs — максимум случайной длительности фазы (0 для moves).");
+    }
 }
 
 #[cfg(test)]
@@ -549,6 +701,7 @@ mod tests {
             draw_plies: 20,
             out,
             search: Search::Full,
+            twilight: Twilight::ByMoves,
         }
     }
 
@@ -568,6 +721,8 @@ mod tests {
             "ms_total",
             "depth",
             "depth_max",
+            "twilight",
+            "auto_max_secs",
         ] {
             assert!(
                 header.split(',').any(|c| c == col),
@@ -591,6 +746,7 @@ mod tests {
             0xDEAD_BEEF,
             0,
             Search::Full,
+            Twilight::ByMoves,
         );
         let b = play(
             4,
@@ -602,6 +758,7 @@ mod tests {
             0xDEAD_BEEF,
             0,
             Search::Full,
+            Twilight::ByMoves,
         );
         assert_eq!(a.result, b.result);
         assert_eq!(a.plies, b.plies);
@@ -641,6 +798,7 @@ mod tests {
             draw_plies: 20,
             out: PathBuf::from("unused.csv"),
             search: Search::Full,
+            twilight: Twilight::ByMoves,
         };
         let win = |white: Difficulty, black: Difficulty, winner: Option<Side>, result: &str| Row {
             chess: 4,
@@ -693,6 +851,7 @@ mod tests {
             draw_plies: 20,
             out: PathBuf::from("unused.csv"),
             search: Search::Full,
+            twilight: Twilight::ByMoves,
         };
         let mk = |pair: usize, white: Difficulty, black: Difficulty, winner: Option<Side>, result: &str| Row {
             chess: 4,
@@ -725,5 +884,59 @@ mod tests {
         let u2 = mk(1, Difficulty::Medium, Difficulty::Hard, None, "unfinished");
         let set = vec![&d1, &d2, &u1, &u2];
         assert_eq!(pair_score(&cfg, &set), Some((1.0, 1.0)));
+    }
+
+    #[test]
+    fn auto_config_uses_single_combo() {
+        let cfg = Config {
+            games: 1,
+            chess: vec![4, 6, 8],
+            checkers: vec![2, 4, 6, 8],
+            difficulty: Difficulty::Easy,
+            difficulty_black: None,
+            holds: 0,
+            draw_plies: 20,
+            out: PathBuf::from("unused.csv"),
+            search: Search::Budget,
+            twilight: Twilight::Auto { max_secs: 20.0 },
+        };
+        assert_eq!(combos(&cfg), vec![(0, 0)]);
+    }
+
+    #[test]
+    fn auto_time_mode_flips_phase_and_is_deterministic() {
+        let tw = Twilight::Auto { max_secs: 20.0 };
+        let a = play(
+            0,
+            0,
+            Difficulty::Easy,
+            Difficulty::Easy,
+            0,
+            20,
+            0xABCD_1234_5678_9F01,
+            0,
+            Search::Full,
+            tw,
+        );
+        let b = play(
+            0,
+            0,
+            Difficulty::Easy,
+            Difficulty::Easy,
+            0,
+            20,
+            0xABCD_1234_5678_9F01,
+            0,
+            Search::Full,
+            tw,
+        );
+        assert_eq!(a.result, b.result);
+        assert_eq!(a.plies, b.plies);
+        assert_eq!(a.flips, b.flips);
+        assert!(a.plies > 0);
+        assert!(
+            a.flips >= 1,
+            "за 10–20-секундные фазы природа должна смениться хотя бы раз"
+        );
     }
 }

@@ -2443,8 +2443,8 @@ mod tests {
             ("b4", "P"),
         ]);
         g.twilight_by_moves = true;
-        g.set_phase_len(Phase::Checkers, 4); // 4 полных хода = 8 полуходов
-        g.plies_in_phase = 7; // остался один полуход до смены
+        g.set_phase_len(Phase::Checkers, 4); // 4 полных хода = 7 полуходов (начинающий — на ход больше)
+        g.plies_in_phase = 6; // остался один полуход до смены
         g.turn = Side::White;
         assert_eq!(g.full_moves_to_switch(), 1, "до смены один полный ход");
         let m = g.mirrored();

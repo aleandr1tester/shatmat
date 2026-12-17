@@ -568,7 +568,10 @@ impl Game {
             // любую; «только самая длинная» — правило международных шашек.
             max_chain: false,
             king_escape: true,
-            starter_ends: false,
+            // Правило «фазу заканчивает начинающий» включено по умолчанию:
+            // иначе в «по ходам» последний ход перед сменой всегда за чёрными
+            // (HH 6/4 — 24% белых; с правилом 48%). Выключено — старое поведение.
+            starter_ends: true,
             // Чип «Пешка-дамка → ферзь» включён по умолчанию: пешка,
             // ставшая дамкой в шашках, возвращается в шахматы ферзём.
             damka_pawn_queen: true,
@@ -4631,6 +4634,7 @@ mod tests {
     #[test]
     fn phase_switches_after_full_moves() {
         let mut g = test_game();
+        g.starter_ends = false; // старое поведение: по N ходов каждому
         g.set_twilight_by_moves(true);
         g.set_phase_len(Phase::Chess, 4);
         g.set_phase_len(Phase::Checkers, 4);
@@ -4691,6 +4695,7 @@ mod tests {
     #[test]
     fn full_moves_to_switch_counts_down() {
         let mut g = test_game();
+        g.starter_ends = false; // старое поведение: по N ходов каждому
         g.set_twilight_by_moves(true);
         g.set_phase_len(Phase::Chess, 6);
         g.set_phase_len(Phase::Checkers, 6);

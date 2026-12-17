@@ -989,16 +989,17 @@ mod tests {
     #[test]
     fn starter_ends_rides_in_bit_42() {
         let mut r = default_rules();
-        assert!(!r.starter_ends, "по умолчанию правило выключено");
-        let off = encode(&r);
-        r.starter_ends = true;
+        assert!(r.starter_ends, "по умолчанию правило включено");
         let on = encode(&r);
+        r.starter_ends = false;
+        let off = encode(&r);
         assert_eq!(on.len(), 10, "код всё тот же — 9 символов");
-        assert_ne!(on, off, "код с правилом отличается");
+        assert_ne!(on, off, "код без правила отличается");
         let back = decode(&on).expect("читается");
         assert!(back.starter_ends, "флаг пережил код");
-        assert_eq!(back, r);
-        assert!(!decode(&off).unwrap().starter_ends, "старый код — без правила");
+        let back_off = decode(&off).expect("читается");
+        assert!(!back_off.starter_ends, "старый код — без правила");
+        assert_eq!(back_off, r);
 
         for nature in [Nature::Chess, Nature::Checkers] {
             let mut g = Game::new(20.0);

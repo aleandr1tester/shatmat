@@ -212,7 +212,8 @@ fn main() -> eframe::Result<()> {
     let mut arena_search = arena::Search::Budget;
     let mut arena_auto_max: Option<f32> = None;
     let mut arena_nature = "hybrid".to_string();
-    let mut arena_starter_ends = false;
+    // По умолчанию — как в игре: правило «фазу заканчивает начинающий» включено.
+    let mut arena_starter_ends = true;
     let mut arena_out = PathBuf::from("arena.csv");
     let mut replay_path: Option<PathBuf> = None;
     // --lang en — язык на один запуск (скриншоты, тесты), выбор не сохраняется.
@@ -281,6 +282,9 @@ fn main() -> eframe::Result<()> {
         }
         if args[i] == "--starter-ends" {
             arena_starter_ends = true;
+        }
+        if args[i] == "--no-starter-ends" {
+            arena_starter_ends = false;
         }
         if args[i] == "--auto-max" {
             if let Some(p) = args.get(i + 1) {
@@ -3087,7 +3091,7 @@ impl App {
                 .wrapping_add(1442695040888963407);
             let (tx, rx) = std::sync::mpsc::channel();
             // Демонстрация играет на выбранной сложности — как и будущая
-            // партия: «легко» — случайные ходы, «сложно» думает дольше
+            // партия: «легко» — мелкий поиск и жребий среди разумных ходов, «сложно» думает дольше
             // (до 2,5 с; пауза перед следующим ходом при этом сжимается).
             let difficulty = self.difficulty;
             std::thread::spawn(move || {

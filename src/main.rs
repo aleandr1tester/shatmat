@@ -1832,7 +1832,7 @@ fn rules_job(width: f32, game: &Game) -> egui::text::LayoutJob {
         "Компьютер думает 2–3 с и подсвечивает, какую фигуру берёт.",
         "После партии «Просмотр» показывает ходы по шагам с анимацией.",
         "При мате видны красные линии атак на короля, жёлтые линии фигур, перекрывающих выходы, и список матующих фигур.",
-        "С компьютером вы играете белыми; сложность меняет глубину.",
+        "С компьютером вы играете белыми или чёрными — выберите чипом «Вы играете»; сложность меняет глубину.",
     ];
 
     let draw_rules = [
@@ -2116,6 +2116,9 @@ pub struct App {
     win_sound_played: bool,
     mode: Mode,
     difficulty: Difficulty,
+    /// Какой стороной игрок играет против компьютера (чип «Вы играете»):
+    /// по умолчанию белыми; компьютер — противоположной (`ai_side`).
+    computer_side: Side,
     ai_wait: f32,
     ai_seed: u64,
     ai_preview: Option<Move>,
@@ -2348,6 +2351,17 @@ pub struct App {
     net_enabled: bool,
 }
 
+/// Сторона компьютера по стороне игрока: всегда противоположная.
+fn ai_side_for(player: Side) -> Side {
+    player.other()
+}
+
+/// Должен ли сейчас ходить компьютер: режим «с компьютером», партия идёт и
+/// очередь стороны ИИ (противоположной выбранной игроком).
+fn ai_to_move(mode: Mode, started: bool, turn: Side, player: Side) -> bool {
+    mode == Mode::Computer && started && turn == ai_side_for(player)
+}
+
 impl App {
     /// Создаёт приложение: определяет рендер, грузит ресурсы и состояние.
     ///
@@ -2499,6 +2513,7 @@ impl App {
                 Mode::Computer
             },
             difficulty: Difficulty::Medium,
+            computer_side: Side::White,
             ai_wait: 0.6,
             ai_seed: 0x9E37_79B9_7F4A_7C15,
             ai_preview: None,
@@ -3326,6 +3341,12 @@ impl App {
     /// Поиск хода идёт в отдельном потоке. На длинных шашечных позициях он
     /// занимает секунды; если считать его прямо в кадре, окно замирает —
     /// ход игрока «зависает» и анимация начинается только после расчёта.
+    /// Сторона компьютера в партии с компьютером: противоположна стороне
+    /// игрока, выбранной чипом «Вы играете» (по умолчанию игрок — белые).
+    fn ai_side(&self) -> Side {
+        ai_side_for(self.computer_side)
+    }
+
     fn update_ai(&mut self, dt: f32) {
         // Пока листаем итоговую партию, компьютер не должен ходить.
         if self.final_ply.is_some() {
@@ -3364,7 +3385,7 @@ impl App {
         {
             return;
         }
-        if self.game.turn != Side::Black {
+        if !ai_to_move(self.mode, self.started, self.game.turn, self.computer_side) {
             self.ai_stop_search();
             self.ai_preview = None;
             self.ai_preview_phase = None;
@@ -4549,7 +4570,7 @@ impl App {
         if self.game.is_over() {
             return;
         }
-        if self.mode == Mode::Computer && self.game.turn == Side::Black {
+        if self.mode == Mode::Computer && self.game.turn == self.ai_side() {
             return;
         }
         // в сетевой партии ходит только своя сторона
@@ -5686,7 +5707,7 @@ impl App {
         // заливку, которую клетки получат после хода. Остаётся красная
         // отметка жертвы: кольца на клетке и линия от фигуры.
         if let Some(mv) = self.ai_preview {
-            if self.mode == Mode::Computer && g.turn == Side::Black && !g.is_over() {
+            if self.mode == Mode::Computer && g.turn == self.ai_side() && !g.is_over() {
                 let pulse = 0.5 + 0.5 * (self.time * 5.0).sin();
                 if mv.from == mv.to {
                     // Камень: кольцо на точке постановки; если мина кого-то
@@ -7101,7 +7122,7 @@ impl App {
             "переход ждёт конца взятия".to_string()
         } else if g.passes >= 2 {
             "нет ходов — сумерки выводят из тупика".to_string()
-        } else if !lobby && self.mode == Mode::Computer && g.turn == Side::Black {
+        } else if !lobby && self.mode == Mode::Computer && g.turn == self.ai_side() {
             "компьютер думает…".to_string()
         } else {
             i18n::trf(
@@ -7250,6 +7271,40 @@ impl App {
                 }
             }
             y += chip_h + 8.0;
+            // «Вы играете»: сторону выбирают до начала партии (в лобби или
+            // после её конца, перед «Новой партией»). В идущей партии чип не
+            // показываем: иначе компьютер на лету менял бы сторону.
+            if !self.started || self.game.is_over() {
+                text(
+                    painter,
+                    Pos2::new(x, y + chip_h * 0.5),
+                    Align2::LEFT_CENTER,
+                    "ВЫ ИГРАЕТЕ",
+                    9.0,
+                    alpha(cur.text_dim, 0.75),
+                );
+                let sw = (chips_w - 8.0) / 2.0;
+                for (i, (side, label)) in [Side::White, Side::Black]
+                    .into_iter()
+                    .zip(["белыми", "чёрными"])
+                    .enumerate()
+                {
+                    let r = Rect::from_min_size(
+                        Pos2::new(chips_x + i as f32 * (sw + 8.0), y),
+                        Vec2::new(sw, chip_h),
+                    );
+                    if chip(ui, r, label, self.computer_side == side, &cur) {
+                        self.computer_side = side;
+                        self.ai_rx = None;
+                        self.ai_started = None;
+                        self.ai_retry = 0.0;
+                        self.ai_preview = None;
+                        self.ai_preview_phase = None;
+                        self.ai_wait = 0.5;
+                    }
+                }
+                y += chip_h + 8.0;
+            }
         }
 
         divider(painter, x, y, w, cur.text_dim);
@@ -8109,6 +8164,10 @@ impl App {
             Difficulty::Hard => "hard",
             Difficulty::Expert => "expert",
         };
+        let comp_side = match self.computer_side {
+            Side::White => "white",
+            Side::Black => "black",
+        };
         let captured = match self.captured_view {
             CapturedView::WhiteLeft => "white_left",
             CapturedView::BlackLeft => "black_left",
@@ -8134,6 +8193,8 @@ mode={mode}
 nature={nature}
 \
 difficulty={diff}
+\
+computer_side={comp_side}
 \
 phase_mode={phase_mode}
 \
@@ -8375,6 +8436,9 @@ net_host_black={}
             "expert" => Difficulty::Expert,
             _ => self.difficulty,
         };
+        if let Some(v) = get("computer_side") {
+            self.computer_side = if v == "black" { Side::Black } else { Side::White };
+        }
         self.log_enabled = flag("log_enabled", self.log_enabled);
         self.show_checker_icons = flag("checker_icons", self.show_checker_icons);
         self.mate_lines = flag("mate_lines", self.mate_lines);
@@ -13208,7 +13272,7 @@ impl eframe::App for App {
         }
         if self.started && !self.rules && !self.settings && self.final_ply.is_none() {
             self.game.phase_hold = self.mode == Mode::Computer
-                && self.game.turn == Side::Black
+                && self.game.turn == self.ai_side()
                 && !self.game.is_over();
             self.game.tick(dt);
             // Страховка от зависшей сетевой партии: считаем, сколько соперник
@@ -13344,7 +13408,7 @@ impl eframe::App for App {
         if !self.rules
             && !self.settings
             && self.mode == Mode::Computer
-            && self.game.turn == Side::Black
+            && self.game.turn == self.ai_side()
             && self.game.pending_promotion.is_some()
         {
             self.game.choose_promotion(Kind::Queen);
@@ -15403,6 +15467,26 @@ mod tests {
         );
         let code = updater::post_form("docs.google.com", &path, &body).expect("запрос ушёл");
         assert!((200..400).contains(&code), "форма ответила кодом {code}");
+    }
+
+    /// «Вы играете»: компьютер всегда играет противоположной стороной;
+    /// по умолчанию игрок — белые (компьютер — чёрные), как и было раньше.
+    #[test]
+    fn computer_side_and_ai_side_are_opposite() {
+        assert_eq!(ai_side_for(Side::White), Side::Black);
+        assert_eq!(ai_side_for(Side::Black), Side::White);
+    }
+
+    /// Если игрок выбрал чёрных, компьютер (белые) ходит первым — и наоборот,
+    /// при белых игрока первым ходит игрок. В «вдвоём» и до старта ИИ молчит.
+    #[test]
+    fn ai_moves_first_when_player_picks_black() {
+        assert!(ai_to_move(Mode::Computer, true, Side::White, Side::Black));
+        assert!(!ai_to_move(Mode::Computer, true, Side::Black, Side::Black));
+        assert!(!ai_to_move(Mode::Computer, true, Side::White, Side::White));
+        assert!(ai_to_move(Mode::Computer, true, Side::Black, Side::White));
+        assert!(!ai_to_move(Mode::Hotseat, true, Side::White, Side::Black));
+        assert!(!ai_to_move(Mode::Computer, false, Side::White, Side::Black));
     }
 
 }

@@ -427,8 +427,8 @@ msgstr "After the game, \"Review\" shows the moves step by step with animation."
 msgid "При мате видны красные линии атак на короля, жёлтые линии фигур, перекрывающих выходы, и список матующих фигур."
 msgstr "On checkmate you see red attack lines on the king, yellow lines of the pieces blocking the escapes, and a list of the mating pieces."
 
-msgid "С компьютером вы играете белыми; сложность меняет глубину."
-msgstr "Against the computer you play white; difficulty changes the depth."
+msgid "С компьютером вы играете белыми или чёрными — выберите чипом «Вы играете»; сложность меняет глубину."
+msgstr "Against the computer you play white or black — pick it with the \"You play\" chip; the difficulty changes the depth."
 
 msgid "КОГДА ФИГУРЫ — ШАХМАТЫ\n"
 msgstr "WHEN THE PIECES ARE CHESS\n"
@@ -2035,3 +2035,13 @@ msgstr "Gap d7"
 
 msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
 msgstr "Pawn d7 has left (d7–d5) — there is a gap in the wall. Now d7 and e7 in the gap, and d8, e8 right behind it, are available (green dots)."
+
+msgid "ВЫ ИГРАЕТЕ"
+msgstr "YOU PLAY"
+
+msgid "белыми"
+msgstr "white"
+
+msgid "чёрными"
+msgstr "black"
+

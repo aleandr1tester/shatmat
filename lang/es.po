@@ -427,8 +427,8 @@ msgstr "Tras la partida, «Revisión» muestra los movimientos paso a paso con a
 msgid "При мате видны красные линии атак на короля, жёлтые линии фигур, перекрывающих выходы, и список матующих фигур."
 msgstr "Con jaque mate se ven las líneas rojas de los ataques al rey, las líneas amarillas de las piezas que bloquean las salidas y una lista de las piezas que dan mate."
 
-msgid "С компьютером вы играете белыми; сложность меняет глубину."
-msgstr "Contra la computadora juega con blancas; la dificultad cambia la profundidad."
+msgid "С компьютером вы играете белыми или чёрными — выберите чипом «Вы играете»; сложность меняет глубину."
+msgstr "Contra la computadora juega con blancas o negras — elígelo con el chip «Usted juega»; la dificultad cambia la profundidad."
 
 msgid "КОГДА ФИГУРЫ — ШАХМАТЫ\n"
 msgstr "CUANDO LAS PIEZAS SON DE AJEDREZ\n"
@@ -2035,3 +2035,13 @@ msgstr "Brecha d7"
 
 msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
 msgstr "El peón d7 se ha ido (d7–d5): hay una brecha en el muro. Ahora están disponibles d7 y e7 en la brecha y d8, e8 justo detrás (puntos verdes)."
+
+msgid "ВЫ ИГРАЕТЕ"
+msgstr "USTED JUEGA"
+
+msgid "белыми"
+msgstr "blancas"
+
+msgid "чёрными"
+msgstr "negras"
+

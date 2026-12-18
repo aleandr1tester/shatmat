@@ -427,8 +427,8 @@ msgstr "Maçtan sonra «İzleme» hamleleri animasyonla adım adım gösterir."
 msgid "При мате видны красные линии атак на короля, жёлтые линии фигур, перекрывающих выходы, и список матующих фигур."
 msgstr "Mat durumunda şaha yönelik kırmızı saldırı çizgileri, çıkışları kapatan taşların sarı çizgileri ve mat eden taşların listesi görünür."
 
-msgid "С компьютером вы играете белыми; сложность меняет глубину."
-msgstr "Bilgisayara karşı beyazlarla oynarsınız; zorluk, arama derinliğini değiştirir."
+msgid "С компьютером вы играете белыми или чёрными — выберите чипом «Вы играете»; сложность меняет глубину."
+msgstr "Bilgisayara karşı beyazlarla veya siyahlarla oynarsınız — «Siz oynuyorsunuz» çipiyle seçin; zorluk, arama derinliğini değiştirir."
 
 msgid "КОГДА ФИГУРЫ — ШАХМАТЫ\n"
 msgstr "TAŞLAR SATRANÇKEN\n"
@@ -2035,3 +2035,13 @@ msgstr "Gedik d7"
 
 msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
 msgstr "d7 piyonu gitti (d7–d5) — duvarda bir gedik var. Artık gedikteki d7 ve e7 ile hemen ardındaki d8, e8 kullanılabilir (yeşil noktalar)."
+
+msgid "ВЫ ИГРАЕТЕ"
+msgstr "SİZ OYNUYORSUNUZ"
+
+msgid "белыми"
+msgstr "beyaz"
+
+msgid "чёрными"
+msgstr "siyah"
+

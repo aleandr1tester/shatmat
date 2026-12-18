@@ -427,8 +427,8 @@ msgstr "Après la partie, « Revoir » montre les coups pas à pas avec animatio
 msgid "При мате видны красные линии атак на короля, жёлтые линии фигур, перекрывающих выходы, и список матующих фигур."
 msgstr "En cas de mat, on voit les lignes rouges des attaques sur le roi, les lignes jaunes des pièces qui bloquent les issues, et la liste des pièces qui matent."
 
-msgid "С компьютером вы играете белыми; сложность меняет глубину."
-msgstr "Contre l'ordinateur, vous jouez les blancs ; la difficulté change la profondeur."
+msgid "С компьютером вы играете белыми или чёрными — выберите чипом «Вы играете»; сложность меняет глубину."
+msgstr "Contre l'ordinateur, vous jouez les blancs ou les noirs — choisissez avec la puce « Vous jouez » ; la difficulté change la profondeur."
 
 msgid "КОГДА ФИГУРЫ — ШАХМАТЫ\n"
 msgstr "QUAND LES PIÈCES SONT AUX ÉCHECS\n"
@@ -2035,3 +2035,13 @@ msgstr "Brèche d7"
 
 msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
 msgstr "Le pion d7 est parti (d7–d5) — il y a une brèche dans le mur. Maintenant d7 et e7 dans la brèche et d8, e8 juste derrière sont disponibles (points verts)."
+
+msgid "ВЫ ИГРАЕТЕ"
+msgstr "VOUS JOUEZ"
+
+msgid "белыми"
+msgstr "blancs"
+
+msgid "чёрными"
+msgstr "noirs"
+

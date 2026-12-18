@@ -307,7 +307,7 @@ ID игрока — 8 символов `XXXX-XXXX`; поэтому 8-симво�
 
 ### Настройки (`settings.cfg`, main.rs)
 
-Плоский `ключ=значение` рядом с `shatmat.exe`: `mode`, `difficulty`,
+Плоский `ключ=значение` рядом с `shatmat.exe`: `mode`, `difficulty`, `computer_side` (`white`/`black` — сторона игрока против компьютера; `App::computer_side`, `ai_side_for`/`ai_to_move`),
 `phase_mode` (`by_moves`/`auto`/`time`), длины фаз, правила шашек (в т.ч.
 `damka_pawn_queen`, `go_traps`, `mine_mode`=`all`/`anti`/`detain`), `anim`,
 `pulse`, `captured`, `font_index`, звук/музыка, `log_enabled`, `net_enabled`,

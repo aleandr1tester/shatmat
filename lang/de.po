@@ -429,8 +429,8 @@ msgstr "Nach der Partie zeigt „Wiederholung“ die Züge Schritt für Schritt 
 msgid "При мате видны красные линии атак на короля, жёлтые линии фигур, перекрывающих выходы, и список матующих фигур."
 msgstr "Beim Matt sind rote Angriffslinien auf den König, gelbe Linien der Figuren, die Auswege versperren, und eine Liste der mattierenden Figuren zu sehen."
 
-msgid "С компьютером вы играете белыми; сложность меняет глубину."
-msgstr "Gegen den Computer spielen Sie mit Weiß; die Schwierigkeit ändert die Suchtiefe."
+msgid "С компьютером вы играете белыми или чёрными — выберите чипом «Вы играете»; сложность меняет глубину."
+msgstr "Gegen den Computer spielen Sie Weiß oder Schwarz — wählen Sie es mit dem Chip „Sie spielen“; die Schwierigkeit ändert die Suchtiefe."
 
 msgid "КОГДА ФИГУРЫ — ШАХМАТЫ\n"
 msgstr "WENN DIE FIGUREN SCHACH SIND\n"
@@ -2037,3 +2037,13 @@ msgstr "Lücke d7"
 
 msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
 msgstr "Der Bauer d7 ist weg (d7–d5) — in der Wand ist eine Lücke. Jetzt sind d7 und e7 in der Lücke sowie d8, e8 gleich dahinter verfügbar (grüne Punkte)."
+
+msgid "ВЫ ИГРАЕТЕ"
+msgstr "SIE SPIELEN"
+
+msgid "белыми"
+msgstr "Weiß"
+
+msgid "чёрными"
+msgstr "Schwarz"
+

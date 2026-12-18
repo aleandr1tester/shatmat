@@ -28,7 +28,8 @@ below.
 - At startup a demonstration is running: the computer plays against itself, and
   the sidebar shows what a game looks like — moves, clocks, score, journal.
 - Press **"Play"** in the right panel or the `Space` key to start your game. By
-  default you play White against the computer.
+  default you play White against the computer; pick the side with the **"You
+  play" chip: white / black** (before the game starts).
 - Click your piece — it is highlighted, and the squares it can move to are
   marked. Click the square you want — the move is made.
 - Changed your mind? Click the piece again or click an empty square to clear the
@@ -167,6 +168,10 @@ The strength is chosen in the settings:
 - **Hard** — thinks longer and looks deeper.
 - **Expert** — the strongest level: looks even deeper and thinks the longest
   (up to 6 seconds a move).
+
+By default you play White. The panel has a **"You play": white / black** chip —
+it is shown in Computer mode before the game starts (and after it ends, before
+"New game"). Pick Black — the computer plays White and makes the first move.
 
 The computer does not cheat: it sees only what you see and respects every rule
 of the phase, including mandatory captures and capture chains. While it thinks,

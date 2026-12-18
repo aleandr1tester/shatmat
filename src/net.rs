@@ -1357,13 +1357,21 @@ impl Net {
 
     /// Начать ждать подключения.
     ///
-    /// Повторный вызов ничего не делает: либо сеанс уже есть, либо поток
-    /// ожидания уже запущен. Поток принимает только одного соперника
+    /// Повторный вызов ничего не делает, пока сеанс уже есть или поток
+    /// ожидания ещё работает. Поток принимает только одного соперника
     /// и завершается сам, как только сеанс установлен.
+    ///
+    /// P1.1: после обрыва (сеанса больше нет, а прежний поток уже завершён)
+    /// `host()` снова запускает ожидание — иначе хост не мог принять
+    /// вернувшегося соперника: старый `host_thread` оставался `Some`.
     pub fn host(&mut self) {
-        if self.session().is_some() || self.host_thread.is_some() {
+        if self.session().is_some() {
             return;
         }
+        if self.host_thread.as_ref().map(|t| !t.is_finished()).unwrap_or(false) {
+            return;
+        }
+        self.host_thread = None;
         self.host_stop = Arc::new(AtomicBool::new(false));
         let identity = self.identity.clone();
         let tx = self.events_tx.clone();

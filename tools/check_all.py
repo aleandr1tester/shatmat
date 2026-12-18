@@ -19,6 +19,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -154,6 +155,37 @@ def check_site():
                 errors.append("%s: снят на языке %s, а нужен %s" % (name, info.get("lang"), need))
 
 
+def check_net():
+    """Headless-автотест сети (P1.1): `shatmat --net-selftest` через check_net.py.
+
+    Без окна и OCR, ~5 с; нужен собранный exe (release). Если exe нет —
+    предупреждение, а не ошибка (check_all гоняют и по исходникам).
+    """
+    exe = os.path.join(
+        os.environ.get("CARGO_TARGET_DIR", os.path.expanduser("~/AppData/Local/shatmat-target")),
+        "release",
+        "shatmat.exe",
+    )
+    if not os.path.exists(exe):
+        warnings.append("сетевой автотест пропущен: нет exe (%s)" % exe)
+        return
+    try:
+        r = subprocess.run(
+            [sys.executable, os.path.join(ROOT, "tools", "check_net.py")],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+        )
+    except subprocess.TimeoutExpired:
+        errors.append("сетевой автотест: не уложился в 180 с")
+        return
+    if r.returncode != 0:
+        tail = (r.stdout or r.stderr or "").strip().splitlines()
+        errors.append("сетевой автотест: " + (tail[-1] if tail else "ошибка"))
+
+
 def main():
     # Тяжёлый UI-тест (кнопки/текст/языки) вынесен в tools/test_ui.py:
     # он долгий и запускается только перед публикацией (tools/release.ps1).
@@ -161,6 +193,7 @@ def main():
     check_docs()
     check_modals()
     check_site()
+    check_net()
     for w in warnings:
         print("предупреждение: " + w)
     for e in errors:

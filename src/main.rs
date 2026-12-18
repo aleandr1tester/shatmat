@@ -27,6 +27,7 @@ mod i18n;
 mod logging;
 mod music;
 mod net;
+mod nettest;
 mod rulecode;
 mod traps;
 mod sound;
@@ -216,6 +217,8 @@ fn main() -> eframe::Result<()> {
     let mut arena_starter_ends = true;
     let mut arena_out = PathBuf::from("arena.csv");
     let mut replay_path: Option<PathBuf> = None;
+    // Headless-автотест сети: --net-selftest (loopback, см. nettest.rs).
+    let mut net_selftest = false;
     // --lang en — язык на один запуск (скриншоты, тесты), выбор не сохраняется.
     let mut lang_arg: Option<String> = None;
     let mut i = 1;
@@ -270,6 +273,9 @@ fn main() -> eframe::Result<()> {
                 replay_path = Some(PathBuf::from(p));
                 i += 1;
             }
+        }
+        if args[i] == "--net-selftest" {
+            net_selftest = true;
         }
         if args[i] == "--arena" {
             arena_mode = true;
@@ -358,6 +364,9 @@ fn main() -> eframe::Result<()> {
     if let Some(path) = replay_path {
         replay::run(&path);
         return Ok(());
+    }
+    if net_selftest {
+        std::process::exit(nettest::run());
     }
     if arena_mode {
         let parse_diff = |s: &str| match s {

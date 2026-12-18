@@ -2047,3 +2047,5 @@ msgstr "Weiß"
 msgid "чёрными"
 msgstr "Schwarz"
 
+msgid "Белые всегда ходят первыми. Если хост выбрал чёрных, первый ход делает гость."
+msgstr "Weiß beginnt immer. Hat der Host Schwarz gewählt, macht der Gast den ersten Zug."

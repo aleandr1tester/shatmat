@@ -2045,3 +2045,5 @@ msgstr "blancs"
 msgid "чёрными"
 msgstr "noirs"
 
+msgid "Белые всегда ходят первыми. Если хост выбрал чёрных, первый ход делает гость."
+msgstr "Les blancs commencent toujours. Si l’hôte a choisi les noirs, l’invité joue le premier coup."

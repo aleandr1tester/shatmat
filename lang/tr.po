@@ -2045,3 +2045,5 @@ msgstr "beyaz"
 msgid "чёрными"
 msgstr "siyah"
 
+msgid "Белые всегда ходят первыми. Если хост выбрал чёрных, первый ход делает гость."
+msgstr "Beyazlar her zaman ilk hamleyi yapar. Ev sahibi siyahı seçtiyse ilk hamleyi konuk yapar."

@@ -2356,6 +2356,16 @@ fn ai_side_for(player: Side) -> Side {
     player.other()
 }
 
+/// Сторона игрока в сетевой партии: её задаёт хост — по умолчанию он играет
+/// белыми, но может уступить белые сопернику. Белые всегда ходят первыми,
+/// поэтому при «хост играет чёрными» первый ход делает гость.
+fn net_side_for(role: net::Role, host_black: bool) -> Side {
+    match (role, host_black) {
+        (net::Role::Host, false) | (net::Role::Joiner, true) => Side::White,
+        _ => Side::Black,
+    }
+}
+
 /// Должен ли сейчас ходить компьютер: режим «с компьютером», партия идёт и
 /// очередь стороны ИИ (противоположной выбранной игроком).
 fn ai_to_move(mode: Mode, started: bool, turn: Side, player: Side) -> bool {
@@ -3721,17 +3731,7 @@ impl App {
                     self.net_host_black = host_black;
         self.game.promotion_ends_chain = peer_settings & 4 != 0;
                     self.net_is_host = role == net::Role::Host;
-                    let my_side = if role == net::Role::Host {
-                        if host_black {
-                            Side::Black
-                        } else {
-                            Side::White
-                        }
-                    } else if host_black {
-                        Side::White
-                    } else {
-                        Side::Black
-                    };
+                    let my_side = net_side_for(role, host_black);
                     self.net_side = Some(my_side);
                     self.mode = Mode::Network;
                     self.started = true;
@@ -3824,7 +3824,9 @@ impl App {
                     move_left,
                 } => {
                     // Гость не спорит с хостом: подтягиваем таймеры к его.
-                    if self.mode == Mode::Network && self.net_side == Some(Side::Black) {
+                    // Условие по роли, а не по цвету: хост может играть
+                    // чёрными, и тогда гость-белые тоже принимает часы хоста.
+                    if self.mode == Mode::Network && !self.net_is_host {
                         let host_phase = if phase == 0 { Phase::Chess } else { Phase::Checkers };
                         if host_phase == self.game.phase {
                             self.game.phase_left = phase_left as f32 / 10.0;
@@ -10320,6 +10322,20 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 11.0,
                 alpha(pal.text_dim, 0.95),
             );
+            ry += h + 3.0;
+            // Белые всегда ходят первыми — поэтому выбор «хост чёрными»
+            // означает, что первый ход делает гость (он играет белыми).
+            let h = wrapped_text(
+                painter,
+                Pos2::new(right_x, ry),
+                right_w,
+                &i18n::tr_owned(
+                    "Белые всегда ходят первыми. Если хост выбрал чёрных, первый ход делает гость."
+                        .to_string(),
+                ),
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
             ry += h + 10.0;
         }
         if !self.net_enabled {
@@ -15486,7 +15502,17 @@ mod tests {
         assert!(!ai_to_move(Mode::Computer, true, Side::White, Side::White));
         assert!(ai_to_move(Mode::Computer, true, Side::Black, Side::White));
         assert!(!ai_to_move(Mode::Hotseat, true, Side::White, Side::Black));
-        assert!(!ai_to_move(Mode::Computer, false, Side::White, Side::Black));
+        assert!(!ai_to_move(Mode::Computer, true, Side::White, Side::Black));
     }
 
+    /// Сеть: сторону задаёт хост (по умолчанию он белые). Белые всегда ходят
+    /// первыми, поэтому при «хост играет чёрными» первый ход — за гостем.
+    #[test]
+    fn net_side_follows_host_choice_and_white_moves_first() {
+        assert_eq!(net_side_for(net::Role::Host, false), Side::White);
+        assert_eq!(net_side_for(net::Role::Joiner, false), Side::Black);
+        assert_eq!(net_side_for(net::Role::Host, true), Side::Black);
+        let guest = net_side_for(net::Role::Joiner, true);
+        assert_eq!(guest, Side::White, "хост чёрными — первый ход у гостя (белые)");
+    }
 }

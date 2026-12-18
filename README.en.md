@@ -182,7 +182,9 @@ its move clock runs and the phase clock stands still.
 - **Two players** — hot-seat, two players at one computer, moves alternate.
 - **Network** — enable "Network game" in the settings and the "Network" mode
   appears in the panel. One player presses "Wait for opponent" — that is the
-  host: they set the rules, the time and the side. The second player enters the
+  host: they set the rules, the time and the side. White always moves first: by
+  default the host plays White and starts; if the host picked Black, the guest
+  makes the first move. The second player enters the
   invitation code (or the address) and connects. Both computers must be on the
   same local network; if the opponent is not found — allow the game the ports
   **UDP 47772** and **TCP 47771** in the Windows firewall. The chat is in the

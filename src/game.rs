@@ -3288,6 +3288,62 @@ impl Game {
         // Далее: «фазу заканчивает начинающий». Хвост необязателен: без него
         // правило выключено (старые состояния читаются как выключенное).
         b.push(self.starter_ends as u8);
+        // P1.1 (#39): Sync с историей и счётчиками. Хвост после `starter_ends`
+        // необязателен: без него состояние читается как «истории нет».
+        // Без истории после реконнекта обнулялись бы счётчики ничьих
+        // (`no_capture_plies`, `quiet_king_plies`) и троекратное повторение.
+        let kind_u8 = |k: Kind| -> u8 {
+            match k {
+                Kind::Pawn => 0,
+                Kind::King => 1,
+                Kind::Queen => 2,
+                Kind::Rook => 3,
+                Kind::Bishop => 4,
+                Kind::Knight => 5,
+            }
+        };
+        let mut ext_flags = 0u8;
+        if self.king_escape {
+            ext_flags |= 1;
+        }
+        if self.move_timer {
+            ext_flags |= 2;
+        }
+        b.push(ext_flags);
+        b.push(self.draw_plies.min(255) as u8);
+        b.push(self.hold_max);
+        b.extend_from_slice(&(self.history.len() as u16).to_le_bytes());
+        b.extend_from_slice(&(self.position_history.len() as u16).to_le_bytes());
+        for m in &self.history {
+            b.push(match m.side {
+                Side::White => 0,
+                Side::Black => 1,
+            });
+            b.push(kind_u8(m.kind));
+            b.push(m.damka as u8);
+            b.push(pack_sq(m.from));
+            b.push(pack_sq(m.to));
+            match m.captured {
+                None => {
+                    b.push(0xFF);
+                    b.push(0xFF);
+                }
+                Some((s, k)) => {
+                    b.push(match s {
+                        Side::White => 0,
+                        Side::Black => 1,
+                    });
+                    b.push(kind_u8(k));
+                }
+            }
+            b.push(match m.phase {
+                Phase::Chess => 0,
+                Phase::Checkers => 1,
+            });
+        }
+        for k in &self.position_history {
+            b.extend_from_slice(&k.to_le_bytes());
+        }
         b
     }
 
@@ -3317,6 +3373,13 @@ impl Game {
         self.go_fresh = st.go_fresh;
         self.starter_ends = st.starter_ends;
         self.mine_mode = st.mine_mode;
+        // P1.1 (#39): история и счётчики ничьих переживают Sync/реконнект.
+        self.king_escape = st.king_escape;
+        self.move_timer = st.move_timer;
+        self.draw_plies = st.draw_plies;
+        self.hold_max = st.hold_max;
+        self.history = st.history;
+        self.position_history = st.position_history;
         self.turn = st.turn;
         self.board = st.board;
         self.twilight_by_moves = st.twilight_by_moves;
@@ -4505,6 +4568,13 @@ struct GameStateData {
     mine_mode: MineMode,
     /// «Фазу заканчивает начинающий» (хвост после масок); без байта — выкл.
     starter_ends: bool,
+    /// P1.1 (#39): история ходов, ключи позиций и счётчики/флаги для ничьих.
+    king_escape: bool,
+    move_timer: bool,
+    draw_plies: usize,
+    hold_max: u8,
+    history: Vec<MoveRecord>,
+    position_history: Vec<u64>,
 }
 
 fn rd_u8(d: &[u8], i: &mut usize) -> Option<u8> {
@@ -4700,6 +4770,83 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         }
     }
     let starter_ends = d.get(tail + 68).map(|b| *b != 0).unwrap_or(false);
+    // P1.1 (#39): хвост с историей и счётчиками после `starter_ends`:
+    // флаги (king_escape, move_timer), draw_plies, hold_max, длины истории и
+    // position_history, записи ходов (8 байт), ключи позиций (u64).
+    let ext = tail + 69;
+    let (king_escape, move_timer, draw_plies, hold_max, history, position_history) = if ext < d.len() {
+        let flags = *d.get(ext)?;
+        let draw_plies = *d.get(ext + 1)? as usize;
+        let hold_max = *d.get(ext + 2)?;
+        let n = u16::from_le_bytes([*d.get(ext + 3)?, *d.get(ext + 4)?]) as usize;
+        let m = u16::from_le_bytes([*d.get(ext + 5)?, *d.get(ext + 6)?]) as usize;
+        if n > 4096 || m > 4096 {
+            return None;
+        }
+        let kind_from = |b: u8| -> Option<Kind> {
+            match b {
+                0 => Some(Kind::Pawn),
+                1 => Some(Kind::King),
+                2 => Some(Kind::Queen),
+                3 => Some(Kind::Rook),
+                4 => Some(Kind::Bishop),
+                5 => Some(Kind::Knight),
+                _ => None,
+            }
+        };
+        let mut off = ext + 7;
+        let mut history = Vec::with_capacity(n);
+        for _ in 0..n {
+            let rec = d.get(off..off + 8)?;
+            let side = match rec[0] {
+                0 => Side::White,
+                1 => Side::Black,
+                _ => return None,
+            };
+            let kind = kind_from(rec[1])?;
+            let damka = rec[2] != 0;
+            let from = unpack_sq(rec[3])?;
+            let to = unpack_sq(rec[4])?;
+            let captured = match rec[5] {
+                0xFF => None,
+                0 => Some((Side::White, kind_from(rec[6])?)),
+                1 => Some((Side::Black, kind_from(rec[6])?)),
+                _ => return None,
+            };
+            let phase = match rec[7] {
+                0 => Phase::Chess,
+                1 => Phase::Checkers,
+                _ => return None,
+            };
+            history.push(MoveRecord {
+                side,
+                kind,
+                damka,
+                from,
+                to,
+                captured,
+                phase,
+            });
+            off += 8;
+        }
+        let mut position_history = Vec::with_capacity(m);
+        for _ in 0..m {
+            let b8 = d.get(off..off + 8)?;
+            position_history.push(u64::from_le_bytes(b8.try_into().ok()?));
+            off += 8;
+        }
+        (
+            flags & 1 != 0,
+            flags & 2 != 0,
+            draw_plies,
+            hold_max,
+            history,
+            position_history,
+        )
+    } else {
+        // Старое состояние без хвоста: истории нет, счётчики — по умолчанию.
+        (true, false, crate::game::NO_CAPTURE_DRAW_PLIES, 2, Vec::new(), Vec::new())
+    };
     Some(GameStateData {
         phase,
         nature,
@@ -4717,6 +4864,12 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         go_fresh,
         mine_mode,
         starter_ends,
+        king_escape,
+        move_timer,
+        draw_plies,
+        hold_max,
+        history,
+        position_history,
         turn,
         twilight_by_moves: flags[0] != 0,
         auto_phase: flags[1] != 0,
@@ -8203,5 +8356,59 @@ mod russian_checkers {
         assert!(g.is_over());
     }
 
+
+    /// P1.1 (#39): состояние для сети несёт историю и счётчики ничьих.
+    /// После export → import совпадают история, ключи позиций, счётчики
+    /// no_capture_plies/quiet_king_plies/repetition_count и флаги правил.
+    #[test]
+    fn state_roundtrip_keeps_history_and_draw_counters() {
+        let mut a = Game::new(25.0);
+        a.apply(Move { from: (4, 1), to: (4, 3), captured: None }); // e2-e4
+        a.apply(Move { from: (4, 6), to: (4, 4), captured: None }); // e7-e5
+        a.king_escape = false;
+        a.move_timer = true;
+        a.draw_plies = 7;
+        a.hold_max = 3;
+        a.position_history.push(0x1111_2222_3333_4444);
+        a.position_history.push(a.position_key());
+        let before_key = a.position_key();
+        let before_rep = a.repetition_count();
+        assert_eq!(a.no_capture_plies(), 2, "до экспорта счётчик не нулевой");
+        let data = a.export_state();
+        let mut b = Game::new(25.0);
+        assert!(b.import_state(&data), "состояние читается");
+        assert_eq!(b.history.len(), a.history.len());
+        for (x, y) in b.history.iter().zip(a.history.iter()) {
+            assert_eq!(x.side, y.side);
+            assert_eq!(x.kind, y.kind);
+            assert_eq!(x.damka, y.damka);
+            assert_eq!(x.from, y.from);
+            assert_eq!(x.to, y.to);
+            assert_eq!(x.captured, y.captured);
+            assert_eq!(x.phase, y.phase);
+        }
+        assert_eq!(b.position_history, a.position_history);
+        assert_eq!(b.position_key(), before_key);
+        assert_eq!(b.repetition_count(), before_rep, "троекратное повторение не обнулилось");
+        assert_eq!(b.no_capture_plies(), a.no_capture_plies());
+        assert_eq!(b.quiet_king_plies(), a.quiet_king_plies());
+        assert!(!b.king_escape, "king_escape доехал");
+        assert!(b.move_timer, "move_timer доехал");
+        assert_eq!(b.draw_plies, 7);
+        assert_eq!(b.hold_max, 3);
+        // Обратная совместимость: старое состояние без хвоста (ровно по
+        // `starter_ends`) читается как «истории нет», счётчики по умолчанию.
+        let ext_len = 7 + 8 * a.history.len() + 8 * a.position_history.len();
+        let cut = data.len() - ext_len;
+        let mut old = Game::new(25.0);
+        old.king_escape = false;
+        assert!(old.import_state(&data[..cut]), "старое состояние без хвоста");
+        assert!(old.history.is_empty());
+        assert!(old.position_history.is_empty());
+        assert!(old.king_escape, "без хвоста king_escape — по умолчанию true");
+        // А битый хвост (посреди записей) отвергается, а не читается молча.
+        let mut broken = Game::new(25.0);
+        assert!(!broken.import_state(&data[..data.len() - 8]));
+    }
 
 }

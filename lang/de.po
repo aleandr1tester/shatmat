@@ -2112,3 +2112,15 @@ msgstr "Aufgeben — die Partie endet sofort"
 
 msgid "Соперник отклонил ничью"
 msgstr "Gegner hat Remis abgelehnt"
+
+msgid "Первые шаги"
+msgstr "Erste Schritte"
+
+msgid "Нажмите «Играть» или кликните по доске — начнётся ваша партия."
+msgstr "Drücken Sie „Spielen“ oder klicken Sie aufs Brett, um Ihre Partie zu starten."
+
+msgid "Фигуры меняют природу: шахматы и шашки сменяются по ходу партии."
+msgstr "Die Figuren wechseln ihre Natur: Schach und Dame wechseln sich im Spiel ab."
+
+msgid "Счётчик «смена через N х.» показывает, когда сменится природа."
+msgstr "Der Zähler „Wechsel in N Zügen“ zeigt, wann die Natur wechselt."

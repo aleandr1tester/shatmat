@@ -2110,3 +2110,15 @@ msgstr "Abandonner — la partie se termine immédiatement"
 
 msgid "Соперник отклонил ничью"
 msgstr "L’adversaire a refusé la nulle"
+
+msgid "Первые шаги"
+msgstr "Premiers pas"
+
+msgid "Нажмите «Играть» или кликните по доске — начнётся ваша партия."
+msgstr "Appuyez sur « Jouer » ou cliquez sur l’échiquier pour commencer votre partie."
+
+msgid "Фигуры меняют природу: шахматы и шашки сменяются по ходу партии."
+msgstr "Les pièces changent de nature : échecs et dames alternent pendant la partie."
+
+msgid "Счётчик «смена через N х.» показывает, когда сменится природа."
+msgstr "Le compteur « changement dans N coups » indique quand la nature change."

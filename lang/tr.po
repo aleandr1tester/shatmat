@@ -2110,3 +2110,15 @@ msgstr "Pes et — parti hemen biter"
 
 msgid "Соперник отклонил ничью"
 msgstr "Rakip beraberliği reddetti"
+
+msgid "Первые шаги"
+msgstr "İlk adımlar"
+
+msgid "Нажмите «Играть» или кликните по доске — начнётся ваша партия."
+msgstr "«Oyna» düğmesine basın veya tahtaya tıklayın — partiniz başlasın."
+
+msgid "Фигуры меняют природу: шахматы и шашки сменяются по ходу партии."
+msgstr "Taşlar doğalarını değiştirir: oyun boyunca satranç ve dama birbirini izler."
+
+msgid "Счётчик «смена через N х.» показывает, когда сменится природа."
+msgstr "«N hamlede değişim» sayacı doğanın ne zaman değişeceğini gösterir."

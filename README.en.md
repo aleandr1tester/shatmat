@@ -25,6 +25,10 @@ below.
 
 ## First game
 
+- On first launch a **"First steps"** card appears in the lobby with three
+  hints: how to start a game, why "pieces change their nature" and what the
+  "switch in N moves" counter means. Dismiss it with "Got it" (or just start a
+  game); the card is not shown again.
 - At startup a demonstration is running: the computer plays against itself, and
   the sidebar shows what a game looks like — moves, clocks, score, journal. The
   board stays fully visible; above it there is a compact "Demo: the computer

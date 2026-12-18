@@ -2360,6 +2360,9 @@ pub struct App {
     net_pending_hash: Option<u64>,
     /// Режим «по сети» включён в настройках — до этого чип скрыт.
     net_enabled: bool,
+    /// Онбординг первого запуска (#15): подсказки уже показаны/закрыты.
+    /// false — при следующем запуске в лобби появятся «Первые шаги».
+    hints_done: bool,
     /// Сетевые соглашения P1.1: ничья (предложили мы / предлагают нам).
     net_draw_pending: bool,
     net_draw_offer: bool,
@@ -2647,10 +2650,12 @@ impl App {
             rule_variant: 0,
             rule_playing: false,
             guide_page: 0,
+            // `hints` — та же лобби-сцена (с демонстрацией ИИ), только с
+            // карточкой «Первые шаги» поверх (онбординг #15).
             started: demo.is_some()
                 && !demo
                     .as_deref()
-                    .map(|d| d.starts_with("lobby"))
+                    .map(|d| d.starts_with("lobby") || d == "hints")
                     .unwrap_or(false),
             // --- Сеть ---
             // Снимок окна сети требует живого сокета: в демо поднимаем сразу.
@@ -2702,6 +2707,7 @@ impl App {
             demo_scroll_bottom: false,
             net_pending_hash: None,
             net_enabled: matches!(demo.as_deref(), Some("net") | Some("lobby_net")),
+            hints_done: false,
             net_draw_pending: false,
             net_draw_offer: false,
             net_rematch_pending: false,
@@ -3163,6 +3169,8 @@ impl App {
         }
         self.win_sound_played = false;
         self.started = true;
+        // Партия началась — подсказки первого запуска больше не нужны.
+        self.hints_done = true;
         self.game.paused = false;
         // В лобби памятка раскрыта, а в партии по умолчанию свёрнута:
         // журнал ходов важнее, правила можно раскрыть ссылкой.
@@ -4756,6 +4764,12 @@ impl App {
         if self.review {
             return;
         }
+        // Онбординг (#15): пока карточка «Первые шаги» открыта, клики по
+        // доске/панели не запускают партию — закрывает только «Понятно»
+        // (кнопка обрабатывается в paint_hints).
+        if self.hints_visible() {
+            return;
+        }
         if self.guide {
             if ctx.input(|i| i.pointer.primary_clicked()) {
                 if let Some(pos) = ctx.input(|i| i.pointer.interact_pos()) {
@@ -4920,6 +4934,7 @@ impl App {
                     self.paint_demo_label(ui, &painter, layout);
                     self.paint_panel(ui, &painter, layout);
                     self.paint_promotion(ui, &painter, layout);
+                    self.paint_hints(ui, &painter, layout);
                 });
                 if self.settings {
                     self.paint_settings(ui, &painter, layout);
@@ -6844,6 +6859,97 @@ impl App {
 
     // ------------------------- панель -------------------------
 
+    /// Показывать ли подсказки первого запуска (#15).
+    ///
+    /// Один раз в лобби (флаг `hints_done` в settings.cfg), а также в
+    /// `--demo hints` для скриншота. В партии, окнах и скриптовых прогонах
+    /// (кроме демо) — нет.
+    fn hints_visible(&self) -> bool {
+        if self.started || self.review {
+            return false;
+        }
+        if self.guide || self.settings || self.journal || self.logs_window || self.report_open
+            || self.net_window
+        {
+            return false;
+        }
+        if self.demo_name.as_deref() == Some("hints") {
+            return true;
+        }
+        !self.hints_done && !self.scripted
+    }
+
+    /// Онбординг первого запуска (#15): карточка «Первые шаги» поверх лобби.
+    ///
+    /// Три короткие подсказки: как начать партию («Играть»), почему фигуры
+    /// меняют природу и что показывает счётчик «смена через N х.». Закрывается
+    /// «Понятно» (или стартом партии); флаг `hints_done` запоминается в
+    /// settings.cfg, поэтому второй раз карточка не появляется.
+    fn paint_hints(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
+        if !self.hints_visible() {
+            return;
+        }
+        let pal = Palette::for_phase(self.demo.phase);
+        // Затемняем доску (подсказки о ней), панель и шапка остаются видны.
+        painter.rect_filled(layout.board, 10.0, Color32::from_black_alpha(140));
+        let card = Rect::from_center_size(layout.board.center(), Vec2::new(610.0, 268.0));
+        painter.rect_filled(
+            card.translate(Vec2::new(0.0, 8.0)),
+            20.0,
+            Color32::from_black_alpha(70),
+        );
+        painter.rect_filled(card, 20.0, Color32::from_rgb(22, 22, 34));
+        painter.rect_stroke(
+            card,
+            20.0,
+            Stroke::new(1.2_f32, alpha(pal.accent, 0.55)),
+            egui::StrokeKind::Inside,
+        );
+        let x = card.left() + 30.0;
+        let w = card.width() - 60.0;
+        let mut y = card.top() + 24.0;
+        text(
+            painter,
+            Pos2::new(x, y),
+            Align2::LEFT_TOP,
+            "Первые шаги",
+            21.0,
+            pal.text,
+        );
+        y += 40.0;
+        let hints = [
+            "Нажмите «Играть» или кликните по доске — начнётся ваша партия.",
+            "Фигуры меняют природу: шахматы и шашки сменяются по ходу партии.",
+            "Счётчик «смена через N х.» показывает, когда сменится природа.",
+        ];
+        for (i, h) in hints.iter().enumerate() {
+            painter.circle_filled(Pos2::new(x + 13.0, y + 13.0), 13.0, alpha(pal.accent, 0.22));
+            painter.text(
+                Pos2::new(x + 13.0, y + 13.0),
+                Align2::CENTER_CENTER,
+                format!("{}", i + 1),
+                FontId::proportional(13.0),
+                pal.accent,
+            );
+            let hh = wrapped_text(
+                painter,
+                Pos2::new(x + 38.0, y),
+                w - 38.0,
+                h,
+                14.0,
+                pal.text,
+            );
+            y += hh.max(26.0) + 12.0;
+        }
+        let btn = Rect::from_min_size(
+            Pos2::new(card.right() - 30.0 - 132.0, card.bottom() - 24.0 - 34.0),
+            Vec2::new(132.0, 34.0),
+        );
+        if button(ui, btn, "Понятно", true, &pal, 12.5) {
+            self.hints_done = true;
+        }
+    }
+
     /// Лобби: компактный ярлык демонстрации в шапке над доской.
     ///
     /// Заменяет прежнюю матовую вуаль с центральной плашкой «ПАРТИЯ ЕЩЁ НЕ
@@ -8583,6 +8689,7 @@ net_enabled={}
 net_chat_in_pause={}
 \
 net_host_black={}
+hints_done={}
 ",
             g.chess_len,
             g.checkers_len,
@@ -8619,6 +8726,7 @@ net_host_black={}
             on(self.net_enabled),
             on(self.net_chat_in_pause),
             on(self.net_host_black),
+            on(self.hints_done),
         )
     }
 
@@ -8759,6 +8867,7 @@ net_host_black={}
         self.mate_escape = flag("mate_escape", self.mate_escape);
         self.net_chat_in_pause = flag("net_chat_in_pause", self.net_chat_in_pause);
         self.net_host_black = flag("net_host_black", self.net_host_black);
+        self.hints_done = flag("hints_done", self.hints_done);
         sound::set_enabled(flag("sound", sound::enabled()));
         music::set_enabled(flag("music", music::enabled()));
         let fi = num("font_index", self.font_index as f32) as usize;

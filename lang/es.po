@@ -2110,3 +2110,15 @@ msgstr "Rendirse — la partida termina al instante"
 
 msgid "Соперник отклонил ничью"
 msgstr "El rival rechazó las tablas"
+
+msgid "Первые шаги"
+msgstr "Primeros pasos"
+
+msgid "Нажмите «Играть» или кликните по доске — начнётся ваша партия."
+msgstr "Pulse «Jugar» o haga clic en el tablero para empezar su partida."
+
+msgid "Фигуры меняют природу: шахматы и шашки сменяются по ходу партии."
+msgstr "Las piezas cambian de naturaleza: ajedrez y damas se alternan durante la partida."
+
+msgid "Счётчик «смена через N х.» показывает, когда сменится природа."
+msgstr "El contador «cambio en N jugadas» indica cuándo cambia la naturaleza."

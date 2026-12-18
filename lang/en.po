@@ -2110,3 +2110,15 @@ msgstr "Resign — the game ends immediately"
 
 msgid "Соперник отклонил ничью"
 msgstr "Opponent declined the draw"
+
+msgid "Первые шаги"
+msgstr "First steps"
+
+msgid "Нажмите «Играть» или кликните по доске — начнётся ваша партия."
+msgstr "Press “Play” or click the board to start your game."
+
+msgid "Фигуры меняют природу: шахматы и шашки сменяются по ходу партии."
+msgstr "Pieces change their nature: chess and checkers alternate during the game."
+
+msgid "Счётчик «смена через N х.» показывает, когда сменится природа."
+msgstr "The “switch in N moves” counter shows when the nature changes."

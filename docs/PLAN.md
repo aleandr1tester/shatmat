@@ -209,14 +209,25 @@ Expert-белые в гибриде: 7 в шахматах / 8 в шашках (
 
 ### P1 — упаковка продукта
 
-**P1.1. Сеть: реванш и надёжность (2–4 д).**
-Протокол: `Rematch`/`RematchAccept` (новый seed, опция смены цвета, сброс
-часов/лога/счёта, кнопка «Реванш» у обоих), по желанию `Resign`,
-`DrawOffer`/`DrawAccept`. `Sync` с историей/счётчиками ничьих и повторений
-(#39); сценарий сетевой партии с «Ловушками» (#44) — проверить и починить.
-Автотест headless (два процесса/loopback: подключение, ходы, реконнект, Sync,
-реванш, ловушки) в `check_all`/CI, не OCR. README: «Сеть» — статус и
-ограничения.
+**P1.1. Сеть: реванш и надёжность (сделано, 18.12.2026).**
+Протокол (коды 15–22): `Rematch{swap}` / `RematchAccept{swap}` /
+`RematchDecline` / `RematchStart{seed, host_black}`, `Resign`,
+`DrawOffer` / `DrawAccept` / `DrawDecline`; roundtrip-тест.
+`Game::resign` («соперник сдался»), `Game::agree_draw` («по согласию»).
+UI: в идущей сетевой партии внизу Пауза · Ничья · Сдаться; после партии
+Реванш / Принять / Отклонить + кликабельная подпись «Поменяться цветами»;
+реванш — новый seed, цвета `host_black^swap`, сброс разбора/журнала/лога;
+встречные предложения ничьей = согласие. `Sync` с историей (#39): `history`,
+`position_history`, `king_escape`, `move_timer`, `draw_plies`, `hold_max`;
+`MAX_FRAME` 4096 → 16384. «Ловушки» по сети (#44) и loopback-автотест (#52):
+`shatmat --net-selftest` (`src/nettest.rs`, `tools/check_net.py`, шаг
+`check_net` в `check_all.py`): подключение → ходы/хеши → обрыв →
+реконнект+Sync → реванш со сменой цвета → «Ловушки» + Sync; починен
+`Net::host()` (после завершённого потока ожидания хост не принимал
+вернувшегося соперника). README ru/en: «Вдвоём и по сети». Тесты: 241 passed
+(`state_roundtrip_keeps_history_and_draw_counters`, `resign_gives_win_to_opponent`,
+`agreed_draw_ends_game`, `rematch_and_agreement_messages_roundtrip`),
+`check_net` — OK.
 
 **P1.2. «Аркада»: доделать презентацию (сделано, 18.12.2026).**
 Убраны матовая вуаль и центральная плашка «ПАРТИЯ ЕЩЁ НЕ НАЧАТА»: в лобби

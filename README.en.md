@@ -194,6 +194,18 @@ its move clock runs and the phase clock stands still.
   **UDP 47772** and **TCP 47771** in the Windows firewall. The chat is in the
   pause window (if the host enabled it). The connection is encrypted.
 
+  **After a game** in network mode there is a **"Rematch"** button: a new seed,
+  and you can swap colours (the clickable **"Swap colours: on/off"** line
+  under the clock). During a game the bottom row has **"Draw"** (an offer the
+  opponent accepts or declines) and **"Resign"**. If the connection drops, the
+  game is restored: the guest reconnects automatically and the host sends the
+  state with the move history — draw counters and repetitions are kept. The
+  whole scenario is covered by the headless selftest `tools/check_net.py`
+  (`shatmat --net-selftest`).
+
+  Limits: local network only (no internet play), Windows, one opponent; the
+  host sets the rules and the side.
+
 ## Custom pieces, sounds and fonts
 
 All of these can be replaced:

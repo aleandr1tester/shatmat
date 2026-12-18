@@ -182,4 +182,4 @@
 - `tools/test_ui.py` (OCR, 3 режима × 6 языков × 22 демо, включая `hints`): **396 прогонов, 0 проблем** — с расширенным OCR (согласные + ё).
 - Скриншоты сайта пересняты после OCR (0.26.0): settings, board, net, traps (ru/en), transition (ru/en, 48 кадров); `shots.json` обновлён.
 
-**sha256** `1DB670C1238F2DD8E2588DD735D2A727A4F1C0853FAEB396A42EB0423706D412`
+**sha256** `0B9655D58C0101DD9D568231734958A7184F06E137A3B9BD3DA54C5B7C5E9B00`

@@ -2149,3 +2149,15 @@ msgstr "— pièges : mines déclenchées, pièces retirées : {n}"
 
 msgid "— ловушки: мины сработали: снято {n}, разжаловано {d}, задержано {h}"
 msgstr "— pièges : mines déclenchées : retirées {n}, dégradées {d}, retenues {h}"
+
+msgid "Ловушки соперника: {v}"
+msgstr "Pièges de l’adversaire : {v}"
+
+msgid "Ловушки соперника: {v}\n"
+msgstr "Pièges de l’adversaire : {v}\n"
+
+msgid "видны"
+msgstr "visibles"
+
+msgid "скрыты"
+msgstr "cachés"

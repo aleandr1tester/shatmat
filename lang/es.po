@@ -2149,3 +2149,15 @@ msgstr "— trampas: minas activadas, piezas retiradas: {n}"
 
 msgid "— ловушки: мины сработали: снято {n}, разжаловано {d}, задержано {h}"
 msgstr "— trampas: minas activadas: retiradas {n}, degradadas {d}, retenidas {h}"
+
+msgid "Ловушки соперника: {v}"
+msgstr "Trampas del rival: {v}"
+
+msgid "Ловушки соперника: {v}\n"
+msgstr "Trampas del rival: {v}\n"
+
+msgid "видны"
+msgstr "visibles"
+
+msgid "скрыты"
+msgstr "ocultas"

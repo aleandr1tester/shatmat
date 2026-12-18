@@ -228,6 +228,13 @@ fn play(
     g.promotion_choice = false;
     g.hold_max = holds;
     g.draw_plies = draw_plies;
+    // «Ловушки» в турнире ИИ (0.26.1): SHATMAT_ARENA_TRAPS=1 включает ловушки
+    // (только в сумерках), SHATMAT_ARENA_TRAPS_HIDDEN=1 — ещё и «Ловушки
+    // соперника: скрыты». По умолчанию — как раньше: без ловушек.
+    if nature == Nature::Hybrid && std::env::var_os("SHATMAT_ARENA_TRAPS").is_some() {
+        g.go_traps = true;
+        g.traps_hidden = std::env::var_os("SHATMAT_ARENA_TRAPS_HIDDEN").is_some();
+    }
 
     let mut seed = seed0 | 1;
     let mut plies = 0usize;
@@ -281,9 +288,21 @@ fn play(
         }
         let side_difficulty = if g.turn == Side::White { white } else { black };
         let started = Instant::now();
+        // «Ловушки соперника: скрыты»: как в игре, ИИ ищет по копии позиции,
+        // где чужие ловушки невидимы (камни остаются для правил постановки).
+        // Настоящий ход применяется к полному состоянию `g` ниже.
+        let hidden_view = if g.traps_hidden {
+            let mut v = g.clone();
+            v.trim_for_search();
+            v.go_unseen[crate::traps::side_idx(g.turn.other())] = true;
+            Some(v)
+        } else {
+            None
+        };
+        let view = hidden_view.as_ref().unwrap_or(&g);
         let (mv, depth) = match search {
             Search::Budget => ai::best_move_budgeted_depth(
-                &g,
+                view,
                 side_difficulty,
                 &mut seed,
                 std::env::var("SHATMAT_BUDGET_MS")
@@ -292,7 +311,7 @@ fn play(
                     .map(std::time::Duration::from_millis)
                     .unwrap_or_else(|| ai::time_budget(side_difficulty)),
             ),
-            Search::Full => ai::best_move_with_depth(&g, side_difficulty, &mut seed),
+            Search::Full => ai::best_move_with_depth(view, side_difficulty, &mut seed),
         };
         let elapsed_ms = started.elapsed().as_millis();
         let Some(mv) = mv else {

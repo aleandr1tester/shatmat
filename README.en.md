@@ -148,6 +148,17 @@ extension of Twilight: stones and traps are added to the usual rules.
 - **In the chess phase stones sleep**: no trap can be placed, and a trap under a
   piece does not spring. On the next switch to checkers all full traps spring at
   once (a cell with the king or an unmoved piece is skipped).
+- **"Opponent's traps: visible / hidden"** — a chip below "Mine: …", **visible**
+  by default (everything as before). When **hidden**, the opponent's stones stay
+  visible — you can see that stones are there and guess a trap — but their
+  zones, threat rings and the melting of a stone pair into an outline are not
+  drawn: each player sees only their own traps. The computer does not see your
+  mines either: it neither avoids them nor counts them as a threat, while still
+  using its own traps. Works against the computer and over a network; in hotseat
+  there is nothing to hide on one screen, so the chip is inactive. A trap is
+  revealed when it springs. The chip is not part of the rules code (like
+  difficulty and player side): the log gets a line "Opponent's traps: …", and
+  over the network the flag travels in the greeting.
 
 Traps are a prototype: the full rules and open questions are in
 [docs/TRAPS.md](docs/TRAPS.md).
@@ -162,7 +173,7 @@ The **"Settings"** button in the right panel. There you can change:
   starter"; "Hide the switch hint" (then you do not see how much is left).
 - **Rules** — mandatory capture, "Damkas: all" or "Damkas: pawns only", "King
   escapes from capture", "Capture forward only", "No move — loss", "Pawn-damka →
-  queen", traps and the mine mode.
+  queen", traps, the mine mode and "Opponent's traps: visible / hidden".
 - **Look and feel** — sounds and music, font, move smoothness, captured-piece
   stacks, mate trajectories.
 - **Network** — enable network play, host side, chat in the pause window.

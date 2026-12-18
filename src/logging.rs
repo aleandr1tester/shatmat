@@ -311,11 +311,16 @@ pub fn format_game_log(
             "Ловушки: {v}\n",
             &[(
                 "v",
-                crate::i18n::log(if game.go_traps {
-                    crate::i18n::log("вкл")
-                } else {
-                    crate::i18n::log("выкл")
-                }),
+                crate::i18n::log(if game.go_traps { "вкл" } else { "выкл" }),
+            )],
+        ));
+        // 0.26.1: «Ловушки соперника: видны / скрыты» — всегда, чтобы лог
+        // помнил режим видимости (в коде правил его нет).
+        s.push_str(&crate::i18n::logf(
+            "Ловушки соперника: {v}\n",
+            &[(
+                "v",
+                crate::i18n::log(if game.traps_hidden { "скрыты" } else { "видны" }),
             )],
         ));
     }

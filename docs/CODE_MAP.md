@@ -319,13 +319,31 @@ ID игрока — 8 символов `XXXX-XXXX`; поэтому 8-симво�
 `u8`-руки, четыре `u32`-счётчика, два `u64` недвинутых фигур `go_fresh`;
 в старых состояниях — всё нулевое/выкл). После него — 17 байт цикла «Мина»:
 `mine_mode` (u8) и маски клеток `bounded`/`held` (2×u64); без них — «для
-всех» и без флагов.
+всех» и без флагов. В самом конце хвоста (0.26.1) — байт `traps_hidden`
+(«Ловушки соперника: скрыты»); старые состояния без него — «видны».
+
+### Видимость ловушек (0.26.1)
+
+`Game::traps_hidden` — «Ловушки соперника: скрыты» (по умолчанию false — видны).
+Не в коде правил: `settings.cfg` ключ `traps_hidden`, строка лога
+«Ловушки соперника: видны|скрыты», байт в конце `export_state`, бит 3
+`net_settings_flags` в приветствии (гость наследует от хоста в `Connected`).
+`App::traps_viewer()` — чья сторона смотрит: `Computer` → `computer_side`,
+`Network` → `net_side`, иначе `None` (видны все). В `paint_go` при
+`traps_hidden` для чужой стороны не рисуются зоны, кольца угроз и растворение
+пары камней в контур — камни остаются. Для ИИ в копии позиции перед поиском
+(`main.rs` `update_ai` — после `trim_for_search`; `arena.rs` — при
+`SHATMAT_ARENA_TRAPS_HIDDEN=1`) ставится `go_unseen[сторона соперника] = true`;
+`game::mines_masked` глушит мины этой стороны в правилах (`mines_on` в
+`game.rs`/`ai.rs` заменён на `mines_masked`), оценка/сортировка камней
+пропускают невидимую сторону. В `Game` `go_unseen` — `[false; 2]` в настоящей
+партии. `--demo traps_hidden` и `traps-hidden*.webp` — кадр для сайта.
 
 ### Настройки (`settings.cfg`, main.rs)
 
 Плоский `ключ=значение` рядом с `shatmat.exe`: `mode`, `difficulty`, `computer_side` (`white`/`black` — сторона игрока против компьютера; `App::computer_side`, `ai_side_for`/`ai_to_move`),
 `phase_mode` (`by_moves`/`auto`/`time`), длины фаз, правила шашек (в т.ч.
-`damka_pawn_queen`, `go_traps`, `mine_mode`=`all`/`anti`/`detain`), `anim`,
+`damka_pawn_queen`, `go_traps`, `traps_hidden`=0|1, `mine_mode`=`all`/`anti`/`detain`), `anim`,
 `pulse`, `captured`, `font_index`, звук/музыка, `log_enabled`, `net_enabled`,
 `net_chat_in_pause`, `net_host_black`. Ключи `no_move_loss` и `hide_switch_hint`
 входят в `Rules` и задаются до `rules.apply` (иначе `apply` перезаписывал бы их
@@ -337,7 +355,7 @@ ID игрока — 8 символов `XXXX-XXXX`; поэтому 8-симво�
 подкладывал бы свои правила следующим снимкам (так «Ловушки» теряли камни).
 При чтении: `lobby`/`lobby_end` и экраны настроек идут по сохранённым
 правилам (`demo_follows_settings`), а **фиксированные демо-позиции**
-(`--demo traps`, `board`, `review`, …) после `apply_saved_settings`
+(`--demo traps`, `traps_hidden`, `board`, `review`, …) после `apply_saved_settings`
 переприменяются (`apply_demo` в `run`) — иначе при `go_traps=0` в
 `settings.cfg` `--demo traps` терял камни и мины (настройки применялись после
 `apply_demo` в `App::new`, а `Rules::apply` сбрасывал `go_traps`).

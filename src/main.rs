@@ -2815,6 +2815,13 @@ impl App {
             app.net_chat_in_pause = true;
             app.demo_scroll_bottom = demo.as_deref() == Some("settings_net_bottom");
         }
+        if demo.as_deref() == Some("traps_hidden") {
+            // Кадр «Ловушки соперника: скрыты» — как в игре с компьютером:
+            // человек играет белыми. `started` остаётся false (демо-позиция),
+            // поэтому ИИ не ходит и доска показывает `demo`.
+            app.mode = Mode::Computer;
+            app.computer_side = Side::White;
+        }
         if demo.as_deref() == Some("guide_inter") {
             // Скриншоты: интерактивный гид с демонстрацией смены природы.
             app.guide = true;
@@ -3423,6 +3430,24 @@ impl App {
         ai_side_for(self.computer_side)
     }
 
+    /// Сторона, от лица которой смотрит игрок (для «Ловушки соперника: скрыты»):
+    /// «с компьютером» — сторона из чипа «Вы играете», по сети — своя сторона.
+    /// В «вдвоём», лобби и разборе — None: там ловушки видны все.
+    fn traps_viewer(&self) -> Option<Side> {
+        // Демо-кадр «Ловушки соперника: скрыты» смотрит как белые.
+        if self.demo_name.as_deref() == Some("traps_hidden") {
+            return Some(Side::White);
+        }
+        if self.review || !self.started {
+            return None;
+        }
+        match self.mode {
+            Mode::Computer => Some(self.computer_side),
+            Mode::Network => self.net_side,
+            Mode::Hotseat => None,
+        }
+    }
+
     fn update_ai(&mut self, dt: f32) {
         // Пока листаем итоговую партию, компьютер не должен ходить.
         if self.final_ply.is_some() {
@@ -3535,6 +3560,14 @@ impl App {
             // не замирает на время расчёта.
             let mut g = self.game.clone();
             g.trim_for_search();
+            // «Ловушки соперника: скрыты»: ИИ не видит мин игрока — в копии
+            // для поиска ловушки стороны игрока «не существуют» (камни при
+            // этом остаются: по ним работают правила постановки). Поэтому он
+            // не обходит скрытые мины и не считает их угрозой, а свои ловушки
+            // по-прежнему использует.
+            if g.traps_hidden {
+                g.go_unseen[traps::side_idx(self.computer_side)] = true;
+            }
             let mut seed = self.ai_seed;
             let difficulty = self.difficulty;
             let pos_hash = net::position_hash(&self.game);
@@ -3594,8 +3627,8 @@ impl App {
         self.net_session().is_some()
     }
 
-    /// Флаги настроек для приветствия: чат в окне паузы, сторона хоста и
-    /// «превращение в бою завершает ход».
+    /// Флаги настроек для приветствия: чат в окне паузы, сторона хоста,
+    /// «превращение в бою завершает ход» и «Ловушки соперника: скрыты».
     fn net_settings_flags(&self) -> u8 {
         let mut flags = 0u8;
         if self.net_chat_in_pause {
@@ -3606,6 +3639,9 @@ impl App {
         }
         if self.game.promotion_ends_chain {
             flags |= 4;
+        }
+        if self.game.traps_hidden {
+            flags |= 8;
         }
         flags
     }
@@ -3730,6 +3766,9 @@ impl App {
         if let Some(rules) = self.net_rules.take() {
             rules.apply(&mut g);
         }
+        // «Ловушки соперника: скрыты» — не в коде правил, переносим отдельно
+        // (хост задал своей настройкой, гость получил бит 3 приветствия).
+        g.traps_hidden = self.game.traps_hidden;
         g.seed_rng(seed);
         g.refresh_phase_timer();
         g.move_anim_secs = smooth;
@@ -3955,6 +3994,9 @@ impl App {
                                 crate::i18n::tr(if inherited { "включён" } else { "выключен" }),
                             )],
                         ));
+                        // «Ловушки соперника: скрыты» — тоже настройка хоста
+                        // (бит 3 флагов приветствия), гость её наследует.
+                        self.game.traps_hidden = peer_settings & 8 != 0;
                     }
                     self.net_clock_t = 0.0;
                     if !text.is_empty() {
@@ -5213,6 +5255,16 @@ impl App {
         if !g.traps_active() {
             return;
         }
+        // «Ловушки соперника: скрыты»: чужие камни остаются видны (по ним
+        // видно, что камни есть, и можно предполагать ловушку), но чужие
+        // зоны, кольца угроз и растворение пар в контур не рисуются. Свои
+        // ловушки показываем как обычно.
+        let hidden_side: Option<Side> = if g.traps_hidden {
+            self.traps_viewer().map(|v| v.other())
+        } else {
+            None
+        };
+        let hidden_idx = hidden_side.map(traps::side_idx);
         let cell = layout.cell;
         let vpos = |v: usize| -> Pos2 {
             let (i, j) = traps::vertex_sq(v);
@@ -5233,6 +5285,11 @@ impl App {
                 animating && g.zone_anim_cells & (1u64 << (r * 8 + f)) != 0;
             for side in [Side::White, Side::Black] {
                 let idx = traps::side_idx(side);
+                // Скрытая сторона: её камни не растворяются в зону — все
+                // остаются видимыми камнями, как и полумины.
+                if hidden_idx == Some(idx) {
+                    continue;
+                }
                 for pair in traps::mines_on(&g.go_stones, side, (f, r)) {
                     let bits = (1u64 << pair[0]) | (1u64 << pair[1]);
                     let new_pair =
@@ -5258,10 +5315,10 @@ impl App {
         // фон не меняется. Новая мина: контур проявляется (zone_t), пока
         // камни её пары медленно тают.
         for (f, r) in traps::trappable_cells() {
-            let white =
-                !traps::mines_on(&g.go_stones, Side::White, (f, r)).is_empty();
-            let black =
-                !traps::mines_on(&g.go_stones, Side::Black, (f, r)).is_empty();
+            let white = hidden_side != Some(Side::White)
+                && !traps::mines_on(&g.go_stones, Side::White, (f, r)).is_empty();
+            let black = hidden_side != Some(Side::Black)
+                && !traps::mines_on(&g.go_stones, Side::Black, (f, r)).is_empty();
             if !white && !black {
                 continue;
             }
@@ -5346,6 +5403,10 @@ impl App {
                     continue;
                 }
                 let enemy = p.side.other();
+                // От скрытых ловушек соперника подсказки-угрозы не показываем.
+                if hidden_side == Some(enemy) {
+                    continue;
+                }
                 // Угроза реальна, если мину можно замкнуть (угол не в толпе
                 // и с открытым проходом) и фигура уже выходила со старта.
                 let threat = g.go_pool[traps::side_idx(enemy)] > 0
@@ -8656,6 +8717,8 @@ hide_switch_hint={}
 \
 go_traps={}
 \
+traps_hidden={}
+\
 mine_mode={}
 \
 music_volume={}
@@ -8710,6 +8773,7 @@ hints_done={}
         on(g.no_move_loss),
         on(g.hide_switch_hint),
         on(g.go_traps),
+        on(g.traps_hidden),
         g.mine_mode.key(),
         music::volume(),
         on(g.move_timer),
@@ -8811,6 +8875,8 @@ hints_done={}
         };
         music::set_volume(num("music_volume", music::volume() as f32) as u32);
         rules.apply(&mut self.game);
+        // «Ловушки соперника: скрыты» — не в коде правил, читаем отдельно.
+        self.game.traps_hidden = flag("traps_hidden", self.game.traps_hidden);
         // Демо-партия — по тем же правилам, что и игра (а не по заводским).
         // Демо-снимки стартового экрана сохраняют свою позицию: `lobby` —
         // «в разгаре» по новым правилам, `lobby_end` — конец демо-партии.
@@ -9764,6 +9830,27 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             }
         } else {
             chip_off(painter, mine_chip, mine_label, &pal);
+        }
+        ry += 34.0;
+        // «Ловушки соперника: видны / скрыты» (0.26.1): при «скрыты» каждый
+        // видит только свои ловушки (чужие зоны и угрозы не рисуются), а ИИ
+        // не видит чужих мин и не обходит их. В «вдвоём» на одном экране
+        // скрыть нечего — чип серый; в «с компьютером» и по сети работает.
+        let hid_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+        let hid_label = i18n::trf(
+            "Ловушки соперника: {v}",
+            &[(
+                "v",
+                i18n::tr(if self.game.traps_hidden { "скрыты" } else { "видны" }),
+            )],
+        );
+        let hid_ok = phase_ok && self.game.go_traps && self.mode != Mode::Hotseat;
+        if hid_ok {
+            if chip(ui, hid_chip, hid_label.as_str(), self.game.traps_hidden, &check_pal) {
+                self.game.traps_hidden = !self.game.traps_hidden;
+            }
+        } else {
+            chip_off(painter, hid_chip, hid_label.as_str(), &pal);
         }
         ry += 34.0;
 
@@ -14481,6 +14568,7 @@ fn carry_rules(from: &Game, to: &mut Game) {
     to.no_move_loss = from.no_move_loss;
     to.promotion_ends_chain = from.promotion_ends_chain;
     to.go_traps = from.go_traps;
+    to.traps_hidden = from.traps_hidden;
     to.starter_ends = from.starter_ends;
     to.mine_mode = from.mine_mode;
 }
@@ -14548,7 +14636,7 @@ fn apply_demo(game: &mut Game, demo: Option<&str>) {
             game.turn = Side::White;
             game.log.push("демо: шашечная фаза".into());
         }
-        Some("traps") => {
+        Some("traps") | Some("traps_hidden") => {
             // «Ловушки» (демо-позиция): белая мина на c4 (контур, камни
             // растворились) и белый камень на углу f6 (угроза коню), чёрная
             // мина на пустой клетке e4 (контур) и чёрный камень на углу c7
@@ -14614,6 +14702,9 @@ fn apply_demo(game: &mut Game, demo: Option<&str>) {
             let last = crate::traps::vertex_sq(crate::traps::vertex(2, 7).expect("точка (2,7)"));
             game.last_move = Some((last, last));
             game.log.push("демо: ловушки го".into());
+            // 0.26.1: тот же кадр, но «Ловушки соперника: скрыты» — смотрим
+            // как белые: чёрные камни видны, а зон/угроз чёрных нет.
+            game.traps_hidden = demo == Some("traps_hidden");
         }
         Some("promotion") => {
             game.board = [[None; 8]; 8];

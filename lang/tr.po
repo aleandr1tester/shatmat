@@ -2149,3 +2149,15 @@ msgstr "— tuzaklar: mayınlar patladı, alınan taşlar: {n}"
 
 msgid "— ловушки: мины сработали: снято {n}, разжаловано {d}, задержано {h}"
 msgstr "— tuzaklar: mayınlar patladı: alınan {n}, düşürülen {d}, tutulan {h}"
+
+msgid "Ловушки соперника: {v}"
+msgstr "Rakip tuzakları: {v}"
+
+msgid "Ловушки соперника: {v}\n"
+msgstr "Rakip tuzakları: {v}\n"
+
+msgid "видны"
+msgstr "görünür"
+
+msgid "скрыты"
+msgstr "gizli"

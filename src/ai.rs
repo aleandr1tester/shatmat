@@ -777,7 +777,9 @@ fn eval_side(g: &Game, side: Side, traps: bool) -> f32 {
     // `stones_in_search`): угрозы не считаем, чтобы не «думать о камнях»
     // раньше времени. Считаем только свои фигуры: штраф за угрозу — этой
     // стороне (в eval_white_in её ценность вычитается из ценности белых).
-    if traps && g.traps_enabled() {
+    // Невидимые ловушки соперника (`go_unseen`) в оценке не участвуют: ИИ
+    // не знает, где мины игрока, и не штрафует себя за «угрозы» от них.
+    if traps && g.traps_enabled() && !g.go_unseen[crate::traps::side_idx(side.other())] {
         let risk = if g.phase == Phase::Chess {
             king_risk_weight(g)
         } else {
@@ -845,7 +847,7 @@ fn eval_side(g: &Game, side: Side, traps: bool) -> f32 {
                         score -= 0.55 * ev;
                     }
                 } else if risk > 0.0
-                    && !crate::traps::mines_on(&g.go_stones, enemy, (f, r)).is_empty()
+                    && !crate::game::mines_masked(&g.go_stones, g.go_unseen, enemy, (f, r)).is_empty()
                 {
                     // Собранная мина под фигурой в шахматах спит до переворота.
                     score -= 1.6 * ev * risk;
@@ -1260,6 +1262,12 @@ fn ai_moves_in(g: &Game, stones: bool) -> Vec<Move> {
 /// - `1.5` — перекрывает реальную угрозу своей фигуре: у врага есть камень в
 ///   руке, он мог замкнуть мину на клетке, а после нашей постановки — уже нет.
 fn stone_priority(g: &Game, me: Side, v: usize, rw: u64, rb: u64) -> f32 {
+    // Ловушки стороны `me` невидимы в этом представлении — ИИ не знает,
+    // какие камни соперника замкнут мину, и камни этой стороны в переборе
+    // не считает осмысленными (агенда соперника не «знает» своих мин).
+    if g.go_unseen[crate::traps::side_idx(me)] {
+        return 0.0;
+    }
     let (reach_me, reach_enemy) = if me == Side::White { (rw, rb) } else { (rb, rw) };
     if !crate::traps::stone_placeable_with_reach(&g.board, &g.go_stones, v, reach_me) {
         return 0.0;
@@ -1284,7 +1292,7 @@ fn stone_priority(g: &Game, me: Side, v: usize, rw: u64, rb: u64) -> f32 {
             continue;
         }
         if p.side == enemy {
-            if !crate::traps::mines_on(&new, me, cell).is_empty() {
+            if !crate::game::mines_masked(&new, g.go_unseen, me, cell).is_empty() {
                 // Камень замыкает мину: в «для всех» фигура гибнет, в
                 // «антидамке» — разжаловывается, в «задержании» — замирает.
                 let val = match g.mine_mode {
@@ -1310,7 +1318,8 @@ fn stone_priority(g: &Game, me: Side, v: usize, rw: u64, rb: u64) -> f32 {
                 // Новая реальная угроза: следующим камнем мина замкнётся.
                 best = best.max(1.0 + 0.2 * capture_value(g, cell));
             }
-        } else if enemy_ammo
+        } else if !g.go_unseen[crate::traps::side_idx(enemy)]
+            && enemy_ammo
             && crate::traps::completing_vertex_with_reach(
                 &g.board,
                 &old,
@@ -2918,6 +2927,83 @@ mod tests {
         assert!(
             !(mv.from == (2, 2) && mv.to == (3, 3)),
             "ИИ не должен вести шашку на мину: {mv:?}"
+        );
+    }
+
+    /// 0.26.1: «Ловушки соперника: скрыты» — ИИ не видит чужих ловушек.
+    /// В демо-позиции с отравленными камнями скрытый режим даёт ровно тот же
+    /// ход, что и позиция вовсе без чужих камней и мин (`clean`), а видимый
+    /// режим — другой: отравленные камни он обходит (см.
+    /// `ai_avoids_poisoned_traps_in_demo_position`).
+    #[test]
+    fn hidden_enemy_traps_make_ai_play_as_if_they_were_absent() {
+        let seeds = [0xDEAD_BEEF_1234_5678u64, 0x9E37_79B9, 1, 2, 3];
+        for sd in seeds {
+            let visible_g = traps_demo();
+            let mut s = sd;
+            let visible = best_move(&visible_g, Difficulty::Hard, &mut s).expect("есть ходы");
+
+            let mut hidden_g = traps_demo();
+            hidden_g.go_unseen = [false, true]; // ловушки чёрных (соперника) невидимы
+            let mut s = sd;
+            let hidden = best_move(&hidden_g, Difficulty::Hard, &mut s).expect("есть ходы");
+
+            let mut clean_g = traps_demo();
+            clean_g.go_stones[1] = 0;
+            clean_g.go_pool[1] = 0;
+            let mut s = sd;
+            let clean = best_move(&clean_g, Difficulty::Hard, &mut s).expect("есть ходы");
+
+            // Move не выводит PartialEq — сравниваем по полям.
+            let key = |m: Move| (m.from, m.to, m.captured);
+            assert_eq!(
+                key(hidden),
+                key(clean),
+                "скрытые чужие ловушки для ИИ не существуют (сид {sd})"
+            );
+            assert_ne!(
+                key(visible),
+                key(hidden),
+                "видимые чужие ловушки меняют выбор ИИ (сид {sd})"
+            );
+        }
+    }
+
+    /// 0.26.1: при скрытых чужих ловушках ИИ по-прежнему видит и использует
+    /// свои: в демо-позиции он, как и раньше, замыкает свою мину на коне f6.
+    #[test]
+    fn hidden_ai_still_uses_own_mines() {
+        let mut g = traps_demo_like();
+        g.go_unseen = [false, true]; // чужие (чёрные) ловушки скрыты
+        let mv = best_move(&g, Difficulty::Hard, &mut 0xDEAD_BEEF_1234_5678u64).expect("есть ходы");
+        assert_eq!(
+            (mv.from, mv.to),
+            ((5, 5), (5, 5)),
+            "свою мину ИИ замыкает и в скрытом режиме: {mv:?}"
+        );
+    }
+
+    /// 0.26.1: угроза от невидимых ловушек соперника не штрафует оценку:
+    /// та же позиция с `go_unseen[чёрные]` оценивается как без угрозы.
+    #[test]
+    fn hidden_trap_threat_not_in_eval() {
+        let mut clean = traps_game();
+        clean.board[3][3] = Some(crate::game::Piece::new(Side::White, Kind::Queen)); // d4
+        let mut black_threat = traps_game();
+        black_threat.board[3][3] = Some(crate::game::Piece::new(Side::White, Kind::Queen));
+        black_threat.go_pool = [0, 1];
+        black_threat.go_stones[1] = 1u64 << tv(3, 3); // чёрный камень-угол, белый ферзь d4
+        assert!(
+            eval_white(&black_threat) < eval_white(&clean) - 1.0,
+            "видимая угроза чёрных штрафует белых"
+        );
+        let mut hidden = black_threat.clone();
+        hidden.go_unseen = [false, true]; // ловушки чёрных невидимы
+        assert!(
+            (eval_white(&hidden) - eval_white(&clean)).abs() < 0.01,
+            "невидимая угроза чёрных в оценке не участвует: {} vs {}",
+            eval_white(&hidden),
+            eval_white(&clean)
         );
     }
 

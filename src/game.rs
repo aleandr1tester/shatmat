@@ -584,6 +584,16 @@ pub struct Game {
     /// см. `traps.rs`. Входит в код правил (бит 41) и в настройки; по
     /// умолчанию выключено, в классических режимах не действует.
     pub go_traps: bool,
+    /// «Ловушки соперника: видны / скрыты» (0.26.1): при `true` каждый видит
+    /// только свои ловушки — чужие зоны и угрозы не рисуются, а ИИ не видит
+    /// мин соперника (см. `go_unseen`). В код правил не входит — как
+    /// сложность и сторона игрока; в лог пишется отдельной строкой.
+    pub traps_hidden: bool,
+    /// Служебное поле представления для поиска ИИ: чьи ловушки в нём не
+    /// видны. Камни такой стороны остаются на доске (занимают точки и важны
+    /// для правил постановки), но мин не образуют и не срабатывают.
+    /// В настоящей партии всегда `[false; 2]`.
+    pub go_unseen: [bool; 2],
     /// Циклер «Мина»: что мина делает с попавшейся фигурой («для всех»,
     /// «антидамка», «задержание»). По умолчанию «для всех».
     pub mine_mode: MineMode,
@@ -636,6 +646,21 @@ pub struct Game {
     /// мат, найденный в этот момент, — следствие сумерек, а не хода.
     twilight_flip: bool,
     pending: String,
+}
+
+/// Мины стороны `side` на клетке с учётом невидимости представления
+/// (`Game::go_unseen`): невидимые ловушки для правил этого представления не
+/// существуют (камни при этом остаются на доске).
+pub(crate) fn mines_masked(
+    stones: &[u64; 2],
+    unseen: [bool; 2],
+    side: Side,
+    cell: Square,
+) -> Vec<[usize; 2]> {
+    if unseen[traps::side_idx(side)] {
+        return Vec::new();
+    }
+    traps::mines_on(stones, side, cell)
 }
 
 impl Game {
@@ -737,6 +762,8 @@ impl Game {
         hide_switch_hint: false,
             // «Ловушки»: расширение выключено по умолчанию.
             go_traps: false,
+            traps_hidden: false,
+            go_unseen: [false; 2],
             mine_mode: MineMode::All,
             go_stones: [0; 2],
             go_pool: [0; 2],
@@ -1204,7 +1231,7 @@ impl Game {
                 if self.is_fresh(p.side, (f, r)) {
                     continue;
                 }
-                let pairs = traps::mines_on(&self.go_stones, by, (f, r));
+                let pairs = mines_masked(&self.go_stones, self.go_unseen, by, (f, r));
                 if pairs.is_empty() {
                     continue;
                 }
@@ -1259,7 +1286,7 @@ impl Game {
             return out;
         }
         let miner = p.side.other();
-        let pairs = traps::mines_on(&self.go_stones, miner, cell);
+        let pairs = mines_masked(&self.go_stones, self.go_unseen, miner, cell);
         if pairs.is_empty() {
             return out;
         }
@@ -1315,7 +1342,7 @@ impl Game {
                     continue;
                 }
                 let miner = p.side.other();
-                let pairs = traps::mines_on(&self.go_stones, miner, (f, r));
+                let pairs = mines_masked(&self.go_stones, self.go_unseen, miner, (f, r));
                 if pairs.is_empty() {
                     continue;
                 }
@@ -1406,10 +1433,10 @@ impl Game {
         let mut new_zones: u64 = 0;
         let mut new_stones: [u64; 2] = [0, 0];
         for (f, r) in traps::vertex_cells(v) {
-            if !traps::mines_on(&stones_before, me, (f, r)).is_empty() {
+            if !mines_masked(&stones_before, self.go_unseen, me, (f, r)).is_empty() {
                 continue; // такая мина уже была до этого камня
             }
-            let pairs = traps::mines_on(&self.go_stones, me, (f, r));
+            let pairs = mines_masked(&self.go_stones, self.go_unseen, me, (f, r));
             if pairs.is_empty() {
                 continue; // мина сработала и камни ушли вместе с жертвой
             }
@@ -2294,7 +2321,7 @@ impl Game {
                 self.mine_mode == MineMode::Detain
                     && self.traps_active()
                     && self.board[cap.1][cap.0]
-                        .map(|v| !traps::mines_on(&self.go_stones, v.side, cap).is_empty())
+                        .map(|v| !mines_masked(&self.go_stones, self.go_unseen, v.side, cap).is_empty())
                         .unwrap_or(false)
             }
             None => false,
@@ -3344,6 +3371,9 @@ impl Game {
         for k in &self.position_history {
             b.extend_from_slice(&k.to_le_bytes());
         }
+        // 0.26.1: «Ловушки соперника: скрыты». Байт в самом конце хвоста:
+        // старые состояния без него читаются как «видны».
+        b.push(self.traps_hidden as u8);
         b
     }
 
@@ -3373,6 +3403,7 @@ impl Game {
         self.go_fresh = st.go_fresh;
         self.starter_ends = st.starter_ends;
         self.mine_mode = st.mine_mode;
+        self.traps_hidden = st.traps_hidden;
         // P1.1 (#39): история и счётчики ничьих переживают Sync/реконнект.
         self.king_escape = st.king_escape;
         self.move_timer = st.move_timer;
@@ -4036,6 +4067,7 @@ impl Game {
             flip_mask8(self.go_fresh[1]),
             flip_mask8(self.go_fresh[0]),
         ];
+        g.go_unseen = [self.go_unseen[1], self.go_unseen[0]];
         g.royal_captured = self.royal_captured.map(Side::other);
         g.history = self
             .history
@@ -4575,6 +4607,8 @@ struct GameStateData {
     hold_max: u8,
     history: Vec<MoveRecord>,
     position_history: Vec<u64>,
+    /// 0.26.1: «Ловушки соперника: скрыты» (в самом конце хвоста).
+    traps_hidden: bool,
 }
 
 fn rd_u8(d: &[u8], i: &mut usize) -> Option<u8> {
@@ -4774,7 +4808,7 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
     // флаги (king_escape, move_timer), draw_plies, hold_max, длины истории и
     // position_history, записи ходов (8 байт), ключи позиций (u64).
     let ext = tail + 69;
-    let (king_escape, move_timer, draw_plies, hold_max, history, position_history) = if ext < d.len() {
+    let (king_escape, move_timer, draw_plies, hold_max, history, position_history, traps_hidden) = if ext < d.len() {
         let flags = *d.get(ext)?;
         let draw_plies = *d.get(ext + 1)? as usize;
         let hold_max = *d.get(ext + 2)?;
@@ -4835,6 +4869,9 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
             position_history.push(u64::from_le_bytes(b8.try_into().ok()?));
             off += 8;
         }
+        // 0.26.1: «Ловушки соперника: скрыты» — байт в конце хвоста; старые
+        // состояния без него читаются как «видны».
+        let traps_hidden = d.get(off).map(|b| *b != 0).unwrap_or(false);
         (
             flags & 1 != 0,
             flags & 2 != 0,
@@ -4842,10 +4879,11 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
             hold_max,
             history,
             position_history,
+            traps_hidden,
         )
     } else {
         // Старое состояние без хвоста: истории нет, счётчики — по умолчанию.
-        (true, false, crate::game::NO_CAPTURE_DRAW_PLIES, 2, Vec::new(), Vec::new())
+        (true, false, crate::game::NO_CAPTURE_DRAW_PLIES, 2, Vec::new(), Vec::new(), false)
     };
     Some(GameStateData {
         phase,
@@ -4870,6 +4908,7 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         hold_max,
         history,
         position_history,
+        traps_hidden,
         turn,
         twilight_by_moves: flags[0] != 0,
         auto_phase: flags[1] != 0,
@@ -8357,6 +8396,51 @@ mod russian_checkers {
     }
 
 
+    /// 0.26.1: невидимые ловушки (`go_unseen`) для правил не существуют:
+    /// шашка на мину невидимой стороны не гибнет, а видимая — гибнет.
+    /// Камни при этом остаются на доске (по ним работают правила постановки).
+    #[test]
+    fn unseen_mines_do_not_catch() {
+        let make = || -> Game {
+            let mut g = Game::new(25.0);
+            g.phase = Phase::Checkers;
+            g.nature = Nature::Hybrid;
+            g.go_traps = true;
+            g.mandatory_capture = false;
+            g.twilight_by_moves = true;
+            g.chess_moves = 8;
+            g.checkers_moves = 8;
+            g.board = [[None; 8]; 8];
+            g.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+            g.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
+            g.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c3
+            // Чёрная мина на d4: камни на углах (3,3) и (4,4).
+            g.go_stones[1] = (1u64 << traps::vertex(3, 3).unwrap())
+                | (1u64 << traps::vertex(4, 4).unwrap());
+            g.turn = Side::White;
+            g
+        };
+        let mv = Move { from: (2, 2), to: (3, 3), captured: None };
+        let mut seen = make();
+        seen.apply(mv);
+        assert!(seen.board[3][3].is_none(), "видимая мина ловит шашку");
+        assert_eq!(seen.go_caught, [0, 1]);
+        assert!(seen.go_stones[1] == 0, "видимая мина сработала — камни ушли");
+
+        let mut blind = make();
+        blind.go_unseen = [false, true];
+        blind.apply(mv);
+        assert!(blind.board[3][3].is_some(), "невидимая мина не срабатывает");
+        assert_eq!(blind.go_caught, [0, 0], "невидимая мина никого не поймала");
+        assert!(
+            blind.go_stones[1].count_ones() == 2,
+            "камни невидимой мины остались на доске"
+        );
+        // Без пометки невидимости то же состояние ловит как обычно.
+        blind.go_unseen = [false, false];
+        assert!(!traps::mines_on(&blind.go_stones, Side::Black, (3, 3)).is_empty());
+    }
+
     /// P1.1 (#39): состояние для сети несёт историю и счётчики ничьих.
     /// После export → import совпадают история, ключи позиций, счётчики
     /// no_capture_plies/quiet_king_plies/repetition_count и флаги правил.
@@ -8369,6 +8453,7 @@ mod russian_checkers {
         a.move_timer = true;
         a.draw_plies = 7;
         a.hold_max = 3;
+        a.traps_hidden = true;
         a.position_history.push(0x1111_2222_3333_4444);
         a.position_history.push(a.position_key());
         let before_key = a.position_key();
@@ -8396,9 +8481,11 @@ mod russian_checkers {
         assert!(b.move_timer, "move_timer доехал");
         assert_eq!(b.draw_plies, 7);
         assert_eq!(b.hold_max, 3);
+        assert!(b.traps_hidden, "«Ловушки соперника: скрыты» доехали");
         // Обратная совместимость: старое состояние без хвоста (ровно по
         // `starter_ends`) читается как «истории нет», счётчики по умолчанию.
-        let ext_len = 7 + 8 * a.history.len() + 8 * a.position_history.len();
+        // Хвост теперь длиннее на байт `traps_hidden` (+1).
+        let ext_len = 7 + 8 * a.history.len() + 8 * a.position_history.len() + 1;
         let cut = data.len() - ext_len;
         let mut old = Game::new(25.0);
         old.king_escape = false;
@@ -8406,6 +8493,7 @@ mod russian_checkers {
         assert!(old.history.is_empty());
         assert!(old.position_history.is_empty());
         assert!(old.king_escape, "без хвоста king_escape — по умолчанию true");
+        assert!(!old.traps_hidden, "без байта скрытых ловушек — видны");
         // А битый хвост (посреди записей) отвергается, а не читается молча.
         let mut broken = Game::new(25.0);
         assert!(!broken.import_state(&data[..data.len() - 8]));

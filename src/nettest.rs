@@ -307,6 +307,9 @@ fn sync_state(host: &mut Peer, guest: &mut Peer) -> Result<(), String> {
     {
         return Err("после Sync состояние «Ловушек» разошлось".into());
     }
+    if host.game.traps_hidden != guest.game.traps_hidden {
+        return Err("после Sync «Ловушки соперника: скрыты» разошлись".into());
+    }
     Ok(())
 }
 
@@ -417,7 +420,9 @@ fn run_inner() -> Result<usize, String> {
     checks += 1;
 
     // 5. «Ловушки» по сети: играем, пока не появятся камни/мины, потом Sync.
+    //    Заодно «Ловушки соперника: скрыты» (0.26.1): флаг должен пережить Sync.
     host.game = fresh_game(SEED_C, true);
+    host.game.traps_hidden = true;
     host.net.send(OutMsg::RematchStart {
         seed: SEED_C,
         host_black: false,
@@ -430,6 +435,7 @@ fn run_inner() -> Result<usize, String> {
         return Err("RematchStart(ловушки) с неверными параметрами".into());
     }
     guest.game = fresh_game(seed, true);
+    guest.game.traps_hidden = true;
 
     let mut traps_seen = false;
     let mut traps_synced = false;
@@ -471,6 +477,9 @@ fn run_inner() -> Result<usize, String> {
         || host.game.go_spent != guest.game.go_spent
     {
         return Err("состояние «Ловушек» у сторон разошлось".into());
+    }
+    if !host.game.traps_hidden || !guest.game.traps_hidden {
+        return Err("«Ловушки соперника: скрыты» потерялись (Sync/игра)".into());
     }
     checks += 1;
 

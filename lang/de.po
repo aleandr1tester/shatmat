@@ -2151,3 +2151,15 @@ msgstr "— Fallen: Minen ausgelöst, entfernte Figuren: {n}"
 
 msgid "— ловушки: мины сработали: снято {n}, разжаловано {d}, задержано {h}"
 msgstr "— Fallen: Minen ausgelöst: entfernt {n}, degradiert {d}, festgehalten {h}"
+
+msgid "Ловушки соперника: {v}"
+msgstr "Fallen des Gegners: {v}"
+
+msgid "Ловушки соперника: {v}\n"
+msgstr "Fallen des Gegners: {v}\n"
+
+msgid "видны"
+msgstr "sichtbar"
+
+msgid "скрыты"
+msgstr "versteckt"

@@ -1804,6 +1804,18 @@ mod tests {
         assert_eq!(back.text, g.text);
         assert_eq!(back.rules, rules);
         assert_eq!(back.settings, 0b01, "флаги настроек доезжают до соперника");
+
+        // 0.26.1: бит 3 — «Ловушки соперника: скрыты»; едет вместе с остальными.
+        let hidden = Greeting {
+            id: "ABCD1234".into(),
+            rules,
+            text: String::new(),
+            settings: 0b1001,
+        };
+        let bytes = encode_greeting(&hidden);
+        let back = decode_greeting(&bytes).expect("приветствие читается");
+        assert_eq!(back.settings & 8, 8, "бит «ловушки соперника скрыты» доехал");
+        assert_eq!(back.settings & 1, 1, "и соседний бит чата на месте");
     }
 
     #[test]

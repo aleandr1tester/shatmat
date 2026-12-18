@@ -35,6 +35,8 @@ SHOTS = [
     ("net-en.webp", "net", "en"),
     ("traps.webp", "traps", "ru"),
     ("traps-en.webp", "traps", "en"),
+    ("traps-hidden.webp", "traps_hidden", "ru"),
+    ("traps-hidden-en.webp", "traps_hidden", "en"),
 ]
 
 WIDTH = 1200

@@ -20,7 +20,7 @@ The ready Windows archive is on the releases page:
 
 You need Windows 10/11 (64-bit) and a graphics card with OpenGL 3.3 — virtually
 every computer made since about 2012 has it. Disk space — about 30 MB. If the
-game does not start or you see a black screen, see "If something is wrong"
+game does not start, or you see a black screen, see "If something is wrong"
 below.
 
 ## First game
@@ -28,7 +28,7 @@ below.
 - At startup a demonstration is running: the computer plays against itself, and
   the sidebar shows what a game looks like — moves, clocks, score, journal.
 - Press **"Play"** in the right panel or the `Space` key to start your game. By
-  default you play White against the computer; pick the side with the **"You
+  default, you play White against the computer; pick the side with the **"You
   play" chip: white / black** (before the game starts).
 - Click your piece — it is highlighted, and the squares it can move to are
   marked. Click the square you want — the move is made.
@@ -63,7 +63,7 @@ and the pieces change.
 **While the pieces are chess.** The moves are ordinary, check and mate work.
 Two modern rules are absent: castling and en passant. A pawn on the last rank
 becomes a queen or another piece (your choice by default). Stalemate is not a
-draw: the twilight starts instead and the game goes on.
+draw: the twilight starts instead, and the game goes on.
 
 **While the pieces are checkers.** Every piece becomes a checker. Simple
 checkers move diagonally forward **and backward** (this differs from classical
@@ -169,7 +169,7 @@ The strength is chosen in the settings:
 - **Expert** — the strongest level: looks even deeper and thinks the longest
   (up to 6 seconds a move).
 
-By default you play White. The panel has a **"You play": white / black** chip —
+By default, you play White. The panel has a **"You play": white / black** chip —
 it is shown in Computer mode before the game starts (and after it ends, before
 "New game"). Pick Black — the computer plays White and makes the first move.
 

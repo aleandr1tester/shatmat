@@ -24,7 +24,7 @@ below.
 
 - At startup a demonstration is running — the computer plays against itself. The
   sidebar shows how a game works: moves, clocks, score, "switch in N moves".
-- Press **"Play"** in the right panel or `Space` — your game starts. By default
+- Press **"Play"** in the right panel or `Space` — your game starts. By default,
   you are White and the computer is Black. The panel has a **"You play": white /
   black** chip (before the game starts) — pick Black and the computer plays White
   and moves first.

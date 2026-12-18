@@ -2047,3 +2047,9 @@ msgstr "noirs"
 
 msgid "Белые всегда ходят первыми. Если хост выбрал чёрных, первый ход делает гость."
 msgstr "Les blancs commencent toujours. Si l’hôte a choisi les noirs, l’invité joue le premier coup."
+
+msgid "Демонстрация окончена"
+msgstr "Démo terminée"
+
+msgid "На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию"
+msgstr "L’échiquier montre une démo IA contre IA ; les boutons ci-dessous règlent votre partie"

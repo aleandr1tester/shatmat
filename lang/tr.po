@@ -2047,3 +2047,9 @@ msgstr "siyah"
 
 msgid "Белые всегда ходят первыми. Если хост выбрал чёрных, первый ход делает гость."
 msgstr "Beyazlar her zaman ilk hamleyi yapar. Ev sahibi siyahı seçtiyse ilk hamleyi konuk yapar."
+
+msgid "Демонстрация окончена"
+msgstr "Gösterim bitti"
+
+msgid "На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию"
+msgstr "Tahtada yapay zekâya karşı yapay zekâ demosu var; aşağıdaki düğmeler partinizi ayarlar"

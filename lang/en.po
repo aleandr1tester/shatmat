@@ -2047,3 +2047,9 @@ msgstr "black"
 
 msgid "Белые всегда ходят первыми. Если хост выбрал чёрных, первый ход делает гость."
 msgstr "White always moves first. If the host picked Black, the guest makes the first move."
+
+msgid "Демонстрация окончена"
+msgstr "Demo finished"
+
+msgid "На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию"
+msgstr "The board shows an AI-vs-AI demo; the chips below set up your game"

@@ -26,23 +26,27 @@ below.
 ## First game
 
 - At startup a demonstration is running: the computer plays against itself, and
-  the sidebar shows what a game looks like — moves, clocks, score, journal.
-- Press **"Play"** in the right panel or the `Space` key to start your game. By
-  default, you play White against the computer; pick the side with the **"You
-  play" chip: white / black** (before the game starts).
+  the sidebar shows what a game looks like — moves, clocks, score, journal. The
+  board stays fully visible; above it there is a compact "Demo: the computer
+  plays itself" label that shows the result when the demo game ends.
+- Press **"Play"** in the right panel, the `Space` key, or click the board (the
+  demo label) to start your game. By default, you play White against the
+  computer; pick the side with the **"You play" chip: white / black** (before
+  the game starts).
 - Click your piece — it is highlighted, and the squares it can move to are
   marked. Click the square you want — the move is made.
 - Changed your mind? Click the piece again or click an empty square to clear the
   selection. There is no "touch and move" penalty.
 - The opponent is switched in the right panel: **"Two players"** (hot-seat) or
   **"Computer"**. The network mode appears when "Network game" is enabled in the
-  settings.
+  settings. In the lobby the chips set up your upcoming game while an AI-vs-AI
+  demo is running on the board.
 
 Keys: `Space` — pause (click the "PAUSED" plate to resume), `R` — new game,
 `H` — rules, `Esc` — clear selection.
 
-The **"Rules"** button (or `H`) opens the full rules and the piece guide: the
-"Pieces" tab shows how each piece moves and captures, with animated demos.
+The **"Rules"** button (or `H`) opens the guide: RULES, MODESHIFT, CHESS and
+CHECKERS sections with interactive demos of moves and captures.
 
 ## What happens on the board
 

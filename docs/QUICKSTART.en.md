@@ -23,8 +23,11 @@ below.
 ## First move
 
 - At startup a demonstration is running — the computer plays against itself. The
-  sidebar shows how a game works: moves, clocks, score, "switch in N moves".
-- Press **"Play"** in the right panel or `Space` — your game starts. By default,
+  sidebar shows how a game works: moves, clocks, score, "switch in N moves". The
+  board stays fully visible; above it there is a "Demo…" label (the result at
+  the end of the demo).
+- Press **"Play"** in the right panel, `Space`, or click the board (the label) —
+  your game starts. By default,
   you are White and the computer is Black. The panel has a **"You play": white /
   black** chip (before the game starts) — pick Black and the computer plays White
   and moves first.
@@ -66,9 +69,9 @@ The mode is in "Settings", the "Game mode" column:
 
 ## Where the rules and the guide are
 
-The **"Rules"** button or the `H` key. The **"Pieces"** tab is a reference: how
-each piece moves and captures, with a demo move and capture. A short summary of
-the rules is always in the right panel.
+The **"Rules"** button or the `H` key opens the guide: RULES, MODESHIFT, CHESS
+and CHECKERS sections with interactive demos of moves and captures. A short
+summary of the rules is always in the right panel.
 
 ## What to change in the settings
 

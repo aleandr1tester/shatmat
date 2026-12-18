@@ -2065,8 +2065,6 @@ struct GuideDemo {
 pub struct App {
     game: Game,
     time: f32,
-    rules: bool,
-    rules_rect: Rect,
     settings: bool,
     settings_rect: Rect,
     piece_tex: PieceTextures,
@@ -2422,7 +2420,6 @@ impl App {
         } else {
             lobby_demo_game(&game)
         };
-        let rules_open = demo.as_deref() == Some("rules");
         let settings_open = matches!(
             demo.as_deref(),
             Some("settings") | Some("settings_times") | Some("settings_auto") | Some("settings_moves")
@@ -2489,8 +2486,6 @@ impl App {
         let mut app = App {
             game,
             time: 0.0,
-            rules: rules_open,
-            rules_rect: Rect::NOTHING,
             settings: settings_open,
             settings_rect: Rect::NOTHING,
             piece_tex,
@@ -2709,7 +2704,7 @@ impl App {
         if demo.as_deref() == Some("review") {
             app.start_review();
         }
-        if demo.as_deref() == Some("guide") {
+        if matches!(demo.as_deref(), Some("guide") | Some("rules")) {
             app.guide = true;
             app.guide_kind = Kind::Pawn;
             app.guide_checkers = false;
@@ -2889,7 +2884,6 @@ impl App {
         // не нужно сначала нажимать «Просмотр».
         if self.game.is_over()
             && !self.settings
-            && !self.rules
             && !self.journal
             && !self.guide
         {
@@ -2948,17 +2942,20 @@ impl App {
                     self.net_window = false;
                 } else if self.settings {
                     self.settings = false;
-                } else if self.rules {
-                    self.rules = false;
                 }
             }
-            if !self.settings && !self.rules && !self.journal {
+            if !self.settings && !self.journal {
                 if space || enter {
                     self.start_game();
                     return;
                 }
                 if h {
-                    self.rules = true;
+                    // В лобби H открывает тот же гид, что и кнопка «Правила»
+                    // (раньше здесь было отдельное текстовое окно правил).
+                    self.guide = true;
+                    self.guide_section = 0;
+                    self.guide_rules = false;
+                    self.guide_demo = None;
                 }
             }
             return;
@@ -2978,8 +2975,6 @@ impl App {
                 self.net_window = false;
             } else if self.settings {
                 self.settings = false;
-            } else if self.rules {
-                self.rules = false;
             } else {
                 self.game.deselect();
             }
@@ -3004,10 +2999,10 @@ impl App {
             && self.mode == Mode::Network
             && self.net_chat_in_pause
             && self.pause_chat_focused;
-        if space && !typing_chat && !self.rules && !self.settings && !self.journal && !self.net_window {
+        if space && !typing_chat && !self.settings && !self.journal && !self.net_window {
             self.net_set_pause(!self.game.paused);
         }
-        if r && !dialog_open && !self.rules {
+        if r && !dialog_open {
             self.new_game();
         }
     }
@@ -3236,7 +3231,7 @@ impl App {
             self.demo_delay = (self.demo_delay - dt).max(0.0);
             return;
         }
-        if self.settings || self.rules || self.net_window || self.journal {
+        if self.settings || self.net_window || self.journal {
             return;
         }
         if !ctx.input(|i| i.focused) && self.shot.is_none() {
@@ -3385,8 +3380,7 @@ impl App {
             self.ai_preview_phase = None;
             self.ai_wait = 0.0;
         }
-        if self.rules
-            || self.settings
+        if self.settings
             || self.game.paused
             || self.game.is_over()
             || self.game.trans > 0.0
@@ -3975,7 +3969,6 @@ impl App {
         self.ai_preview = None;
         self.journal = false;
         self.settings = false;
-        self.rules = false;
         self.set_review_ply(0);
     }
 
@@ -4274,7 +4267,6 @@ impl App {
         // Лог открывается в просмотре — окна настроек и журнала больше
         // не нужны, иначе они закрывают область разбора.
         self.settings = false;
-        self.rules = false;
         self.journal = false;
         self.net_window = false;
         self.ai_preview = None;
@@ -4538,12 +4530,6 @@ impl App {
         if self.game.pending_promotion.is_some() {
             return;
         }
-        if self.rules {
-            if !self.rules_rect.contains(pos) {
-                self.rules = false;
-            }
-            return;
-        }
         if !self.started {
             // «Партия ещё не начата»: клик по полю — тот же старт, что «Играть».
             if layout.board.contains(pos) {
@@ -4641,8 +4627,7 @@ impl App {
             || self.logs_window
             || self.report_open
             || self.settings
-            || self.net_window
-            || self.rules;
+            || self.net_window;
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(Color32::from_rgb(8, 8, 13)))
             .show(ctx, |ui| {
@@ -4655,17 +4640,12 @@ impl App {
                     self.paint_header(&painter, layout);
                     self.paint_board(ctx, ui, &painter, layout);
                     self.paint_captured(&painter, layout);
-                    if !self.started && !self.review {
-                        self.paint_start_frost(ui, &painter, layout);
-                    }
+                    self.paint_demo_label(ui, &painter, layout);
                     self.paint_panel(ui, &painter, layout);
                     self.paint_promotion(ui, &painter, layout);
                 });
                 if self.settings {
                     self.paint_settings(ui, &painter, layout);
-                }
-                if self.rules && !self.settings {
-                    self.paint_rules(ui, ctx, &painter, layout);
                 }
                 if self.net_window {
                     self.paint_net(ui, &painter, layout);
@@ -5287,7 +5267,7 @@ impl App {
             .input(|i| i.pointer.hover_pos())
             .and_then(|p| layout.square_at(p));
         if let Some(h) = hover_sq {
-            if !g.is_locked() && !g.twilight_pause() && !self.rules {
+            if !g.is_locked() && !g.twilight_pause() {
                 let target = g.legal.iter().any(|mv| mv.to == h);
                 let own = g
                     .piece_at(h)
@@ -6587,198 +6567,89 @@ impl App {
 
     // ------------------------- панель -------------------------
 
-    /// «Иней» на доске до старта: лёгкая дымка и подсказка «нажмите, чтобы
-    /// начать». Клик по ней обрабатывается как старт партии.
-    fn paint_start_frost(
-        &mut self,
-        ui: &mut egui::Ui,
-        painter: &egui::Painter,
-        layout: &Layout,
-    ) {
-        let b = layout.board;
-        let frost = painter.with_clip_rect(b);
-        // Сильное размытие: плотная матовая вуаль в два слоя.
-        frost.rect_filled(
-            b,
-            10.0,
-            Color32::from_rgba_unmultiplied(8, 10, 18, 116),
-        );
-        frost.rect_filled(
-            b,
-            10.0,
-            Color32::from_rgba_unmultiplied(16, 18, 30, 18),
-        );
-        radial(
-            &frost,
-            b.center() + Vec2::new(-b.width() * 0.18, -b.height() * 0.10),
-            b.width() * 0.55,
-            Color32::from_rgb(178, 194, 235),
-            0.05,
-        );
-        radial(
-            &frost,
-            b.center() + Vec2::new(b.width() * 0.22, b.height() * 0.18),
-            b.width() * 0.45,
-            Color32::from_rgb(255, 220, 190),
-            0.035,
-        );
-        // Матовая вуаль: только мягкое размытие поля, без полос и точек.
-        painter.rect_stroke(
-            b,
-            10.0,
-            Stroke::new(1.0_f32, Color32::from_white_alpha(28)),
-            egui::StrokeKind::Inside,
-        );
-        // Плашка подгоняется под текст: ширина — по самой длинной строке,
-        // поэтому она не «висит» шире содержимого.
-        let title_font = FontId::proportional(22.0);
-        let hint_font = FontId::proportional(12.0);
-        let caption_font = FontId::proportional(11.0);
-        let caption_text = i18n::tr("Демонстрация: компьютер играет сам с собой");
-        // В конце демо-партии плашка на несколько секунд показывает её
-        // результат — иначе концовку демонстрации не с чем соотнести.
-        let demo_over = !self.started && self.demo.is_over();
-        let (title_text, hint_text) = if demo_over {
-            match &self.demo.status {
-                game::Status::Win { side, reason } => (
-                    i18n::trf("ПОБЕДА {side}", &[("side", &side.name_ru().to_uppercase())]),
-                    i18n::tr_owned(reason.clone()),
-                ),
-                game::Status::Draw { reason } => (
-                    i18n::tr("НИЧЬЯ").to_string(),
-                    i18n::tr_owned(reason.clone()),
-                ),
-                _ => (
-                    i18n::tr("ПАРТИЯ ЕЩЁ НЕ НАЧАТА").to_string(),
-                    String::new(),
-                ),
-            }
-        } else {
-            // Инструкцию «нажмите…» не пишем: плашка ведёт себя как ссылка —
-            // курсор-рука и подсказка при наведении.
-            (
-                i18n::tr("ПАРТИЯ ЕЩЁ НЕ НАЧАТА").to_string(),
-                String::new(),
-            )
-        };
-        let text_w = |text: &str, font: FontId| {
-            painter
-                .layout_no_wrap(text.to_string(), font, Color32::WHITE)
-                .size()
-                .x
-        };
-        let widest = text_w(&title_text, title_font.clone())
-            .max(text_w(&hint_text, hint_font.clone()))
-            .max(text_w(caption_text, caption_font.clone()));
-        let has_hint = !hint_text.is_empty();
-        let label = Rect::from_center_size(
-            b.center(),
-            Vec2::new(
-                (widest + 72.0).clamp(300.0, b.width() * 0.78),
-                if has_hint { 104.0 } else { 74.0 },
-            ),
-        );
-        // Полупрозрачная тонированная плашка: доска с демонстрацией видна сквозь неё.
-        let phase = if self.started {
-            self.game.phase
-        } else {
-            self.demo.phase
-        };
-        let pal = Palette::for_phase(phase);
-        painter.rect_filled(
-            label.translate(Vec2::new(0.0, 10.0)),
-            20.0,
-            Color32::from_black_alpha(48),
-        );
-        // Фон плашки — тот же градиент, что у фона игры и у плашки паузы:
-        // в сумерках цвета фаз смешиваются ровно так же.
-        let next_pal = Palette::for_phase(phase.other());
-        let trans = if self.started {
-            self.game.trans
-        } else {
-            self.demo.trans
-        };
-        let mixed = blend(pal, next_pal, smooth(trans) * 0.7);
-        let tex = Self::pause_gradient(
-            ui.ctx(),
-            &mut self.pause_grad,
-            mixed.bg_top,
-            mixed.bg_bottom,
-            PAUSE_PLAQUE_ALPHA,
-            label.size(),
-            20.0,
-        );
-        painter.image(
-            tex.id(),
-            label,
-            Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)),
-            Color32::WHITE,
-        );
-        painter.rect_stroke(
-            label,
-            20.0,
-            Stroke::new(1.0_f32, alpha(pal.accent, 0.34)),
-            egui::StrokeKind::Inside,
-        );
-        // Тени под текстом: плашка полупрозрачная, буквы должны читаться
-        // и на светлых клетках доски.
-        let (title_pos, hint_pos, caption_pos) = if has_hint {
-            (
-                label.center() + Vec2::new(0.0, -20.0),
-                label.center() + Vec2::new(0.0, 10.0),
-                label.center() + Vec2::new(0.0, 32.0),
-            )
-        } else {
-            (
-                label.center() + Vec2::new(0.0, -12.0),
-                label.center() + Vec2::new(0.0, 10.0),
-                label.center() + Vec2::new(0.0, 16.0),
-            )
-        };
-        let shadow = Color32::from_black_alpha(150);
-        for (pos, text, font) in [
-            (title_pos, title_text.as_str(), title_font.clone()),
-            (hint_pos, hint_text.as_str(), hint_font.clone()),
-            (caption_pos, caption_text, caption_font.clone()),
-        ] {
-            painter.text(
-                pos + Vec2::new(0.0, 1.4),
-                Align2::CENTER_CENTER,
-                text,
-                font,
-                shadow,
-            );
+    /// Лобби: компактный ярлык демонстрации в шапке над доской.
+    ///
+    /// Заменяет прежнюю матовую вуаль с центральной плашкой «ПАРТИЯ ЕЩЁ НЕ
+    /// НАЧАТА»: доска видна целиком — с подсветкой хода и камнями, — а о том,
+    /// что на ней идёт демо-партия ИИ–ИИ, говорит этот ярлык. В конце демо он
+    /// показывает результат. Клик по ярлыку (как и по доске, «Играть» и Space)
+    /// начинает партию игрока.
+    fn paint_demo_label(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
+        if self.started || self.review {
+            return;
         }
-        painter.text(
-            title_pos,
-            Align2::CENTER_CENTER,
-            title_text.as_str(),
-            title_font,
-            Color32::from_rgb(246, 243, 252),
+        let pal = Palette::for_phase(self.demo.phase);
+        let demo_over = self.demo.is_over();
+        let label = if demo_over {
+            let result = match &self.demo.status {
+                game::Status::Win { side, reason } => i18n::trf(
+                    "победа {side} — {reason}",
+                    &[
+                        (
+                            "side",
+                            i18n::tr(match side {
+                                Side::White => "белых",
+                                Side::Black => "чёрных",
+                            }),
+                        ),
+                        ("reason", &i18n::tr_owned(reason.clone())),
+                    ],
+                ),
+                game::Status::Draw { reason } => i18n::trf(
+                    "ничья — {reason}",
+                    &[("reason", &i18n::tr_owned(reason.clone()))],
+                ),
+                _ => String::new(),
+            };
+            format!("{} · {}", i18n::tr("Демонстрация окончена"), result)
+        } else {
+            i18n::tr("Демонстрация: компьютер играет сам с собой").to_string()
+        };
+        let font = FontId::proportional(13.0);
+        let galley = painter.layout_no_wrap(label.clone(), font.clone(), pal.text);
+        let tw = galley.size().x;
+        let pad_x = 13.0;
+        let dot = 7.0;
+        let gap = 7.0;
+        let w = pad_x * 2.0 + dot + gap + tw;
+        let h = 28.0;
+        // Справа по краю доски, по центру высоты шапки; слева не залезаем на
+        // «ShatMat» с подзаголовком.
+        let x = (layout.board.right() - w).max(layout.header.left() + 210.0);
+        let rect = Rect::from_min_size(
+            Pos2::new(x, layout.header.center().y - h * 0.5),
+            Vec2::new(w, h),
+        );
+        // Мягкая «пилюля» в цветах фазы: ярлык не спорит с доской.
+        painter.rect_filled(rect, 14.0, alpha(pal.accent, 0.10));
+        painter.rect_stroke(
+            rect,
+            14.0,
+            Stroke::new(1.0_f32, alpha(pal.accent, 0.32)),
+            egui::StrokeKind::Inside,
+        );
+        let cy = rect.center().y;
+        painter.circle_filled(
+            Pos2::new(rect.left() + pad_x + dot * 0.5, cy),
+            dot * 0.5,
+            pal.accent,
         );
         painter.text(
-            hint_pos,
-            Align2::CENTER_CENTER,
-            hint_text.as_str(),
-            hint_font,
-            Color32::from_rgb(226, 222, 240),
+            Pos2::new(rect.left() + pad_x + dot + gap, cy),
+            Align2::LEFT_CENTER,
+            label.as_str(),
+            font,
+            pal.text,
         );
-        painter.text(
-            caption_pos,
-            Align2::CENTER_CENTER,
-            caption_text,
-            caption_font,
-            Color32::from_rgb(196, 192, 212),
-        );
-        // Плашка ведёт себя как ссылка: курсор-рука и подсказка при наведении.
-        // Подсказку не показываем, когда на плашке результат демонстрации.
-        let resp = ui.interact(label, ui.id().with("start_plate"), egui::Sense::click());
+        let resp = ui.interact(rect, ui.id().with("demo_label"), Sense::click());
+        if resp.clicked() {
+            self.start_game();
+            return;
+        }
         if resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         if !demo_over {
-            // Подсказка у курсора, как у ссылки в браузере: плашка широкая,
-            // и привязка к её краю уводила текст далеко от мыши.
             resp.on_hover_text_at_pointer(i18n::tr("Запуск игры"));
         }
     }
@@ -7164,7 +7035,20 @@ impl App {
             );
         }
         y += 18.0;
-
+        // Лобби: на доске — демо ИИ–ИИ, а чипы ниже настраивают будущую
+        // партию игрока. Подпись, чтобы «Соперник» не читался как настройка
+        // демонстрации.
+        if lobby {
+            text_fit(
+                painter,
+                Pos2::new(x, y),
+                "На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию",
+                w,
+                10.5,
+                alpha(cur.text_dim, 0.85),
+            );
+            y += 16.0;
+        }
 
         // соперник
         let label_w = 66.0;
@@ -7349,7 +7233,7 @@ impl App {
             badge(painter, Pos2::new(x + w, y - 2.0), "ШАХ", cur.danger, true, 11.0);
         } else if g.chain.is_some() {
             // «Закончить» — действие игрока; в лобби серию ведёт ИИ, кнопки нет.
-            if !g.mandatory_capture && !self.settings && !self.rules && !lobby {
+            if !g.mandatory_capture && !self.settings && !lobby {
                 let r = Rect::from_min_size(
                     Pos2::new(x + w - 120.0, y - 2.0),
                     Vec2::new(120.0, 28.0),
@@ -8056,7 +7940,6 @@ impl App {
             }
             if button_gear(ui, settings_btn, "Настройки", false, &cur, 11.5) {
                 self.settings = true;
-                self.rules = false;
             }
             if button(ui, play_btn, "Новая партия", true, &cur,12.0) {
                 self.new_game();
@@ -8082,7 +7965,6 @@ impl App {
         }
         if button_gear(ui, settings_btn, "Настройки", false, &cur, 11.5) {
             self.settings = true;
-            self.rules = false;
         }
         let net_stalled =
             self.mode == Mode::Network && self.net_idle >= NET_IDLE_LIMIT_SECS && self.started;
@@ -11302,103 +11184,6 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
         }
     }
 
-    // ------------------------- правила -------------------------
-
-    /// Окно правил с демонстрацией: шаги и живой пример хода.
-    fn paint_rules(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, painter: &egui::Painter, layout: &Layout) {
-        painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(150));
-        let card_w = (layout.full.width() * 0.60).clamp(640.0, 780.0);
-        let card_h = (layout.full.height() * 0.70).clamp(500.0, 580.0);
-        let card = Rect::from_center_size(layout.full.center(), Vec2::new(card_w, card_h));
-        self.rules_rect = card;
-        rr(
-            painter,
-            card,
-            26.0,
-            Color32::from_rgb(22, 20, 30),
-            Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
-        );
-
-        let pad = 26.0;
-        let x = card.left() + pad;
-        let mut y = card.top() + 24.0;
-
-        text(
-            painter,
-            Pos2::new(x, y),
-            Align2::LEFT_TOP,
-            "Правила ShatMat",
-            22.0,
-            Color32::from_rgb(240, 231, 217),
-        );
-        text(
-            painter,
-            Pos2::new(x + 2.0, y + 34.0),
-            Align2::LEFT_TOP,
-            "Одна партия — две игры. Раз в N секунд фигуры превращаются, и правила меняются вместе с ними.",
-            12.5,
-            Color32::from_rgb(158, 150, 168),
-        );
-        let tabs_y = card.top() + 80.0;
-        let tab_w = 170.0;
-        let rules_tab = Rect::from_min_size(Pos2::new(x, tabs_y), Vec2::new(tab_w, 28.0));
-        let figures_tab = Rect::from_min_size(
-            Pos2::new(x + tab_w + 8.0, tabs_y),
-            Vec2::new(tab_w, 28.0),
-        );
-        let close = Rect::from_min_size(
-            Pos2::new(card.right() - pad - 150.0, card.bottom() - pad - 42.0),
-            Vec2::new(150.0, 36.0),
-        );
-        let open_guide = Rect::from_min_size(
-            Pos2::new(close.left() - 200.0, card.bottom() - pad - 42.0),
-            Vec2::new(190.0, 36.0),
-        );
-        let pal = Palette::for_phase(self.game.phase);
-        let _ = chip(ui, rules_tab, "ПРАВИЛА", true, &pal);
-        if chip(ui, figures_tab, "ФИГУРЫ", false, &pal) {
-            self.rules = false;
-            self.guide = true;
-            self.guide_rules = false;
-            self.guide_page = 0;
-            self.guide_kind = Kind::Pawn;
-            self.guide_checkers = false;
-            self.guide_damka = false;
-            self.guide_demo = None;
-        }
-        y = card.top() + 132.0;
-
-        let job = rules_job((card.right() - pad - x).max(200.0), &self.game);
-
-        let text_rect = Rect::from_min_max(
-            Pos2::new(x, y),
-            Pos2::new(card.right() - pad, close.top() - 12.0),
-        );
-        let _ = ui.scope_builder(
-            egui::UiBuilder::new().max_rect(text_rect),
-            |ui| {
-                egui::ScrollArea::vertical()
-                    .id_salt("rules_scroll")
-                    .auto_shrink([false, false])
-                    .max_height(text_rect.height())
-                    .show(ui, |ui| {
-                        ui.add(egui::Label::new(job).selectable(true).wrap());
-                    });
-            },
-        );
-
-        if button(ui, open_guide, "Интерактивный гид", false, &pal,12.0) {
-            self.rules = false;
-            self.guide = true;
-            self.guide_rules = true;
-            self.guide_page = 0;
-            self.guide_demo = None;
-        }
-        if button(ui, close, "Понятно", true, &pal,12.0) {
-            self.rules = false;
-        }
-        let _ = ctx;
-    }
     // ------------------------- журнал партии -------------------------
 
     /// Окно журнала партии: полный текст лога с прокруткой.
@@ -13286,7 +13071,7 @@ impl eframe::App for App {
         self.handle_frames(ctx);
             return;
         }
-        if self.started && !self.rules && !self.settings && self.final_ply.is_none() {
+        if self.started && !self.settings && self.final_ply.is_none() {
             self.game.phase_hold = self.mode == Mode::Computer
                 && self.game.turn == self.ai_side()
                 && !self.game.is_over();
@@ -13421,8 +13206,7 @@ impl eframe::App for App {
         } else {
             self.twilight_sounded = false;
         }
-        if !self.rules
-            && !self.settings
+        if !self.settings
             && self.mode == Mode::Computer
             && self.game.turn == self.ai_side()
             && self.game.pending_promotion.is_some()
@@ -13456,7 +13240,6 @@ impl eframe::App for App {
         if self.game.is_over()
             && !self.review
             && !self.settings
-            && !self.rules
             && !self.journal
             && !self.logs_window
             && !self.net_window

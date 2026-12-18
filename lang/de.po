@@ -2049,3 +2049,9 @@ msgstr "Schwarz"
 
 msgid "Белые всегда ходят первыми. Если хост выбрал чёрных, первый ход делает гость."
 msgstr "Weiß beginnt immer. Hat der Host Schwarz gewählt, macht der Gast den ersten Zug."
+
+msgid "Демонстрация окончена"
+msgstr "Demo beendet"
+
+msgid "На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию"
+msgstr "Auf dem Brett läuft eine KI-gegen-KI-Demo; die Chips unten stellen Ihre Partie ein"

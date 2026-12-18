@@ -10,6 +10,12 @@ Website with screenshots: <https://aleandr1tester.github.io/shatmat/>
 
 A one-page cheat sheet: [ShatMat in 5 minutes](docs/QUICKSTART.en.md).
 
+**About the name.** ShatMat is the brand; "Twilight" (ModeShift in other
+languages) is the name of the main mode, where the nature of the pieces changes
+during the game. Not to be confused with Twilight Chess: that name belongs to
+other chess variants — Tony Paletta's GOAL variants and Frédéric Prost's
+variant (ICGA Journal 32(2), 2009) — which have nothing to do with ShatMat.
+
 ## Download and run
 
 The ready Windows archive is on the releases page:

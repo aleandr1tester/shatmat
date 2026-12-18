@@ -430,6 +430,13 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
     let a = cfg.difficulty;
     let b = cfg.difficulty_black.unwrap_or(a);
     let equal = a == b;
+    // Диагностика калибровки: сдвиг номеров пар → другие сиды (открытия).
+    // По умолчанию 0 — как раньше (сиды 0..games-1). Нужен, чтобы «добить ещё
+    // N пар» тем же матчем, но на новых открытиях: SHATMAT_ARENA_SEED_OFFSET=12.
+    let seed_offset: usize = std::env::var("SHATMAT_ARENA_SEED_OFFSET")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
     for (chess, checkers) in combos(cfg) {
         let label = match cfg.twilight {
             Twilight::Auto { max_secs } => format!("авто 10–{:.0} с", auto_max_clamped(max_secs)),
@@ -442,7 +449,8 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
                     continue;
                 }
             }
-            let seed = seed_for(index);
+            let pair_no = index + seed_offset;
+            let seed = seed_for(pair_no);
             if equal {
                 // Пара при равной силе: играем один раз, вторую строку копируем.
                 let row = play(
@@ -453,7 +461,7 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
                     cfg.holds,
                     cfg.draw_plies,
                     seed,
-                    index,
+                    pair_no,
                     cfg.search,
                     cfg.twilight,
                     cfg.nature,
@@ -471,7 +479,7 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
                     cfg.holds,
                     cfg.draw_plies,
                     seed,
-                    index,
+                    pair_no,
                     cfg.search,
                     cfg.twilight,
                     cfg.nature,
@@ -486,7 +494,7 @@ fn play_all(cfg: &Config, out: &mut Option<std::fs::File>) -> Vec<Row> {
                     cfg.holds,
                     cfg.draw_plies,
                     seed,
-                    index,
+                    pair_no,
                     cfg.search,
                     cfg.twilight,
                     cfg.nature,

@@ -120,7 +120,7 @@ was.
 ## Traps (prototype)
 
 There is a **"Traps"** switch in the settings (off by default). It is an
-extension of Twilight: stones and mines are added to the usual rules.
+extension of Twilight: stones and traps are added to the usual rules.
 
 - **Stones.** Every captured piece gives its owner stones: a pawn or a man — 1,
   a strong piece — 2. The king gives none.
@@ -130,15 +130,24 @@ extension of Twilight: stones and mines are added to the usual rules.
   edge of the board. A solid row of enemy pieces cuts that passage — this is the
   "wall of figures": while there is no gap in it, no stone can be placed behind
   the wall.
-- **Mine.** Two of your stones on a cell's diagonal turn into a mine. An enemy
-  piece that steps on the mine (or passes through it) perishes together with the
-  stones. The king takes no part in traps.
-- **The "Mine" cycler** (next to the "Traps" switch) changes what a mine does:
-  "for all" — the piece perishes; "anti-damka" — a damka and the king lose their
-  crown, a simple checker perishes; "detention" — the piece freezes on the mine
-  until the phase switches.
-- **In the chess phase stones sleep**: no mine can be placed, and a mine under a
-  piece does not fire. On the next switch to checkers it explodes.
+- **Trap.** Two of your stones on a cell's diagonal (on its opposite corners)
+  form a trap. If the cell holds an enemy piece that has already left its
+  starting square, the trap springs at once; if the cell is empty, it waits for
+  a piece to step on it or pass through it. Your own pieces and unmoved pieces
+  are never caught. What a trap does to a caught piece depends on the mode (the
+  chips next to the "Traps" switch):
+  - **"for all"** — like a mine: any piece except the king perishes together
+    with the stones; the king takes no part in traps;
+  - **"anti-damka"** — takes away the damka's freedom of movement: a damka
+    becomes a simple checker, the king loses its damka and moves like an
+    ordinary checker; a simple checker perishes;
+  - **"detention"** — a web: the piece freezes on the cell until the phase
+    switches (checkers → chess) and can neither move nor capture — you can take
+    it with an ordinary capture. The stones stay, and the trap waits for the
+    next one.
+- **In the chess phase stones sleep**: no trap can be placed, and a trap under a
+  piece does not spring. On the next switch to checkers all full traps spring at
+  once (a cell with the king or an unmoved piece is skipped).
 
 Traps are a prototype: the full rules and open questions are in
 [docs/TRAPS.md](docs/TRAPS.md).

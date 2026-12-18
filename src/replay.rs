@@ -174,7 +174,10 @@ fn check(path: &Path) -> Result<Outcome, String> {
     let Some((chess_moves, checkers_moves)) = logged.lengths else {
         return Ok(Outcome::Skip("нет длин фаз в заголовке".to_string()));
     };
-    let mut g = Game::new(60.0);
+    // Природу партии берём из шапки: в классических режимах (только шахматы
+    // или только шашки) своя расстановка, фаза и правила по умолчанию —
+    // раньше здесь всегда собирался гибрид, и такие логи не воспроизводились.
+    let mut g = Game::new_nature(60.0, logged.nature);
     g.set_twilight_by_moves(true);
     g.set_phase_len(Phase::Chess, chess_moves);
     g.set_phase_len(Phase::Checkers, checkers_moves);
@@ -185,6 +188,7 @@ fn check(path: &Path) -> Result<Outcome, String> {
     g.damka_pawn_queen = logged.damka_pawn_queen;
     g.go_traps = logged.go_traps;
     g.mine_mode = logged.mine_mode;
+    g.capture_forward_only = logged.capture_forward_only;
 
     for (i, mv) in logged.moves.iter().enumerate() {
         settle(&mut g);
@@ -871,6 +875,126 @@ mod tests {
 
     /// Просмотр партии: у серии взятий подсветка последнего хода — от начала
     /// серии до итоговой клетки (как в игре), у камня — точка постановки.
+    /// Генератор эталонных логов для регрессии (`tests/logs/*.txt`).
+    ///
+    /// Не входит в обычный прогон (`#[ignore]`): запускается вручную, когда
+    /// нужно пересобрать эталоны после намеренного изменения правил:
+    /// `cargo test --release generate_reference_logs -- --ignored --nocapture`.
+    /// Играются случайные легальные партии (свой ГПСЧ на каждую): гибрид,
+    /// шахматы, шашки и гибрид с «Ловушками».
+    #[test]
+    #[ignore]
+    fn generate_reference_logs() {
+        let dir = std::path::Path::new("tests/logs");
+        std::fs::create_dir_all(dir).expect("каталог эталонов");
+        let specs: [(&str, crate::game::Nature, u64, bool); 4] = [
+            ("hybrid_random.txt", crate::game::Nature::Hybrid, 0x1111_2222_3333_4444, false),
+            ("chess_random.txt", crate::game::Nature::Chess, 0x5555_6666_7777_8888, false),
+            ("checkers_random.txt", crate::game::Nature::Checkers, 0x9999_AAAA_BBBB_CCCC, false),
+            ("hybrid_traps_random.txt", crate::game::Nature::Hybrid, 0xABCD_0000_0001_0101, true),
+        ];
+        for (name, nature, seed, traps) in specs {
+            let mut g = Game::new_nature(60.0, nature);
+            if nature == crate::game::Nature::Hybrid {
+                g.set_phase_len(Phase::Chess, 6);
+                g.set_phase_len(Phase::Checkers, 4);
+                g.set_twilight_by_moves(true);
+                g.max_chain = true;
+                g.king_escape = true;
+            }
+            g.go_traps = traps;
+            g.mandatory_capture = true;
+            g.crown_non_pawns = true;
+            g.promotion_choice = false;
+            g.draw_plies = 20;
+            g.seed_rng(seed);
+            let mut s = seed | 1;
+            let mut plies = 0usize;
+            while !g.is_over() && plies < 600 {
+                let mut guard = 0;
+                while !g.is_over() && guard < 600 {
+                    if g.pending_promotion.is_some() {
+                        g.choose_promotion(Kind::Queen);
+                    }
+                    if g.trans == 0.0 && !g.move_twilight_pending && g.pending_promotion.is_none() {
+                        break;
+                    }
+                    g.tick(0.1);
+                    guard += 1;
+                }
+                if g.is_over() {
+                    break;
+                }
+                let moves = g.all_moves();
+                if moves.is_empty() {
+                    g.tick(0.1);
+                    continue;
+                }
+                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                let mv = moves[((s >> 33) as usize) % moves.len()];
+                g.apply(mv);
+                plies += 1;
+            }
+            let result = match &g.status {
+                Status::Win { side, reason } => format!(
+                    "победа {} — {}",
+                    if *side == Side::White { "белые" } else { "чёрные" },
+                    reason
+                ),
+                Status::Draw { reason } => format!("ничья — {reason}"),
+                _ => "не завершена".to_string(),
+            };
+            let text = crate::logging::format_game_log(
+                &g,
+                "2026-12-18 12:00:00",
+                "2026-12-18 12:05:00",
+                "вдвоём",
+                &result,
+                seed,
+            );
+            println!("=== {name}: plies {plies}, result: {result}");
+            std::fs::write(dir.join(name), text).expect("эталон записан");
+        }
+    }
+
+    /// Регрессия правил по эталонным логам (`tests/logs/*.txt`) — в обычном
+    /// `cargo test`, а не только руками через `--replay`.
+    ///
+    /// Эталоны: гибрид, только шахматы, только шашки и гибрид с «Ловушками».
+    /// Каждый обязан воспроизвестись без расхождений: все ходы легальны и
+    /// итог совпадает. Если после правки правил лог перестал идти — тест
+    /// падает и показывает, на каком ходу. Пересобрать эталоны (после
+    /// намеренного изменения правил): `cargo test --release
+    /// generate_reference_logs -- --ignored --nocapture`.
+    #[test]
+    fn reference_logs_replay_cleanly() {
+        let dir = std::path::Path::new("tests/logs");
+        let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+            .expect("каталог эталонных логов tests/logs")
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().map(|e| e == "txt").unwrap_or(false))
+            .collect();
+        files.sort();
+        assert!(files.len() >= 4, "эталонных логов должно быть не меньше 4: {files:?}");
+        let mut names = Vec::new();
+        for f in &files {
+            names.push(f.file_name().unwrap().to_string_lossy().to_string());
+            match check(f) {
+                Ok(Outcome::Ok) => {}
+                Ok(Outcome::Skip(why)) => panic!("{}: эталон пропущен — {why}", f.display()),
+                Ok(Outcome::PhaseShift(why)) => {
+                    panic!("{}: сдвиг фазы в эталоне — {why}", f.display())
+                }
+                Err(e) => panic!("{}: эталон не воспроизвёлся — {e}", f.display()),
+            }
+        }
+        assert!(names.iter().any(|n| n == "hybrid_random.txt"));
+        assert!(names.iter().any(|n| n == "chess_random.txt"));
+        assert!(names.iter().any(|n| n == "checkers_random.txt"));
+        assert!(names.iter().any(|n| n == "hybrid_traps_random.txt"));
+    }
+
     #[test]
     fn raw_apply_highlights_whole_capture_series() {
         let mut g = Game::new(20.0);

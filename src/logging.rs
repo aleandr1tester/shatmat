@@ -553,6 +553,51 @@ pub fn write_game_log(
     Some(path)
 }
 
+/// Путь черновика лога идущей партии: `logs/game-autosave-<начало>.txt`.
+///
+/// Имя привязано к началу партии, а не к текущему кадру: один и тот же файл
+/// перезаписывается после каждого хода, а не плодит копии.
+pub fn autosave_path(start: &str) -> PathBuf {
+    let stamp = start.replace(' ', "-").replace(':', "-");
+    logs_dir().join(format!("game-autosave-{stamp}.txt"))
+}
+
+/// Атомарная запись: сначала во временный файл, затем переименование поверх.
+///
+/// Так на диске не бывает половины лога: если игра оборвётся посреди записи,
+/// останется прежний черновик целиком, а не обрезанный файл.
+fn write_atomic(path: &std::path::Path, text: &str) -> Option<()> {
+    let tmp = path.with_extension("txt.tmp");
+    std::fs::write(&tmp, text).ok()?;
+    std::fs::rename(&tmp, path).ok()?;
+    Some(())
+}
+
+/// Черновик лога идущей партии — автосохранение после каждого хода.
+///
+/// Пишется в `logs/game-autosave-<начало>.txt` (см. `autosave_path`) атомарно.
+/// Пока партия идёт, результат в шапке — «прервана (автосохранение)»: так
+/// `--replay` проверит ходы, но не станет требовать итога у недоигранной
+/// партии. При обычном конце `finalize_log` пишет полный лог и удаляет
+/// черновик; если игру убили или она упала — черновик остаётся на диске.
+pub fn write_autosave_log(game: &Game, start: &str, mode: &str) -> Option<PathBuf> {
+    let dir = logs_dir();
+    if std::fs::create_dir_all(&dir).is_err() {
+        return None;
+    }
+    let path = autosave_path(start);
+    let text = format_game_log(
+        game,
+        start,
+        &now_string(),
+        mode,
+        "прервана (автосохранение)",
+        game.seed,
+    );
+    write_atomic(&path, &text)?;
+    Some(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -653,5 +698,38 @@ mod tests {
         assert!(text.contains("Начало: start"));
         assert!(text.contains("Всего ходов: 0"));
         let _ = std::fs::remove_file(path);
+    }
+
+    /// Автосохранение: черновик идущей партии существует на диске после
+    /// каждого хода (как будто игру убили, не доведя до конца), содержит
+    /// сделанный ход и помечен как прерванный; временный `.tmp` не остаётся.
+    #[test]
+    fn autosave_draft_log_exists_after_crash() {
+        let mut g = Game::new(25.0);
+        g.apply(Move {
+            from: (4, 1),
+            to: (4, 3),
+            captured: None,
+        });
+        // Уникальный «старт», чтобы не пересечься с другими тестами.
+        let start = "2099-01-02 03:04:05 autosave-test";
+        let path = write_autosave_log(&g, start, "вдвоём").expect("черновик записан");
+        // Игру «убили»: finalize_log не вызывался. Файл должен остаться.
+        assert!(path.exists(), "черновик пережил аварийное завершение");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("e2-e4"), "ход в черновике: {text}");
+        assert!(text.contains("прервана (автосохранение)"));
+        assert!(!path.with_extension("txt.tmp").exists(), "временный файл убран");
+        // Повторная запись после следующего хода перезаписывает тот же файл.
+        g.apply(Move {
+            from: (4, 6),
+            to: (4, 4),
+            captured: None,
+        });
+        let path2 = write_autosave_log(&g, start, "вдвоём").expect("черновик обновлён");
+        assert_eq!(path, path2, "тот же путь, а не новый файл");
+        let text = std::fs::read_to_string(&path2).unwrap();
+        assert!(text.contains("e7-e5"), "второй ход в черновике");
+        let _ = std::fs::remove_file(path2);
     }
 }

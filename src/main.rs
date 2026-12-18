@@ -2181,6 +2181,10 @@ pub struct App {
     font_index: usize,
     game_start: Option<String>,
     log_written: bool,
+    /// Черновик автосохранения идущей партии (путь) и число полуходов,
+    /// для которого он уже записан: файл не переписывается каждый кадр.
+    log_autosave: Option<PathBuf>,
+    log_autosave_ply: Option<usize>,
     last_log: Option<PathBuf>,
     journal: bool,
     journal_rect: Rect,
@@ -2570,6 +2574,8 @@ impl App {
             font_index,
             game_start,
             log_written: false,
+            log_autosave: None,
+            log_autosave_ply: None,
             last_log: None,
             journal: false,
             journal_rect: Rect::NOTHING,
@@ -3007,6 +3013,36 @@ impl App {
         }
     }
 
+
+    /// Автосохранение лога идущей партии: после каждого хода (и смены
+    /// полухода) пишем черновик `logs/game-autosave-<начало>.txt` атомарно
+    /// — tmp → rename. Так партия переживает аварийное закрытие: черновик
+    /// остаётся на диске. При обычном конце `finalize_log` пишет полный лог
+    /// и удаляет черновик. Файл один и тот же; переписываем только когда
+    /// изменилось число полуходов (иначе — каждый кадр).
+    fn autosave_log(&mut self) {
+        if !self.started || self.review || !self.logging_allowed || !self.log_enabled {
+            return;
+        }
+        if self.game.is_over() || self.log_written {
+            return;
+        }
+        let Some(start) = self.game_start.clone() else {
+            return;
+        };
+        let ply = self.game.history.len();
+        if self.log_autosave_ply == Some(ply) {
+            return;
+        }
+        let mode = self.mode_label();
+        if let Some(path) = logging::write_autosave_log(&self.game, &start, &mode) {
+            self.log_autosave = Some(path);
+        }
+        // Даже если запись не удалась (диск, права), не повторяем её каждый
+        // кадр: следующая попытка — после очередного хода.
+        self.log_autosave_ply = Some(ply);
+    }
+
     /// Записывает лог партии один раз, если логирование включено.
     ///
     /// `interrupted` непустой означает «партия не доиграна»: так в лог
@@ -3014,6 +3050,12 @@ impl App {
     /// `log_written` не даёт записать один и тот же лог дважды — функция
     /// вызывается и при завершении, и при выходе из приложения.
     fn finalize_log(&mut self, interrupted: &str) {
+        // Черновик автосохранения больше не нужен: партия сейчас записана
+        // полным логом (или запись выключена) — удаляем его в любом случае.
+        if let Some(p) = self.log_autosave.take() {
+            let _ = std::fs::remove_file(p);
+        }
+        self.log_autosave_ply = None;
         if !self.logging_allowed || !self.log_enabled || self.log_written {
             return;
         }
@@ -8791,6 +8833,13 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
             &pal,
         ) {
             self.log_enabled = !log_on;
+            if !self.log_enabled {
+                // Запись выключили посреди партии — черновик тоже убираем.
+                if let Some(p) = self.log_autosave.take() {
+                    let _ = std::fs::remove_file(p);
+                }
+                self.log_autosave_ply = None;
+            }
             if self.log_enabled && self.logging_allowed && self.game_start.is_none() {
                 self.game_start = Some(logging::now_string());
                 self.log_written = false;
@@ -13223,6 +13272,8 @@ impl eframe::App for App {
         if self.game.is_over() && !self.log_written {
             self.finalize_log("");
         }
+        // Автосохранение лога: партия не должна теряться при аварийном выходе.
+        self.autosave_log();
         if self.lite {
             // 20 кадров в секунду: клики обрабатываются сразу, процессор
             // не занят на 100%, анимация остаётся плавной настолько, насколько
@@ -15285,7 +15336,8 @@ mod tests {
         assert!(!ai_to_move(Mode::Computer, true, Side::White, Side::White));
         assert!(ai_to_move(Mode::Computer, true, Side::Black, Side::White));
         assert!(!ai_to_move(Mode::Hotseat, true, Side::White, Side::Black));
-        assert!(!ai_to_move(Mode::Computer, true, Side::White, Side::Black));
+        // До старта партии ИИ молчит (третий аргумент — started).
+        assert!(!ai_to_move(Mode::Computer, false, Side::White, Side::Black));
     }
 
     /// Сеть: сторону задаёт хост (по умолчанию он белые). Белые всегда ходят

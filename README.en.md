@@ -212,7 +212,9 @@ Details are in `packs/README.txt`, `fonts/README.txt` and
 ## Logs, journal and playback
 
 Every game is written to `logs/` next to the game by default — one text file per
-game. Writing can be turned off in the settings ("Game logs").
+game. Writing can be turned off in the settings ("Game logs"). The log is saved
+as the game goes: if the game crashes, a `game-autosave-…txt` draft with the
+latest moves stays in `logs/`.
 
 After a game the result card has a **"Journal"** button (the move list, the text
 can be selected and copied) and a **"Playback"** one (step through the game

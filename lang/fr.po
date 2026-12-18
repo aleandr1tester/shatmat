@@ -2053,3 +2053,60 @@ msgstr "Démo terminée"
 
 msgid "На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию"
 msgstr "L’échiquier montre une démo IA contre IA ; les boutons ci-dessous règlent votre partie"
+
+msgid "соперник сдался"
+msgstr "l’adversaire a abandonné"
+
+msgid "по согласию"
+msgstr "d’un commun accord"
+
+msgid "Соперник сдался"
+msgstr "L’adversaire a abandonné"
+
+msgid "Соперник предлагает ничью"
+msgstr "L’adversaire propose la nulle"
+
+msgid "Соперник предлагает реванш · поменяться цветами"
+msgstr "L’adversaire propose une revanche · changer de couleur"
+
+msgid "Соперник предлагает реванш"
+msgstr "L’adversaire propose une revanche"
+
+msgid "Вы предложили ничью — ждём ответа"
+msgstr "Vous avez proposé la nulle — en attente de réponse"
+
+msgid "Ждём ответа на реванш…"
+msgstr "En attente d’une réponse pour la revanche…"
+
+msgid "Поменяться цветами: {state}"
+msgstr "Changer de couleur : {state}"
+
+msgid "Поменяться цветами в реванше"
+msgstr "Changer de couleur pour la revanche"
+
+msgid "Принять"
+msgstr "Accepter"
+
+msgid "Отклонить"
+msgstr "Refuser"
+
+msgid "Реванш"
+msgstr "Revanche"
+
+msgid "Сдаться"
+msgstr "Abandonner"
+
+msgid "Ничья"
+msgstr "Nulle"
+
+msgid "Ждём…"
+msgstr "En attente…"
+
+msgid "Предложить ничью"
+msgstr "Proposer la nulle"
+
+msgid "Сдаться — партия сразу заканчивается"
+msgstr "Abandonner — la partie se termine immédiatement"
+
+msgid "Соперник отклонил ничью"
+msgstr "L’adversaire a refusé la nulle"

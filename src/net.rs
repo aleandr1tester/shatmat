@@ -84,6 +84,16 @@ const MSG_PING: u8 = 12;
 const MSG_PICKED: u8 = 13;
 /// Часы партии от хоста: гость подстраивает таймеры под хоста, а не живёт сам.
 const MSG_CLOCK: u8 = 14;
+/// Реванш (P1.1): предложение, согласие, отказ и старт новой партии.
+const MSG_REMATCH: u8 = 15;
+const MSG_REMATCH_ACCEPT: u8 = 16;
+const MSG_REMATCH_DECLINE: u8 = 17;
+const MSG_REMATCH_START: u8 = 18;
+/// Сдача и ничья по согласию (P1.1).
+const MSG_RESIGN: u8 = 19;
+const MSG_DRAW_OFFER: u8 = 20;
+const MSG_DRAW_ACCEPT: u8 = 21;
+const MSG_DRAW_DECLINE: u8 = 22;
 
 // ---------------------------------------------------------------------------
 // Личность игрока
@@ -636,6 +646,22 @@ pub enum OutMsg {
         phase_left: u16,
         move_left: u16,
     },
+    /// Реванш: предложение (любая сторона). `swap` — поменяться цветами.
+    Rematch { swap: bool },
+    /// Гость согласен на реванш; `swap` — смена цвета, на которую он согласен.
+    RematchAccept { swap: bool },
+    /// Отказ от реванша.
+    RematchDecline,
+    /// Хост начинает реванш: новый seed и кто играет белыми.
+    RematchStart { seed: u64, host_black: bool },
+    /// Сдача: победа присуждается сопернику.
+    Resign,
+    /// Предложение ничьей.
+    DrawOffer,
+    /// Согласие на ничью.
+    DrawAccept,
+    /// Отказ от ничьей.
+    DrawDecline,
 }
 
 /// Событие сети → интерфейс.
@@ -682,6 +708,22 @@ pub enum NetEvent {
         phase_left: u16,
         move_left: u16,
     },
+    /// Соперник предлагает реванш; `swap` — поменяться цветами.
+    Rematch { swap: bool },
+    /// Соперник согласен на реванш; `swap` — смена цвета, на которую он согласен.
+    RematchAccept { swap: bool },
+    /// Соперник отклонил реванш.
+    RematchDecline,
+    /// Хост начал реванш: новый seed и кто играет белыми.
+    RematchStart { seed: u64, host_black: bool },
+    /// Соперник сдался.
+    Resign,
+    /// Соперник предлагает ничью.
+    DrawOffer,
+    /// Соперник согласен на ничью.
+    DrawAccept,
+    /// Соперник отклонил ничью.
+    DrawDecline,
 }
 
 /// Клетка в один байт: `f * 8 + r`.
@@ -782,6 +824,19 @@ fn encode_out(msg: &OutMsg) -> Vec<u8> {
             b
         }
         OutMsg::Ping => vec![MSG_PING],
+        OutMsg::Rematch { swap } => vec![MSG_REMATCH, *swap as u8],
+        OutMsg::RematchAccept { swap } => vec![MSG_REMATCH_ACCEPT, *swap as u8],
+        OutMsg::RematchDecline => vec![MSG_REMATCH_DECLINE],
+        OutMsg::RematchStart { seed, host_black } => {
+            let mut b = vec![MSG_REMATCH_START];
+            b.extend_from_slice(&seed.to_le_bytes());
+            b.push(*host_black as u8);
+            b
+        }
+        OutMsg::Resign => vec![MSG_RESIGN],
+        OutMsg::DrawOffer => vec![MSG_DRAW_OFFER],
+        OutMsg::DrawAccept => vec![MSG_DRAW_ACCEPT],
+        OutMsg::DrawDecline => vec![MSG_DRAW_DECLINE],
     }
 }
 
@@ -884,6 +939,58 @@ fn decode_event(bytes: &[u8]) -> Option<NetEvent> {
             Some(NetEvent::Sync(rest[..len].to_vec()))
         }
         MSG_PING => Some(NetEvent::Ping),
+        MSG_REMATCH => {
+            if rest.len() != 1 {
+                return None;
+            }
+            Some(NetEvent::Rematch { swap: rest[0] != 0 })
+        }
+        MSG_REMATCH_ACCEPT => {
+            if rest.len() != 1 {
+                return None;
+            }
+            Some(NetEvent::RematchAccept { swap: rest[0] != 0 })
+        }
+        MSG_REMATCH_DECLINE => {
+            if !rest.is_empty() {
+                return None;
+            }
+            Some(NetEvent::RematchDecline)
+        }
+        MSG_REMATCH_START => {
+            if rest.len() != 9 {
+                return None;
+            }
+            let seed = u64::from_le_bytes(rest[..8].try_into().ok()?);
+            Some(NetEvent::RematchStart {
+                seed,
+                host_black: rest[8] != 0,
+            })
+        }
+        MSG_RESIGN => {
+            if !rest.is_empty() {
+                return None;
+            }
+            Some(NetEvent::Resign)
+        }
+        MSG_DRAW_OFFER => {
+            if !rest.is_empty() {
+                return None;
+            }
+            Some(NetEvent::DrawOffer)
+        }
+        MSG_DRAW_ACCEPT => {
+            if !rest.is_empty() {
+                return None;
+            }
+            Some(NetEvent::DrawAccept)
+        }
+        MSG_DRAW_DECLINE => {
+            if !rest.is_empty() {
+                return None;
+            }
+            Some(NetEvent::DrawDecline)
+        }
         _ => None,
     }
 }
@@ -1770,6 +1877,62 @@ mod tests {
         let mut bad = bytes.clone();
         bad[12] &= 0x7F;
         assert!(decode_greeting(&bad).is_err(), "чужая версия формата правил");
+    }
+
+    /// Новые сообщения P1.1 (реванш, сдача, ничья) переживают кодирование
+    /// и обратно разбираются в те же события; битые длины отвергаются.
+    #[test]
+    fn rematch_and_agreement_messages_roundtrip() {
+        let bytes = encode_out(&OutMsg::Rematch { swap: true });
+        assert_eq!(bytes[0], MSG_REMATCH);
+        match decode_event(&bytes) {
+            Some(NetEvent::Rematch { swap }) => assert!(swap),
+            other => panic!("Rematch: {other:?}"),
+        }
+        match decode_event(&encode_out(&OutMsg::Rematch { swap: false })) {
+            Some(NetEvent::Rematch { swap }) => assert!(!swap),
+            other => panic!("Rematch(false): {other:?}"),
+        }
+        match decode_event(&encode_out(&OutMsg::RematchAccept { swap: true })) {
+            Some(NetEvent::RematchAccept { swap }) => assert!(swap),
+            other => panic!("RematchAccept: {other:?}"),
+        }
+        match decode_event(&encode_out(&OutMsg::RematchDecline)) {
+            Some(NetEvent::RematchDecline) => {}
+            other => panic!("RematchDecline: {other:?}"),
+        }
+        match decode_event(&encode_out(&OutMsg::RematchStart {
+            seed: 0x0123_4567_89AB_CDEF,
+            host_black: true,
+        })) {
+            Some(NetEvent::RematchStart { seed, host_black }) => {
+                assert_eq!(seed, 0x0123_4567_89AB_CDEF);
+                assert!(host_black);
+            }
+            other => panic!("RematchStart: {other:?}"),
+        }
+        assert!(matches!(
+            decode_event(&encode_out(&OutMsg::Resign)),
+            Some(NetEvent::Resign)
+        ));
+        assert!(matches!(
+            decode_event(&encode_out(&OutMsg::DrawOffer)),
+            Some(NetEvent::DrawOffer)
+        ));
+        assert!(matches!(
+            decode_event(&encode_out(&OutMsg::DrawAccept)),
+            Some(NetEvent::DrawAccept)
+        ));
+        assert!(matches!(
+            decode_event(&encode_out(&OutMsg::DrawDecline)),
+            Some(NetEvent::DrawDecline)
+        ));
+        // Битые длины не должны проходить: сообщение пришло из сети.
+        assert!(decode_event(&[MSG_REMATCH]).is_none());
+        assert!(decode_event(&[MSG_REMATCH, 0, 1]).is_none());
+        assert!(decode_event(&[MSG_REMATCH_START, 1, 2, 3]).is_none());
+        assert!(decode_event(&[MSG_RESIGN, 0]).is_none());
+        assert!(decode_event(&[MSG_DRAW_OFFER, 0]).is_none());
     }
 
     #[test]

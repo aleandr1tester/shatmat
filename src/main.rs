@@ -2351,6 +2351,13 @@ pub struct App {
     net_pending_hash: Option<u64>,
     /// Режим «по сети» включён в настройках — до этого чип скрыт.
     net_enabled: bool,
+    /// Сетевые соглашения P1.1: ничья (предложили мы / предлагают нам).
+    net_draw_pending: bool,
+    net_draw_offer: bool,
+    /// Реванш: предложили мы / предлагают нам; смена цвета в предложении.
+    net_rematch_pending: bool,
+    net_rematch_offer: bool,
+    net_rematch_swap: bool,
 }
 
 /// Сторона компьютера по стороне игрока: всегда противоположная.
@@ -2686,6 +2693,11 @@ impl App {
             demo_scroll_bottom: false,
             net_pending_hash: None,
             net_enabled: matches!(demo.as_deref(), Some("net") | Some("lobby_net")),
+            net_draw_pending: false,
+            net_draw_offer: false,
+            net_rematch_pending: false,
+            net_rematch_offer: false,
+            net_rematch_swap: false,
         };
         // Демонстрация: запоминаем стартовое зерно — по нему партия
         // воспроизводится один в один.
@@ -3713,6 +3725,13 @@ impl App {
         self.pause_side = None;
         self.twilight_sounded = false;
         self.replay = 0.0;
+        self.net_draw_offer = false;
+        self.net_draw_pending = false;
+        // Сетевая партия тоже пишется в лог: отсчёт с нового seed.
+        if self.logging_allowed && self.log_enabled && self.game_start.is_none() {
+            self.game_start = Some(logging::now_string());
+            self.log_written = false;
+        }
         self.net_status = i18n::tr("Партия началась").to_string();
     }
 
@@ -3734,6 +3753,138 @@ impl App {
         self.net_left = false;
         self.peer_picked = None;
         self.net_pick_sent = None;
+        self.net_draw_pending = false;
+        self.net_draw_offer = false;
+        self.net_rematch_pending = false;
+        self.net_rematch_offer = false;
+        self.net_rematch_swap = false;
+    }
+
+    /// Предложить ничью (или принять встречное предложение).
+    fn net_offer_draw(&mut self) {
+        if self.mode != Mode::Network || !self.net_active() || self.game.is_over() {
+            return;
+        }
+        if self.net_draw_offer {
+            self.net_accept_draw();
+            return;
+        }
+        if self.net_draw_pending {
+            return;
+        }
+        self.net_draw_pending = true;
+        self.net_send(net::OutMsg::DrawOffer);
+    }
+
+    /// Принять предложение ничьей соперника.
+    fn net_accept_draw(&mut self) {
+        if !self.net_draw_offer || self.game.is_over() {
+            return;
+        }
+        self.net_draw_offer = false;
+        self.net_draw_pending = false;
+        self.game.agree_draw();
+        self.net_send(net::OutMsg::DrawAccept);
+    }
+
+    /// Отклонить предложение ничьей.
+    fn net_decline_draw(&mut self) {
+        self.net_draw_offer = false;
+        self.net_send(net::OutMsg::DrawDecline);
+    }
+
+    /// Сдаться в сетевой партии: победа сопернику.
+    fn net_resign(&mut self) {
+        if self.mode != Mode::Network || !self.net_active() || self.game.is_over() {
+            return;
+        }
+        let Some(me) = self.net_side else { return };
+        self.net_draw_offer = false;
+        self.net_draw_pending = false;
+        self.game.resign(me);
+        self.net_send(net::OutMsg::Resign);
+    }
+
+    /// Предложить реванш (со сменой цвета, если включён чип).
+    fn net_propose_rematch(&mut self) {
+        if self.mode != Mode::Network || !self.net_active() || !self.game.is_over() {
+            return;
+        }
+        if self.net_rematch_pending || self.net_rematch_offer {
+            return;
+        }
+        self.net_rematch_pending = true;
+        let swap = self.net_rematch_swap;
+        self.net_send(net::OutMsg::Rematch { swap });
+    }
+
+    /// Принять предложение реванша: хост начинает сразу, гость просит старт.
+    fn net_accept_rematch(&mut self) {
+        if !self.net_rematch_offer || !self.game.is_over() {
+            return;
+        }
+        let swap = self.net_rematch_swap;
+        self.net_rematch_offer = false;
+        if self.net_is_host {
+            self.net_start_rematch(swap);
+        } else {
+            self.net_rematch_pending = true;
+            self.net_send(net::OutMsg::RematchAccept { swap });
+        }
+    }
+
+    /// Отклонить предложение реванша.
+    fn net_decline_rematch(&mut self) {
+        self.net_rematch_offer = false;
+        self.net_send(net::OutMsg::RematchDecline);
+    }
+
+    /// Хост начинает реванш: новый seed, цвета — по `swap` к прошлой партии.
+    fn net_start_rematch(&mut self, swap: bool) {
+        if !self.net_is_host || !self.net_active() {
+            return;
+        }
+        let host_black = self.net_host_black ^ swap;
+        let seed = random_seed();
+        self.net_rematch_pending = false;
+        self.net_rematch_offer = false;
+        self.net_rematch_swap = false;
+        self.net_send(net::OutMsg::RematchStart { seed, host_black });
+        self.net_rematch_begin(seed, host_black);
+    }
+
+    /// Обе стороны начинают реванш: сторона, seed и сброс партии и лога.
+    fn net_rematch_begin(&mut self, seed: u64, host_black: bool) {
+        self.net_host_black = host_black;
+        let role = if self.net_is_host {
+            net::Role::Host
+        } else {
+            net::Role::Joiner
+        };
+        self.net_side = Some(net_side_for(role, host_black));
+        self.net_rematch_pending = false;
+        self.net_rematch_offer = false;
+        self.net_rematch_swap = false;
+        self.net_draw_offer = false;
+        self.net_draw_pending = false;
+        // Закрываем разбор/листание прошлой партии: реванш — новая партия.
+        self.exit_final_view();
+        self.review = false;
+        self.review_saved = None;
+        self.review_return = None;
+        self.review_ply = 0;
+        self.journal = false;
+        self.journal_text.clear();
+        self.win_sound_played = false;
+        self.twilight_sounded = false;
+        self.replay = 0.0;
+        self.net_start_game(seed);
+        // Новый лог на реванш: прошлая партия уже записана в finalize_log.
+        self.game_start = Some(logging::now_string());
+        self.log_written = false;
+        self.log_autosave = None;
+        self.log_autosave_ply = None;
+        self.last_log = None;
     }
 
     /// События сети за кадр.
@@ -3868,6 +4019,81 @@ impl App {
                             self.game.phase_left = phase_left as f32 / 10.0;
                             self.game.move_left = move_left as f32 / 10.0;
                         }
+                    }
+                }
+                net::NetEvent::Resign => {
+                    if self.mode == Mode::Network && !self.game.is_over() {
+                        if let Some(me) = self.net_side {
+                            // Соперник сдался: партия — наша победа.
+                            self.game.resign(me.other());
+                            self.net_draw_offer = false;
+                            self.net_draw_pending = false;
+                            self.net_status = i18n::tr("Соперник сдался").to_string();
+                        }
+                    }
+                }
+                net::NetEvent::DrawOffer => {
+                    if self.mode == Mode::Network && !self.game.is_over() {
+                        if self.net_draw_pending {
+                            // Встречные предложения — оба хотим ничью.
+                            self.net_draw_pending = false;
+                            self.game.agree_draw();
+                            self.net_send(net::OutMsg::DrawAccept);
+                        } else {
+                            self.net_draw_offer = true;
+                        }
+                    }
+                }
+                net::NetEvent::DrawAccept => {
+                    if self.mode == Mode::Network
+                        && self.net_draw_pending
+                        && !self.game.is_over()
+                    {
+                        self.net_draw_pending = false;
+                        self.game.agree_draw();
+                    }
+                }
+                net::NetEvent::DrawDecline => {
+                    if self.mode == Mode::Network {
+                        self.net_draw_pending = false;
+                        if !self.game.is_over() {
+                            self.net_status = i18n::tr("Соперник отклонил ничью").to_string();
+                        }
+                    }
+                }
+                net::NetEvent::Rematch { swap } => {
+                    if self.mode == Mode::Network && self.net_active() && self.game.is_over() {
+                        if self.net_rematch_pending {
+                            // Оба предложили реванш — считаем, что согласны.
+                            let swap = self.net_rematch_swap || swap;
+                            self.net_rematch_pending = false;
+                            if self.net_is_host {
+                                self.net_start_rematch(swap);
+                            } else {
+                                self.net_send(net::OutMsg::RematchAccept { swap });
+                            }
+                        } else {
+                            self.net_rematch_offer = true;
+                            self.net_rematch_swap = swap;
+                        }
+                    }
+                }
+                net::NetEvent::RematchAccept { swap } => {
+                    if self.mode == Mode::Network && self.net_is_host && self.net_rematch_pending
+                    {
+                        self.net_rematch_pending = false;
+                        self.net_start_rematch(swap);
+                    }
+                }
+                net::NetEvent::RematchDecline => {
+                    if self.mode == Mode::Network {
+                        self.net_rematch_pending = false;
+                        self.net_rematch_offer = false;
+                    }
+                }
+                net::NetEvent::RematchStart { seed, host_black } => {
+                    if self.mode == Mode::Network && !self.net_is_host {
+                        self.net_rematch_begin(seed, host_black);
                     }
                 }
                 net::NetEvent::Picked(sq) => {
@@ -6765,6 +6991,9 @@ impl App {
             .as_ref()
             .map(|s| &s.status)
             .unwrap_or(&g.status);
+        // Прямоугольник кликабельной подписи «поменяться цветами» (реванш):
+        // заполняется в блоке `if over`, а читается в блоке кнопок ниже.
+        let mut swap_rect = Rect::NOTHING;
         if over {
             // Итог партии — наверху панели, как заголовок: кто победил,
             // почему и что было последним ходом.
@@ -6989,6 +7218,32 @@ impl App {
         let sub = if g.trans > 0.0 {
             // Во время сумерек подпись не нужна: переход виден по анимации.
             String::new()
+        } else if self.net_draw_offer {
+            i18n::tr("Соперник предлагает ничью").to_string()
+        } else if self.net_rematch_offer {
+            i18n::tr(if self.net_rematch_swap {
+                "Соперник предлагает реванш · поменяться цветами"
+            } else {
+                "Соперник предлагает реванш"
+            })
+            .to_string()
+        } else if self.net_draw_pending {
+            i18n::tr("Вы предложили ничью — ждём ответа").to_string()
+        } else if self.net_rematch_pending {
+            i18n::tr("Ждём ответа на реванш…").to_string()
+        } else if self.started
+            && self.mode == Mode::Network
+            && self.net_active()
+            && over
+            && !lobby
+        {
+            i18n::trf(
+                "Поменяться цветами: {state}",
+                &[(
+                    "state",
+                    i18n::tr(if self.net_rematch_swap { "вкл" } else { "выкл" }),
+                )],
+            )
         } else if self.started && self.net_left {
             i18n::tr("Соперник вышел из игры").to_string()
         } else if self.started
@@ -7052,6 +7307,16 @@ impl App {
             w - 4.0,11.0,
             alpha(cur.text_dim, 0.95),
         );
+        if self.started
+            && self.mode == Mode::Network
+            && self.net_active()
+            && over
+            && !lobby
+            && !self.net_rematch_pending
+            && !self.net_rematch_offer
+        {
+            swap_rect = Rect::from_min_size(Pos2::new(x, y + 44.0), Vec2::new(w, 26.0));
+        }
         y += 72.0;
 
         let frac = if !g.twilight_on() {
@@ -7398,15 +7663,35 @@ impl App {
         y += 18.0;
 
         // нижние элементы: Играть/Пауза (с заливкой) и Новая партия рядом.
+        // В идущей сетевой партии внизу три кнопки: Пауза · Ничья · Сдаться.
+        let net_ingame = self.started
+            && self.mode == Mode::Network
+            && self.net_active()
+            && !over;
         let gap = 8.0;
         let half = (w - gap) * 0.5;
         // Высота как у остальных кнопок сайдера: один ритм по всей панели.
         let bottom_y = p.bottom() - 36.0;
-        let play_btn = Rect::from_min_size(Pos2::new(x, bottom_y), Vec2::new(half, 36.0));
-        let new_btn = Rect::from_min_size(
-            Pos2::new(x + half + gap, bottom_y),
-            Vec2::new(half, 36.0),
-        );
+        let (play_btn, new_btn, draw_btn);
+        if net_ingame {
+            let third = (w - gap * 2.0) / 3.0;
+            play_btn = Rect::from_min_size(Pos2::new(x, bottom_y), Vec2::new(third, 36.0));
+            draw_btn = Rect::from_min_size(
+                Pos2::new(x + third + gap, bottom_y),
+                Vec2::new(third, 36.0),
+            );
+            new_btn = Rect::from_min_size(
+                Pos2::new(x + (third + gap) * 2.0, bottom_y),
+                Vec2::new(third, 36.0),
+            );
+        } else {
+            play_btn = Rect::from_min_size(Pos2::new(x, bottom_y), Vec2::new(half, 36.0));
+            new_btn = Rect::from_min_size(
+                Pos2::new(x + half + gap, bottom_y),
+                Vec2::new(half, 36.0),
+            );
+            draw_btn = Rect::NOTHING;
+        }
         let row_y = bottom_y - 10.0 - 36.0;
         let rules_btn = Rect::from_min_size(Pos2::new(x, row_y), Vec2::new(half, 36.0));
         let settings_btn = Rect::from_min_size(
@@ -7983,16 +8268,56 @@ impl App {
             if button_gear(ui, settings_btn, "Настройки", false, &cur, 11.5) {
                 self.settings = true;
             }
-            if button(ui, play_btn, "Новая партия", true, &cur,12.0) {
-                self.new_game();
-            }
-            if self.final_ply.is_some() {
-                // Листаем прямо здесь: кнопка возвращает к итоговой позиции.
-                if button(ui, new_btn, "К концу", true, &cur,12.0) {
-                    self.exit_final_view();
+            // В сети после партии — реванш: принять предложение соперника
+            // или предложить самому (со сменой цвета — подпись под часами).
+            if self.mode == Mode::Network && self.net_active() {
+                if self.net_rematch_offer {
+                    if button(ui, play_btn, "Принять", true, &cur,12.0) {
+                        self.net_accept_rematch();
+                    }
+                    if button(ui, new_btn, "Отклонить", false, &cur,12.0) {
+                        self.net_decline_rematch();
+                    }
+                } else {
+                    if button(ui, play_btn, "Реванш", true, &cur,12.0) {
+                        self.net_propose_rematch();
+                    }
+                    if self.final_ply.is_some() {
+                        // Листаем прямо здесь: кнопка возвращает к итоговой позиции.
+                        if button(ui, new_btn, "К концу", true, &cur,12.0) {
+                            self.exit_final_view();
+                        }
+                    } else if button(ui, new_btn, "Просмотр", false, &cur,12.0) {
+                        self.start_review();
+                    }
+                    // Чип «поменяться цветами» — кликабельная подпись под часами.
+                    if !self.net_rematch_pending {
+                        let r = ui.interact(
+                            swap_rect,
+                            ui.id().with("net_rematch_swap"),
+                            Sense::click(),
+                        );
+                        if r.hovered() {
+                            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                        }
+                        if r.clicked() {
+                            self.net_rematch_swap = !self.net_rematch_swap;
+                        }
+                        r.on_hover_text_at_pointer(i18n::tr("Поменяться цветами в реванше"));
+                    }
                 }
-            } else if button(ui, new_btn, "Просмотр", false, &cur,12.0) {
-                self.start_review();
+            } else {
+                if button(ui, play_btn, "Новая партия", true, &cur,12.0) {
+                    self.new_game();
+                }
+                if self.final_ply.is_some() {
+                    // Листаем прямо здесь: кнопка возвращает к итоговой позиции.
+                    if button(ui, new_btn, "К концу", true, &cur,12.0) {
+                        self.exit_final_view();
+                    }
+                } else if button(ui, new_btn, "Просмотр", false, &cur,12.0) {
+                    self.start_review();
+                }
             }
             return;
         }
@@ -8019,37 +8344,91 @@ impl App {
         } else {
             "Пауза"
         };
-        if button_resp(
-            ui,
-            play_btn,
-            pause_label,
-            true,
-            &cur,
-            13.5,
-            i18n::tr("Space — игра/пауза"),
-        ).clicked() {
-            if net_stalled {
-                // Соперник молчит слишком долго: завершаем партию, как при
-                // выходе соперника, и пишем это в журнал.
-                self.net_close(i18n::tr("соперник не отвечал"));
-                self.finalize_log("прервана (соперник не отвечал)");
-                self.net_idle = 0.0;
-            } else if !self.started {
-                self.start_game();
+        if net_ingame {
+            // Сетевая партия идёт: внизу три кнопки — Пауза · Ничья · Сдаться.
+            // Пока соперник предлагает ничью, вместо паузы — «Принять».
+            if self.net_draw_offer {
+                if button(ui, play_btn, "Принять", true, &cur, 13.5) {
+                    self.net_accept_draw();
+                }
+                if button(ui, draw_btn, "Отклонить", false, &cur, 13.5) {
+                    self.net_decline_draw();
+                }
             } else {
-                self.net_set_pause(!self.game.paused);
+                if button_resp(
+                    ui,
+                    play_btn,
+                    pause_label,
+                    true,
+                    &cur,
+                    13.5,
+                    i18n::tr("Space — игра/пауза"),
+                ).clicked() {
+                    if net_stalled {
+                        self.net_close(i18n::tr("соперник не отвечал"));
+                        self.finalize_log("прервана (соперник не отвечал)");
+                        self.net_idle = 0.0;
+                    } else {
+                        self.net_set_pause(!self.game.paused);
+                    }
+                }
+                let draw_label = if self.net_draw_pending { "Ждём…" } else { "Ничья" };
+                if button_resp(
+                    ui,
+                    draw_btn,
+                    draw_label,
+                    false,
+                    &cur,
+                    13.5,
+                    i18n::tr("Предложить ничью"),
+                ).clicked() {
+                    self.net_offer_draw();
+                }
             }
-        }
-        if button_resp(
-            ui,
-            new_btn,
-            "Новая партия",
-            false,
-            &cur,
-            13.5,
-            i18n::tr("R — новая партия"),
-        ).clicked() {
-            self.new_game();
+            if button_resp(
+                ui,
+                new_btn,
+                "Сдаться",
+                false,
+                &cur,
+                13.5,
+                i18n::tr("Сдаться — партия сразу заканчивается"),
+            ).clicked() {
+                self.net_resign();
+            }
+        } else {
+            if button_resp(
+                ui,
+                play_btn,
+                pause_label,
+                true,
+                &cur,
+                13.5,
+                i18n::tr("Space — игра/пауза"),
+            ).clicked() {
+                if net_stalled {
+                    // Соперник молчит слишком долго: завершаем партию, как при
+                    // выходе соперника, и пишем это в журнал.
+                    self.net_close(i18n::tr("соперник не отвечал"));
+                    self.finalize_log("прервана (соперник не отвечал)");
+                    self.net_idle = 0.0;
+                } else if !self.started {
+                    self.start_game();
+                } else {
+                    self.net_set_pause(!self.game.paused);
+                }
+            }
+            if button_resp(
+                ui,
+                new_btn,
+                "Новая партия",
+                false,
+                &cur,
+                13.5,
+                i18n::tr("R — новая партия"),
+            ).clicked() {
+                self.new_game();
+            }
         }
         if end_chain_clicked && !lobby {
             self.game.end_chain();
@@ -13269,6 +13648,11 @@ impl eframe::App for App {
         }
         self.update_demo(dt, ctx);
         self.update_ai(dt);
+        if self.game.is_over() {
+            // Соглашения о ничьей к законченной партии не относятся.
+            self.net_draw_offer = false;
+            self.net_draw_pending = false;
+        }
         if self.game.is_over() && !self.log_written {
             self.finalize_log("");
         }

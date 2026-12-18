@@ -2053,3 +2053,60 @@ msgstr "Demo finished"
 
 msgid "На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию"
 msgstr "The board shows an AI-vs-AI demo; the chips below set up your game"
+
+msgid "соперник сдался"
+msgstr "opponent resigned"
+
+msgid "по согласию"
+msgstr "by agreement"
+
+msgid "Соперник сдался"
+msgstr "Opponent resigned"
+
+msgid "Соперник предлагает ничью"
+msgstr "Opponent offers a draw"
+
+msgid "Соперник предлагает реванш · поменяться цветами"
+msgstr "Opponent offers a rematch · swap colours"
+
+msgid "Соперник предлагает реванш"
+msgstr "Opponent offers a rematch"
+
+msgid "Вы предложили ничью — ждём ответа"
+msgstr "You offered a draw — waiting for a reply"
+
+msgid "Ждём ответа на реванш…"
+msgstr "Waiting for a rematch reply…"
+
+msgid "Поменяться цветами: {state}"
+msgstr "Swap colours: {state}"
+
+msgid "Поменяться цветами в реванше"
+msgstr "Swap colours in the rematch"
+
+msgid "Принять"
+msgstr "Accept"
+
+msgid "Отклонить"
+msgstr "Decline"
+
+msgid "Реванш"
+msgstr "Rematch"
+
+msgid "Сдаться"
+msgstr "Resign"
+
+msgid "Ничья"
+msgstr "Draw"
+
+msgid "Ждём…"
+msgstr "Waiting…"
+
+msgid "Предложить ничью"
+msgstr "Offer a draw"
+
+msgid "Сдаться — партия сразу заканчивается"
+msgstr "Resign — the game ends immediately"
+
+msgid "Соперник отклонил ничью"
+msgstr "Opponent declined the draw"

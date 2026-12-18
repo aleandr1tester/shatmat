@@ -1544,6 +1544,32 @@ impl Game {
         matches!(self.status, Status::Win { .. } | Status::Draw { .. })
     }
 
+    /// Сдача в сетевой партии: победа присуждается стороне `loser.other()`.
+    ///
+    /// Отдельный метод, а не просто `status = …`: так причину («соперник
+    /// сдался») видят и карточка результата, и лог, и `--replay`.
+    pub fn resign(&mut self, loser: Side) {
+        if self.is_over() {
+            return;
+        }
+        self.status = Status::Win {
+            side: loser.other(),
+            reason: "соперник сдался".into(),
+        };
+        self.end_turn();
+    }
+
+    /// Ничья по согласию сторон (сетевая партия).
+    pub fn agree_draw(&mut self) {
+        if self.is_over() {
+            return;
+        }
+        self.status = Status::Draw {
+            reason: "по согласию".into(),
+        };
+        self.end_turn();
+    }
+
     /// Ввод заблокирован: партия кончена, идёт переход, пауза или выбор
     /// фигуры превращения.
     ///
@@ -8149,5 +8175,33 @@ mod russian_checkers {
         );
         assert!(t.go_stones[0] & (1u64 << v) != 0, "камень стоит на доске");
     }
+
+    /// Сдача в сети: победа достаётся сопернику, причина видна в статусе.
+    #[test]
+    fn resign_gives_win_to_opponent() {
+        let mut g = Game::new(25.0);
+        g.resign(Side::White);
+        match &g.status {
+            Status::Win { side, reason } => {
+                assert_eq!(*side, Side::Black);
+                assert_eq!(reason, "соперник сдался");
+            }
+            other => panic!("ожидалась победа чёрных: {other:?}"),
+        }
+        assert!(g.is_over());
+    }
+
+    /// Ничья по согласию: статус Draw с причиной «по согласию».
+    #[test]
+    fn agreed_draw_ends_game() {
+        let mut g = Game::new(25.0);
+        g.agree_draw();
+        match &g.status {
+            Status::Draw { reason } => assert_eq!(reason, "по согласию"),
+            other => panic!("ожидалась ничья: {other:?}"),
+        }
+        assert!(g.is_over());
+    }
+
 
 }

@@ -2055,3 +2055,60 @@ msgstr "Demo beendet"
 
 msgid "На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию"
 msgstr "Auf dem Brett läuft eine KI-gegen-KI-Demo; die Chips unten stellen Ihre Partie ein"
+
+msgid "соперник сдался"
+msgstr "Gegner hat aufgegeben"
+
+msgid "по согласию"
+msgstr "im Einvernehmen"
+
+msgid "Соперник сдался"
+msgstr "Gegner hat aufgegeben"
+
+msgid "Соперник предлагает ничью"
+msgstr "Gegner bietet Remis an"
+
+msgid "Соперник предлагает реванш · поменяться цветами"
+msgstr "Gegner bietet Revanche an · Farben tauschen"
+
+msgid "Соперник предлагает реванш"
+msgstr "Gegner bietet Revanche an"
+
+msgid "Вы предложили ничью — ждём ответа"
+msgstr "Sie haben Remis angeboten — warten auf Antwort"
+
+msgid "Ждём ответа на реванш…"
+msgstr "Warten auf Antwort zur Revanche…"
+
+msgid "Поменяться цветами: {state}"
+msgstr "Farben tauschen: {state}"
+
+msgid "Поменяться цветами в реванше"
+msgstr "Farben in der Revanche tauschen"
+
+msgid "Принять"
+msgstr "Annehmen"
+
+msgid "Отклонить"
+msgstr "Ablehnen"
+
+msgid "Реванш"
+msgstr "Revanche"
+
+msgid "Сдаться"
+msgstr "Aufgeben"
+
+msgid "Ничья"
+msgstr "Remis"
+
+msgid "Ждём…"
+msgstr "Warten…"
+
+msgid "Предложить ничью"
+msgstr "Remis anbieten"
+
+msgid "Сдаться — партия сразу заканчивается"
+msgstr "Aufgeben — die Partie endet sofort"
+
+msgid "Соперник отклонил ничью"
+msgstr "Gegner hat Remis abgelehnt"

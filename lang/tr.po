@@ -2053,3 +2053,60 @@ msgstr "Gösterim bitti"
 
 msgid "На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию"
 msgstr "Tahtada yapay zekâya karşı yapay zekâ demosu var; aşağıdaki düğmeler partinizi ayarlar"
+
+msgid "соперник сдался"
+msgstr "rakip pes etti"
+
+msgid "по согласию"
+msgstr "karşılıklı anlaşmayla"
+
+msgid "Соперник сдался"
+msgstr "Rakip pes etti"
+
+msgid "Соперник предлагает ничью"
+msgstr "Rakip beraberlik öneriyor"
+
+msgid "Соперник предлагает реванш · поменяться цветами"
+msgstr "Rakip rövanş öneriyor · renkleri değiştir"
+
+msgid "Соперник предлагает реванш"
+msgstr "Rakip rövanş öneriyor"
+
+msgid "Вы предложили ничью — ждём ответа"
+msgstr "Beraberlik önerdiniz — yanıt bekleniyor"
+
+msgid "Ждём ответа на реванш…"
+msgstr "Rövanş yanıtı bekleniyor…"
+
+msgid "Поменяться цветами: {state}"
+msgstr "Renkleri değiştir: {state}"
+
+msgid "Поменяться цветами в реванше"
+msgstr "Rövanşta renkleri değiştir"
+
+msgid "Принять"
+msgstr "Kabul et"
+
+msgid "Отклонить"
+msgstr "Reddet"
+
+msgid "Реванш"
+msgstr "Rövanş"
+
+msgid "Сдаться"
+msgstr "Pes et"
+
+msgid "Ничья"
+msgstr "Beraberlik"
+
+msgid "Ждём…"
+msgstr "Bekliyoruz…"
+
+msgid "Предложить ничью"
+msgstr "Beraberlik öner"
+
+msgid "Сдаться — партия сразу заканчивается"
+msgstr "Pes et — parti hemen biter"
+
+msgid "Соперник отклонил ничью"
+msgstr "Rakip beraberliği reddetti"

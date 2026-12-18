@@ -1991,7 +1991,7 @@ msgstr "“The starter ends the phase”: a by-moves phase lasts 2N−1 plies �
 msgid " · фазу заканчивает начинающий"
 msgstr " · the starter ends the phase"
 
-msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями. Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
 msgstr "Traps: only an ordinary capture gives stones — a pawn or a man gives 1 stone, strong pieces give 2; the king and a piece taken by a mine give no stones. A stone is placed in the checkers phase instead of a move (when no capture is forced) — on a free intersection with at most one piece around it and only if an open passage from your own edge of the board leads to it (no placing behind a wall of enemy pieces without a gap); two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; what exactly a mine does to a caught piece is set by the “Mine” chip."
 
 msgid "Мина: для всех"
@@ -2125,3 +2125,27 @@ msgstr "The “switch in N moves” counter shows when the nature changes."
 
 msgid "Оба знают, сколько ходов осталось до смены природы."
 msgstr "Both know how many moves are left until the nature changes."
+
+msgid "Режим: {mode}"
+msgstr "Mode: {mode}"
+
+msgid "Код правил: {code}"
+msgstr "Rules code: {code}"
+
+msgid "Природа: {mode}"
+msgstr "Nature: {mode}"
+
+msgid "Код правил партии: {code} · зерно: {seed}\n"
+msgstr "Rules code of the game: {code} · seed: {seed}\n"
+
+msgid "Ловушки: {v}\n"
+msgstr "Traps: {v}\n"
+
+msgid "Поймано минами: белые {w}, чёрные {b}; камней истрачено: {sw}/{sb}\n"
+msgstr "Caught by mines: white {w}, black {b}; stones spent: {sw}/{sb}\n"
+
+msgid "— ловушки: мины сработали, снято фигур: {n}"
+msgstr "— traps: mines fired, pieces removed: {n}"
+
+msgid "— ловушки: мины сработали: снято {n}, разжаловано {d}, задержано {h}"
+msgstr "— traps: mines fired: removed {n}, demoted {d}, detained {h}"

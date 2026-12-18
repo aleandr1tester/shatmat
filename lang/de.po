@@ -1993,7 +1993,7 @@ msgstr "„Der Starter beendet die Phase“: Eine Zug-Phase dauert 2N−1 Halbz�
 msgid " · фазу заканчивает начинающий"
 msgstr " · der Starter beendet die Phase"
 
-msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
+msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями. Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
 msgstr "Fallen: Steine gibt nur ein gewöhnlicher Schlag — Bauern und Steine geben 1 Stein, starke Figuren 2; König und eine durch eine Mine getötete Figur geben keine Steine. Ein Stein wird in der Damespiel-Phase statt eines Zuges gesetzt (wenn kein Schlagen Pflicht ist) — auf eine freie Kreuzung, um die höchstens eine Figur steht, und nur wenn von deinem Brettrand ein offener Durchgang dorthin führt (nicht hinter eine Figurenwand des Gegners ohne Lücke); zwei eigene Steine auf einer Zellendiagonale fangen eine gegnerische Figur, die ihr Startfeld verlassen hat, samt Steinen; was genau eine Mine mit einer gefangenen Figur macht, regelt der Chip „Mine“."
 
 msgid "Мина: для всех"
@@ -2127,3 +2127,27 @@ msgstr "Der Zähler „Wechsel in N Zügen“ zeigt, wann die Natur wechselt."
 
 msgid "Оба знают, сколько ходов осталось до смены природы."
 msgstr "Beide wissen, wie viele Züge bis zum Wechsel der Natur bleiben."
+
+msgid "Режим: {mode}"
+msgstr "Modus: {mode}"
+
+msgid "Код правил: {code}"
+msgstr "Regelcode: {code}"
+
+msgid "Природа: {mode}"
+msgstr "Natur: {mode}"
+
+msgid "Код правил партии: {code} · зерно: {seed}\n"
+msgstr "Regelcode der Partie: {code} · Startwert: {seed}\n"
+
+msgid "Ловушки: {v}\n"
+msgstr "Fallen: {v}\n"
+
+msgid "Поймано минами: белые {w}, чёрные {b}; камней истрачено: {sw}/{sb}\n"
+msgstr "Von Minen gefangen: Weiß {w}, Schwarz {b}; verbrauchte Steine: {sw}/{sb}\n"
+
+msgid "— ловушки: мины сработали, снято фигур: {n}"
+msgstr "— Fallen: Minen ausgelöst, entfernte Figuren: {n}"
+
+msgid "— ловушки: мины сработали: снято {n}, разжаловано {d}, задержано {h}"
+msgstr "— Fallen: Minen ausgelöst: entfernt {n}, degradiert {d}, festgehalten {h}"

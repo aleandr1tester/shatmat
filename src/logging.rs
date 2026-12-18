@@ -312,9 +312,9 @@ pub fn format_game_log(
             &[(
                 "v",
                 crate::i18n::log(if game.go_traps {
-                    crate::i18n::tr("вкл")
+                    crate::i18n::log("вкл")
                 } else {
-                    crate::i18n::tr("выкл")
+                    crate::i18n::log("выкл")
                 }),
             )],
         ));
@@ -332,7 +332,7 @@ pub fn format_game_log(
     if game.nature != crate::game::Nature::Chess {
         s.push_str(&crate::i18n::logf(
             "Бить только вперёд: {v}\n",
-            &[("v", if game.capture_forward_only { crate::i18n::tr("вкл") } else { crate::i18n::tr("выкл") })],
+            &[("v", if game.capture_forward_only { crate::i18n::log("вкл") } else { crate::i18n::log("выкл") })],
         ));
     }
     // Правила печатаются всегда, даже если включены по умолчанию: лог должен
@@ -343,9 +343,9 @@ pub fn format_game_log(
         &[(
             "value",
             if game.mandatory_capture {
-                crate::i18n::log(crate::i18n::tr("вкл"))
+                crate::i18n::log("вкл")
             } else {
-                crate::i18n::log(crate::i18n::tr("выкл"))
+                crate::i18n::log("выкл")
             },
         )],
     ));
@@ -354,9 +354,9 @@ pub fn format_game_log(
         &[(
             "value",
             if game.crown_non_pawns {
-                crate::i18n::log(crate::i18n::tr("вкл"))
+                crate::i18n::log("вкл")
             } else {
-                crate::i18n::log(crate::i18n::tr("выкл"))
+                crate::i18n::log("выкл")
             },
         )],
     ));
@@ -378,9 +378,9 @@ pub fn format_game_log(
         &[(
             "value",
             if game.king_escape {
-                crate::i18n::log(crate::i18n::tr("вкл"))
+                crate::i18n::log("вкл")
             } else {
-                crate::i18n::log(crate::i18n::tr("выкл"))
+                crate::i18n::log("выкл")
             },
         )],
     ));

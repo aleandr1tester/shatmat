@@ -224,7 +224,9 @@ All of these can be replaced:
   The settings show the choice of packs. Copy `packs/standard`, replace the
   pictures and `name=` in `pack.txt` — you get your own set.
 - **Sounds** — `sounds/`: `move`, `capture`, `twilight` (`.wav` or `.mp3`).
-  **Music** — `music/`: `theme.wav` (or `1.name.mp3`, `2.name.mp3`…).
+  **Music** — `music/`: `theme.wav` is the system theme; it ships switched off
+  as `-theme.wav` — rename it to `theme.wav` and it plays first. Your own
+  tracks: `1.name.mp3`, `2.name.mp3`… (files starting with `0` or `-` are off).
 - **Fonts** — `fonts/`: put `.ttf`/`.otf` files there, restart the game and
   switch the font with the "Font" button in the settings.
 

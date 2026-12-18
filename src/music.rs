@@ -5,6 +5,8 @@
 //! подменяется через `set_music_root`): `theme.wav` — системная тема, всегда
 //! первая, затем пользовательские файлы по возрастанию номера в имени
 //! (`1.…`, `2.…`, `10.…`), остальные — по естественному порядку.
+//! Выключенные треки — с `0` или `-` в начале имени: системная тема
+//! поставляется как `-theme.wav`; переименуйте в `theme.wav` — заиграет первой.
 //!
 //! Все команды MCI выполняет отдельный поток: открытие MP3 у MCI может
 //! занимать секунды (DirectShow строит граф), и если делать это в кадре,
@@ -162,16 +164,23 @@ static REPEAT_ONE: std::sync::atomic::AtomicBool =
     }
 
     /// Трек выключен: имя начинается с нуля (`0.тема.mp3`, `0 трек.mp3`) или
-    /// это системная `theme.wav`. Так можно убрать трек из плейлиста, не
-    /// удаляя файл; `theme.wav` поставляется выключенной, чтобы музыка
-    /// начиналась с авторских треков. Включить её обратно — переименовать,
-    /// например в `1.theme.wav`.
+    /// с дефиса (`-theme.wav`). Так можно убрать трек из плейлиста, не удаляя
+    /// файл. Системная `theme.wav` поставляется именно как `-theme.wav`: чтобы
+    /// включить тему, достаточно переименовать её в `theme.wav` — она заиграет
+    /// первой (или в `1.theme.wav` — тогда пойдёт по номеру).
     pub(super) fn is_disabled_track(path: &Path) -> bool {
         path.file_name()
             .map(|n| {
                 let n = n.to_string_lossy();
-                n.starts_with('0') || n.eq_ignore_ascii_case("theme.wav")
+                n.starts_with('0') || n.starts_with('-')
             })
+            .unwrap_or(false)
+    }
+
+    /// Имя системной темы — `theme.wav` (в любом регистре).
+    fn is_system_theme(path: &Path) -> bool {
+        path.file_name()
+            .map(|n| n.to_string_lossy().eq_ignore_ascii_case("theme.wav"))
             .unwrap_or(false)
     }
 
@@ -194,21 +203,10 @@ static REPEAT_ONE: std::sync::atomic::AtomicBool =
         })
     }
 
-    /// Плейлист: пользовательские файлы по возрастанию номера в имени
-    /// (`1.…`, `2.…`, `10.…`), затем остальные по естественному порядку.
-    /// `theme.wav` и файлы с нуля в начале имени в плейлист не попадают.
-    fn build_playlist() -> Vec<PathBuf> {
-        let Some(dir) = music_dir() else {
-            return Vec::new();
-        };
-        let mut tracks: Vec<PathBuf> = std::fs::read_dir(&dir)
-            .map(|rd| {
-                rd.flatten()
-                    .map(|e| e.path())
-                    .filter(|p| p.is_file() && is_track(p) && !is_disabled_track(p))
-                    .collect()
-            })
-            .unwrap_or_default();
+    /// Порядок плейлиста: системная `theme.wav` — первой (если включена),
+    /// затем пользовательские файлы по возрастанию номера в имени
+    /// (`1.…`, `2.…`, `10.…`), остальные — по естественному порядку.
+    pub(super) fn order_tracks(mut tracks: Vec<PathBuf>) -> Vec<PathBuf> {
         tracks.sort_by(|a, b| {
             let an = a
                 .file_name()
@@ -220,7 +218,28 @@ static REPEAT_ONE: std::sync::atomic::AtomicBool =
                 .unwrap_or_default();
             natural_key(&an).cmp(&natural_key(&bn))
         });
+        if let Some(pos) = tracks.iter().position(|p| is_system_theme(p)) {
+            let theme = tracks.remove(pos);
+            tracks.insert(0, theme);
+        }
         tracks
+    }
+
+    /// Плейлист: все треки папки, кроме выключенных (`0…`, `-…`), в порядке
+    /// `order_tracks` (`theme.wav` — первой).
+    fn build_playlist() -> Vec<PathBuf> {
+        let Some(dir) = music_dir() else {
+            return Vec::new();
+        };
+        let tracks: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_file() && is_track(p) && !is_disabled_track(p))
+                    .collect()
+            })
+            .unwrap_or_default();
+        order_tracks(tracks)
     }
 
     fn playlist() -> &'static Mutex<Vec<PathBuf>> {
@@ -657,15 +676,36 @@ mod tests {
     /// Порядок файлов: числа сравниваются как числа, текст — без регистра.
     #[cfg(windows)]
     #[test]
-    fn zero_prefixed_track_is_disabled() {
+    fn zero_and_minus_prefixed_tracks_are_disabled() {
         use std::path::Path;
         use super::imp::is_disabled_track;
         assert!(is_disabled_track(Path::new("0.theme.wav")), "0.тема выключается");
         assert!(is_disabled_track(Path::new("0 трек.mp3")), "0 с пробелом тоже");
-        assert!(is_disabled_track(Path::new("theme.wav")), "theme.wav по умолчанию выключена");
-        assert!(!is_disabled_track(Path::new("1.Irezumi - Broken.mp3")));
+        assert!(is_disabled_track(Path::new("-theme.wav")), "тема поставляется выключенной");
+        assert!(!is_disabled_track(Path::new("theme.wav")), "переименованная тема играет");
+        assert!(!is_disabled_track(Path::new("1.Irezumi - Broken.mp3")), "дефис в середине имени не мешает");
         assert!(!is_disabled_track(Path::new("10.трек.mp3")));
         assert!(!is_disabled_track(Path::new("1.theme.wav")), "переименованная тема играет");
+    }
+
+    /// Включённая системная тема (`theme.wav`) встаёт первой, даже если
+    /// пользовательские треки пронумерованы; без неё — обычный порядок.
+    #[test]
+    fn enabled_theme_plays_first() {
+        use std::path::PathBuf;
+        let ordered = super::imp::order_tracks(vec![
+            PathBuf::from("music/1.Irezumi - Broken.mp3"),
+            PathBuf::from("music/theme.wav"),
+            PathBuf::from("music/2.Dead Melodies.mp3"),
+        ]);
+        assert_eq!(ordered[0], PathBuf::from("music/theme.wav"), "тема — первой");
+        assert_eq!(ordered[1], PathBuf::from("music/1.Irezumi - Broken.mp3"));
+        assert_eq!(ordered[2], PathBuf::from("music/2.Dead Melodies.mp3"));
+        let plain = super::imp::order_tracks(vec![
+            PathBuf::from("music/2.Dead Melodies.mp3"),
+            PathBuf::from("music/1.Irezumi - Broken.mp3"),
+        ]);
+        assert_eq!(plain[0], PathBuf::from("music/1.Irezumi - Broken.mp3"));
     }
 
     #[test]

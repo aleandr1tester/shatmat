@@ -2124,3 +2124,6 @@ msgstr "Die Figuren wechseln ihre Natur: Schach und Dame wechseln sich im Spiel 
 
 msgid "Счётчик «смена через N х.» показывает, когда сменится природа."
 msgstr "Der Zähler „Wechsel in N Zügen“ zeigt, wann die Natur wechselt."
+
+msgid "Оба знают, сколько ходов осталось до смены природы."
+msgstr "Beide wissen, wie viele Züge bis zum Wechsel der Natur bleiben."

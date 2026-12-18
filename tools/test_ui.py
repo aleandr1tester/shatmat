@@ -40,6 +40,7 @@ MODES = ["hybrid", "chess", "checkers"]
 LANGS = ["ru", "en", "de", "es", "fr", "tr"]
 DEMOS = [
     "lobby",
+    "hints",
     "board",
     "panelend",
     "settings@s0",

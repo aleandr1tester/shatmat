@@ -2122,3 +2122,6 @@ msgstr "Pieces change their nature: chess and checkers alternate during the game
 
 msgid "Счётчик «смена через N х.» показывает, когда сменится природа."
 msgstr "The “switch in N moves” counter shows when the nature changes."
+
+msgid "Оба знают, сколько ходов осталось до смены природы."
+msgstr "Both know how many moves are left until the nature changes."

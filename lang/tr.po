@@ -2122,3 +2122,6 @@ msgstr "Taşlar doğalarını değiştirir: oyun boyunca satranç ve dama birbir
 
 msgid "Счётчик «смена через N х.» показывает, когда сменится природа."
 msgstr "«N hamlede değişim» sayacı doğanın ne zaman değişeceğini gösterir."
+
+msgid "Оба знают, сколько ходов осталось до смены природы."
+msgstr "İkisi de doğanın değişmesine kaç hamle kaldığını bilir."

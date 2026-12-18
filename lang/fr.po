@@ -2122,3 +2122,6 @@ msgstr "Les pièces changent de nature : échecs et dames alternent pendant la p
 
 msgid "Счётчик «смена через N х.» показывает, когда сменится природа."
 msgstr "Le compteur « changement dans N coups » indique quand la nature change."
+
+msgid "Оба знают, сколько ходов осталось до смены природы."
+msgstr "Les deux savent combien de coups il reste avant le changement de nature."

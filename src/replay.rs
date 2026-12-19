@@ -350,11 +350,53 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
     if row.phase != g.phase {
         g.phase = row.phase;
         g.turn = row.side;
-        if g.phase == Phase::Checkers && g.traps_enabled() {
-            let _ = g.fire_all_mines();
+        if g.phase == Phase::Checkers {
+            // Массовая коронация при входе в шашки (как в `start_phase`):
+            // с «Дамки: все» коронуются все фигуры на последнем ряду, с
+            // «Дамки: пешки» — только пешки. Без этого разбор показывал их
+            // простыми и неверно считал дамочные ходы (BACKLOG #72).
+            for r in 0..8 {
+                for f in 0..8 {
+                    let Some(p) = g.board[r][f] else {
+                        continue;
+                    };
+                    let last = if p.side == Side::White { 7 } else { 0 };
+                    if r == last
+                        && !p.crowned
+                        && (g.crown_non_pawns || p.kind == Kind::Pawn)
+                    {
+                        let mut d = p;
+                        d.crowned = true;
+                        g.board[r][f] = Some(d);
+                    }
+                }
+            }
+            if g.traps_enabled() {
+                let _ = g.fire_all_mines();
+            }
         }
         if g.phase == Phase::Chess {
             g.release_held();
+            // Превращение пешек после переворота (как `promote_pawns_after_flip`):
+            // пешка на последнем ряду — ферзь, а с чипом «Пешка-дамка → ферзь»
+            // и коронованная пешка (дамка) на любой клетке. В разборе выбор
+            // фигуры не спрашиваем: ставим ферзя.
+            for r in 0..8 {
+                for f in 0..8 {
+                    let Some(p) = g.board[r][f] else {
+                        continue;
+                    };
+                    if p.kind != Kind::Pawn {
+                        continue;
+                    }
+                    let last = if p.side == Side::White { 7 } else { 0 };
+                    if r == last || (g.damka_pawn_queen && p.crowned) {
+                        let mut q = p;
+                        q.kind = Kind::Queen;
+                        g.board[r][f] = Some(q);
+                    }
+                }
+            }
         }
     } else {
         g.turn = row.side;
@@ -394,7 +436,7 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
         });
         return;
     }
-    let Some(mut piece) = g.board[row.from.1][row.from.0].take() else {
+    let Some(piece) = g.board[row.from.1][row.from.0].take() else {
         return;
     };
     g.clear_fresh(piece.side, row.from);
@@ -403,7 +445,19 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
         let victim_sq = if row.phase == Phase::Chess {
             Some(row.to)
         } else {
-            checker_victim(g, row.from, row.to, piece.side)
+            // Обычное шашечное взятие — чужая фигура МЕЖДУ клетками. Короля
+            // же берут «наступлением»: ход встаёт прямо на его клетку, и
+            // жертва стоит на клетке приземления (`checker_victim` такой шаг
+            // не видит). Без этого взятие короля терялось, а вместе с ним и
+            // ранний выход `apply` — король «короновался» (BACKLOG #72).
+            checker_victim(g, row.from, row.to, piece.side).or_else(|| {
+                let p = g.board[row.to.1][row.to.0]?;
+                if p.side != piece.side && p.kind == Kind::King {
+                    Some(row.to)
+                } else {
+                    None
+                }
+            })
         };
         if let Some(v) = victim_sq {
             if let Some(vp) = g.board[v.1][v.0].take() {
@@ -419,19 +473,10 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
             }
         }
     }
-    if row.phase == Phase::Checkers {
-        let last = if piece.side == Side::White { 7 } else { 0 };
-        if row.to.1 == last {
-            piece.crowned = true;
-        }
-    } else if piece.kind == Kind::Pawn {
-        // Превращение в шахматах: пешка на последнем ряду — выбранная
-        // фигура (`=К` в логе) или ферзь по умолчанию.
-        let last = if piece.side == Side::White { 7 } else { 0 };
-        if row.to.1 == last {
-            piece.kind = row.promo.unwrap_or(Kind::Queen);
-        }
-    }
+    // Взятие короля заканчивает партию: `apply` в этом случае выходит
+    // раньше коронации/превращения, поэтому и разбор не должен их делать
+    // (иначе в просмотре король на последнем ряду «коронуется», BACKLOG #72).
+    let took_king = captured.map(|(_, p)| p.kind == Kind::King).unwrap_or(false);
     let kind_before = piece.kind;
     let damka = piece.crowned;
     g.board[row.to.1][row.to.0] = Some(piece);
@@ -446,6 +491,30 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
     };
     if mover_died && captured.is_none() {
         captured = Some((row.to, piece));
+    }
+    // Коронация/превращение — только если ход не закончил партию: в `apply`
+    // ранний выход (взятие короля или гибель на мине) стоит раньше этих
+    // правил (BACKLOG #72).
+    if !mover_died && !took_king {
+        if let Some(mut q) = g.board[row.to.1][row.to.0] {
+            let mut changed = false;
+            if row.phase == Phase::Checkers {
+                let last = if q.side == Side::White { 7 } else { 0 };
+                if row.to.1 == last && !q.crowned {
+                    q.crowned = true;
+                    changed = true;
+                }
+            } else if q.kind == Kind::Pawn {
+                let last = if q.side == Side::White { 7 } else { 0 };
+                if row.to.1 == last {
+                    q.kind = row.promo.unwrap_or(Kind::Queen);
+                    changed = true;
+                }
+            }
+            if changed {
+                g.board[row.to.1][row.to.0] = Some(q);
+            }
+        }
     }
     g.last_capture = captured.map(|(sq, p)| (sq, p));
     g.history.push(crate::game::MoveRecord {
@@ -1223,8 +1292,11 @@ mod tests {
             }
             // Просмотр (`load_game`) тоже обязан восстановить доску и состояние
             // ловушек: камни, пул и «недвинутые» фигуры выводятся из ходов.
-            // Флаги дамки/короля здесь не сверяем — их разбор в raw_apply
-            // исторически упрощён (массовая коронация при смене фаз).
+            // Флаги дамки/короля (и счётчики `go_*`) в логах с ловушками здесь
+            // не сверяем: у старых логов с минами остаётся особый случай —
+            // смена фазы после последнего хода без следующей строки в логе
+            // (BACKLOG #72); обычные логи проверяет
+            // `load_game_reproduces_flip_transformations`.
             let viewed = load_game(&path).expect("лог открывается в просмотре");
             for r in 0..8 {
                 for f in 0..8 {
@@ -1248,6 +1320,45 @@ mod tests {
             failures.is_empty(),
             "логи с «Ловушками» не воспроизвелись: {failures:#?}"
         );
+    }
+
+
+    /// #72: `load_game`/`raw_apply` повторяет превращения при смене фаз:
+    /// массовую коронацию при входе в шашки и превращение пешек после
+    /// переворота. Раньше вид фигуры и `crowned` в разборе расходились с
+    /// исходной партией (12 из 30 сидов).
+    #[test]
+    fn load_game_reproduces_flip_transformations() {
+        let dir = std::env::temp_dir().join(format!(
+            "shatmat_replay72_{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("каталог для логов #72");
+        for seed in 0..30u64 {
+            let g = random_game(crate::game::Nature::Hybrid, seed, false);
+            let text = crate::logging::format_game_log(
+                &g,
+                "2026-12-18 12:00:00",
+                "2026-12-18 12:05:00",
+                "вдвоём",
+                &result_text(&g),
+                seed,
+            );
+            let path = dir.join(format!("hybrid_{seed:016X}.txt"));
+            std::fs::write(&path, &text).expect("лог #72");
+            let viewed = load_game(&path).expect("лог открывается в просмотре");
+            for r in 0..8 {
+                for f in 0..8 {
+                    assert_eq!(
+                        viewed.board[r][f].map(|p| (p.kind, p.crowned)),
+                        g.board[r][f].map(|p| (p.kind, p.crowned)),
+                        "сид {seed:016X}: вид/корона в load_game на {}",
+                        name((f, r))
+                    );
+                }
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
 }

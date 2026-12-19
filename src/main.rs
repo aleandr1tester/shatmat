@@ -6867,7 +6867,7 @@ impl App {
         let pal = Palette::for_phase(self.demo.phase);
         // Затемняем доску (подсказки о ней), панель и шапка остаются видны.
         painter.rect_filled(layout.board, 10.0, Color32::from_black_alpha(140));
-        let card = Rect::from_center_size(layout.board.center(), Vec2::new(610.0, 268.0));
+        let card = Rect::from_center_size(layout.board.center(), Vec2::new(610.0, 214.0));
         painter.rect_filled(
             card.translate(Vec2::new(0.0, 8.0)),
             20.0,
@@ -6882,25 +6882,26 @@ impl App {
         );
         let x = card.left() + 30.0;
         let w = card.width() - 60.0;
-        let mut y = card.top() + 24.0;
+        let mut y = card.top() + 18.0;
+        // Заголовок — по центру карточки.
         text(
             painter,
-            Pos2::new(x, y),
-            Align2::LEFT_TOP,
+            Pos2::new(card.center().x, y),
+            Align2::CENTER_TOP,
             "Первые шаги",
-            21.0,
+            20.0,
             pal.text,
         );
-        y += 40.0;
+        y += 34.0;
         let hints = [
             "Нажмите «Играть» или кликните по доске — начнётся ваша партия.",
             "Фигуры меняют природу: шахматы и шашки сменяются по ходу партии.",
             "Счётчик «смена через N х.» показывает, когда сменится природа.",
         ];
         for (i, h) in hints.iter().enumerate() {
-            painter.circle_filled(Pos2::new(x + 13.0, y + 13.0), 13.0, alpha(pal.accent, 0.22));
+            painter.circle_filled(Pos2::new(x + 13.0, y + 11.0), 13.0, alpha(pal.accent, 0.22));
             painter.text(
-                Pos2::new(x + 13.0, y + 13.0),
+                Pos2::new(x + 13.0, y + 11.0),
                 Align2::CENTER_CENTER,
                 format!("{}", i + 1),
                 FontId::proportional(13.0),
@@ -6914,13 +6915,15 @@ impl App {
                 14.0,
                 pal.text,
             );
-            y += hh.max(26.0) + 12.0;
+            y += hh.max(24.0) + 8.0;
         }
+        // Кнопка — как нижние кнопки сайдбара: 166×28 (половина внутренней
+        // ширины панели), шрифт 12, по центру карточки.
         let btn = Rect::from_min_size(
-            Pos2::new(card.right() - 30.0 - 132.0, card.bottom() - 24.0 - 34.0),
-            Vec2::new(132.0, 34.0),
+            Pos2::new(card.center().x - 83.0, card.bottom() - 18.0 - 28.0),
+            Vec2::new(166.0, 28.0),
         );
-        if button(ui, btn, "Понятно", true, &pal, 12.5) {
+        if button(ui, btn, "Понятно", true, &pal, 12.0) {
             self.hints_done = true;
         }
     }

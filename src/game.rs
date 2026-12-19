@@ -413,6 +413,10 @@ pub struct MoveRecord {
     pub to: Square,
     pub captured: Option<(Side, Kind)>,
     pub phase: Phase,
+    /// Фигура, выбранная при превращении пешки (`promotion_choice`).
+    /// `None` — превращение не выбиралось (авто-ферзь или не превращение).
+    /// Пишется в лог суффиксом `=Ф`/`=К`…, чтобы `--replay` проверял тот же ход.
+    pub promo: Option<Kind>,
 }
 
 /// Одна снятая фигура — для показа «срублено» и счёта камней.
@@ -1488,6 +1492,7 @@ impl Game {
             to: sq,
             captured: captured_info,
             phase: self.phase,
+            promo: None,
         });
         self.push_snapshot();
         self.chain = None;
@@ -2425,6 +2430,7 @@ impl Game {
             to,
             captured: captured_info,
             phase: self.phase,
+            promo: None,
         });
 
         // запись хода
@@ -2615,6 +2621,11 @@ impl Game {
                 ],
             ));
         } else {
+            // Запоминаем выбор в записи хода: по нему лог пишет суффикс
+            // `=Ф`/`=К`…, а `--replay` проверяет ход с той же фигурой.
+            if let Some(last) = self.history.last_mut() {
+                last.promo = Some(kind);
+            }
             self.pending.push('=');
             self.pending.push_str(kind.letter());
         }
@@ -3375,6 +3386,18 @@ impl Game {
         // 0.26.1: «Ловушки соперника: скрыты». Байт в самом конце хвоста:
         // старые состояния без него читаются как «видны».
         b.push(self.traps_hidden as u8);
+        // 0.26.3: выбранная при превращении фигура — по байту на запись хода
+        // (0 — без выбора, 1..4 — ферзь/ладья/слон/конь). Старые состояния
+        // без этих байтов читаются как «без выбора».
+        for m in &self.history {
+            b.push(match m.promo {
+                Some(Kind::Queen) => 1,
+                Some(Kind::Rook) => 2,
+                Some(Kind::Bishop) => 3,
+                Some(Kind::Knight) => 4,
+                _ => 0,
+            });
+        }
         b
     }
 
@@ -4087,6 +4110,7 @@ impl Game {
                     to: mv.to,
                     captured: rec.captured.map(|(s, k)| (s.other(), k)),
                     phase: rec.phase,
+                    promo: rec.promo,
                 }
             })
             .collect();
@@ -4861,6 +4885,7 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
                 to,
                 captured,
                 phase,
+                promo: None,
             });
             off += 8;
         }
@@ -4873,6 +4898,19 @@ fn parse_game_state(d: &[u8]) -> Option<GameStateData> {
         // 0.26.1: «Ловушки соперника: скрыты» — байт в конце хвоста; старые
         // состояния без него читаются как «видны».
         let traps_hidden = d.get(off).map(|b| *b != 0).unwrap_or(false);
+        // 0.26.3: выбранная при превращении фигура — байты после traps_hidden.
+        let promo_off = off + 1;
+        if promo_off + history.len() <= d.len() {
+            for (i, rec) in history.iter_mut().enumerate() {
+                rec.promo = match d[promo_off + i] {
+                    1 => Some(Kind::Queen),
+                    2 => Some(Kind::Rook),
+                    3 => Some(Kind::Bishop),
+                    4 => Some(Kind::Knight),
+                    _ => None,
+                };
+            }
+        }
         (
             flags & 1 != 0,
             flags & 2 != 0,
@@ -6980,6 +7018,7 @@ mod tests {
                     to: (7, 1),
                     captured: None,
                     phase: Phase::Chess,
+                    promo: None,
                 });
             }
             g
@@ -8455,6 +8494,8 @@ mod russian_checkers {
         a.draw_plies = 7;
         a.hold_max = 3;
         a.traps_hidden = true;
+        // #73: выбранная при превращении фигура тоже должна доехать.
+        a.history[0].promo = Some(Kind::Knight);
         a.position_history.push(0x1111_2222_3333_4444);
         a.position_history.push(a.position_key());
         let before_key = a.position_key();
@@ -8472,6 +8513,7 @@ mod russian_checkers {
             assert_eq!(x.to, y.to);
             assert_eq!(x.captured, y.captured);
             assert_eq!(x.phase, y.phase);
+            assert_eq!(x.promo, y.promo, "выбранная при превращении фигура доехала");
         }
         assert_eq!(b.position_history, a.position_history);
         assert_eq!(b.position_key(), before_key);
@@ -8485,8 +8527,10 @@ mod russian_checkers {
         assert!(b.traps_hidden, "«Ловушки соперника: скрыты» доехали");
         // Обратная совместимость: старое состояние без хвоста (ровно по
         // `starter_ends`) читается как «истории нет», счётчики по умолчанию.
-        // Хвост теперь длиннее на байт `traps_hidden` (+1).
-        let ext_len = 7 + 8 * a.history.len() + 8 * a.position_history.len() + 1;
+        // Хвост теперь длиннее: +1 байт `traps_hidden` и +по байту
+        // превращения на каждую запись хода (0.26.3, #73).
+        let ext_len = 7 + 8 * a.history.len() + 8 * a.position_history.len() + 1
+            + a.history.len();
         let cut = data.len() - ext_len;
         let mut old = Game::new(25.0);
         old.king_escape = false;
@@ -8498,6 +8542,28 @@ mod russian_checkers {
         // А битый хвост (посреди записей) отвергается, а не читается молча.
         let mut broken = Game::new(25.0);
         assert!(!broken.import_state(&data[..data.len() - 8]));
+    }
+
+
+    /// #73: выбор фигуры при превращении запоминается в записи хода —
+    /// лог пишет суффикс, а `--replay` проверяет тот же ход.
+    #[test]
+    fn choose_promotion_remembers_choice_in_history() {
+        let mut g = Game::new(25.0);
+        g.nature = Nature::Chess;
+        g.phase = Phase::Chess;
+        g.twilight_by_moves = true;
+        g.board = [[None; 8]; 8];
+        g.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+        g.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
+        g.board[6][4] = Some(Piece::new(Side::White, Kind::Pawn)); // e7
+        g.turn = Side::White;
+        g.apply(Move { from: (4, 6), to: (4, 7), captured: None }); // e7-e8
+        assert!(g.pending_promotion.is_some(), "ждём выбора фигуры");
+        assert_eq!(g.history.last().map(|m| m.promo), Some(None));
+        g.choose_promotion(Kind::Knight);
+        assert_eq!(g.history.last().map(|m| m.promo), Some(Some(Kind::Knight)));
+        assert_eq!(g.board[7][4].map(|p| p.kind), Some(Kind::Knight));
     }
 
 }

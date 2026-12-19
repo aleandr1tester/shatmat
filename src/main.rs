@@ -15216,6 +15216,7 @@ mod tests {
             to,
             captured,
             phase: Phase::Checkers,
+            promo: None,
         };
         g.history = vec![
             rec(Side::White, (1, 0), (2, 2), Some((Side::Black, Kind::Rook))),
@@ -15246,6 +15247,7 @@ mod tests {
             to,
             captured: Some((side.other(), Kind::Pawn)),
             phase: Phase::Checkers,
+            promo: None,
         };
         // Серия из двух взятий: последняя запись — второй прыжок, а last_move
         // для подсветки — начало серии → итог.

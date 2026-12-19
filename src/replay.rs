@@ -31,6 +31,9 @@ struct MoveRow {
     phase: Phase,
     /// Ход-камень «Ловушек»: `from == to` — точка пересечения.
     stone: bool,
+    /// Фигура, выбранная при превращении (суффикс `=Ф`/`=К`… в координатах);
+    /// `None` — старое превращение в ферзя (или превращения не было).
+    promo: Option<Kind>,
 }
 
 /// Разобранный лог: настройки из заголовка и список ходов.
@@ -200,7 +203,7 @@ fn check(path: &Path) -> Result<Outcome, String> {
             return Err(format!("ход {}: партия уже окончена", i + 1));
         }
         if g.pending_promotion.is_some() {
-            g.choose_promotion(Kind::Queen);
+            g.choose_promotion(mv.promo.unwrap_or(Kind::Queen));
         }
         if g.phase != mv.phase {
             // Ход во время паузы сумерек остаётся в старой фазе: движок
@@ -376,6 +379,7 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
             to: row.from,
             captured: killed.first().map(|(_, p)| (p.side, p.kind)),
             phase: row.phase,
+            promo: None,
         });
         g.turn = row.side.other();
         g.snapshots.push(crate::game::Snapshot {
@@ -421,10 +425,11 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
             piece.crowned = true;
         }
     } else if piece.kind == Kind::Pawn {
-        // Превращение в шахматах: пешка на последнем ряду — ферзь.
+        // Превращение в шахматах: пешка на последнем ряду — выбранная
+        // фигура (`=К` в логе) или ферзь по умолчанию.
         let last = if piece.side == Side::White { 7 } else { 0 };
         if row.to.1 == last {
-            piece.kind = Kind::Queen;
+            piece.kind = row.promo.unwrap_or(Kind::Queen);
         }
     }
     let kind_before = piece.kind;
@@ -451,6 +456,7 @@ fn raw_apply(g: &mut Game, row: &MoveRow) {
         to: row.to,
         captured: captured.map(|(_, p)| (p.side, p.kind)),
         phase: row.phase,
+        promo: row.promo,
     });
     g.turn = row.side.other();
     g.snapshots.push(crate::game::Snapshot {
@@ -786,6 +792,7 @@ fn parse(text: &str) -> Result<Logged, String> {
                     capture: false,
                     phase,
                     stone: true,
+                    promo: None,
                 });
             } else {
                 let from = parse_sq(&mv[..2]).ok_or_else(|| format!("клетка «{mv}»"))?;
@@ -802,6 +809,10 @@ fn parse(text: &str) -> Result<Logged, String> {
                     .next()
                     .map(|w| w == parts[1].trim())
                     .unwrap_or(false);
+                // Суффикс превращения: `e7-e8=К` (кириллица) или `e7-e8=N`
+                // (латиница — в не-русских логах). Старый лог без суффикса —
+                // превращение в ферзя, как и было.
+                let promo = parse_promo(&mv[5..]);
                 logged.moves.push(MoveRow {
                     side,
                     from,
@@ -809,6 +820,7 @@ fn parse(text: &str) -> Result<Logged, String> {
                     capture: mv.contains('x') && !killed_self,
                     phase,
                     stone: false,
+                    promo,
                 });
             }
         }
@@ -834,6 +846,19 @@ fn parse_sq(s: &str) -> Option<(usize, usize)> {
         Some((file, rank))
     } else {
         None
+    }
+}
+
+/// Суффикс превращения из координат хода: `=Ф`/`=Q`, `=К`/`=N`, `=С`/`=B`,
+/// `=Л`/`=R`. Всё остальное (включая пустую строку) — `None`.
+fn parse_promo(tail: &str) -> Option<Kind> {
+    let t = tail.trim().strip_prefix('=')?;
+    match t {
+        "Ф" | "Q" => Some(Kind::Queen),
+        "К" | "N" => Some(Kind::Knight),
+        "С" | "B" => Some(Kind::Bishop),
+        "Л" | "R" => Some(Kind::Rook),
+        _ => None,
     }
 }
 
@@ -1071,6 +1096,7 @@ mod tests {
             capture,
             phase: Phase::Checkers,
             stone,
+            promo: None,
         };
         // b2×c3 → d4, затем d4×e5 → f6 — одна серия одного хода.
         raw_apply(&mut g, &row(Side::White, (1, 1), (3, 3), true, false));
@@ -1124,6 +1150,28 @@ mod tests {
             "тихий ход на мину — не взятие, хотя в логе стоит x"
         );
         assert!(logged.moves[1].capture, "взятие чужой фигуры — взятие");
+    }
+
+    /// #73: выбранная при превращении фигура пишется в лог суффиксом
+    /// (`e7-e8=К` / `=N`) и читается обратно; старый лог без суффикса —
+    /// превращение в ферзя, как и было.
+    #[test]
+    fn parse_reads_promotion_choice_suffix() {
+        let text = concat!(
+            "1\tБелые\tПешка\te7-e8=К\t—\tшахматы\n",
+            "2\tБелые\tПешка\ta7-a8=Q\t—\tшахматы\n",
+            "3\tБелые\tПешка\tb7-b8=С\t—\tшахматы\n",
+            "4\tБелые\tПешка\tc7-c8=Л\t—\tшахматы\n",
+            "5\tБелые\tПешка\td7-d8\t—\tшахматы\n",
+            "6\tБелые\tПешка\tb2xc3=R\t—\tшахматы\n",
+        );
+        let logged = parse(text).expect("лог разбирается");
+        assert_eq!(logged.moves[0].promo, Some(Kind::Knight));
+        assert_eq!(logged.moves[1].promo, Some(Kind::Queen));
+        assert_eq!(logged.moves[2].promo, Some(Kind::Bishop));
+        assert_eq!(logged.moves[3].promo, Some(Kind::Rook));
+        assert_eq!(logged.moves[4].promo, None, "старый лог — ферзь");
+        assert_eq!(logged.moves[5].promo, Some(Kind::Rook), "взятие с превращением");
     }
 
     /// BACKLOG #66: случайные партии с «Ловушками» должны воспроизводиться.

@@ -182,11 +182,19 @@ fn move_record_line(index: usize, m: &MoveRecord) -> String {
         );
     }
     let piece = kind_name(m.kind, m.phase, m.damka);
-    let coords = if m.captured.is_some() {
-        format!("{}x{}", sq_name(m.from), sq_name(m.to))
-    } else {
-        format!("{}-{}", sq_name(m.from), sq_name(m.to))
-    };
+    // Выбранная при превращении фигура — суффиксом к координатам: `e7-e8=К`.
+    // Лог старого образца без суффикса читается как «превращение в ферзя».
+    let promo = m
+        .promo
+        .map(|k| format!("={}", k.letter_log()))
+        .unwrap_or_default();
+    let coords = format!(
+        "{}{}{}{}",
+        sq_name(m.from),
+        if m.captured.is_some() { 'x' } else { '-' },
+        sq_name(m.to),
+        promo
+    );
     let captured = m
         .captured
         .map(|(side, kind)| format!("{} {}", side_log(side), kind_name(kind, m.phase, false)))

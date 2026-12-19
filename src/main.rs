@@ -7905,12 +7905,41 @@ impl App {
             }
             lines.iter().map(|l| i18n::tr(l).to_string()).collect()
         };
+        // Строка «Полных ходов в фазе: …» для сумерек по ходам. Она длинная
+        // (особенно с «фазу заканчивает начинающий») — переносим по словам, а не
+        // ужимаем до 8 px: иначе вылезала за карточку. Высота нужна, чтобы
+        // сдвинуть вниз памятку правил.
+        let phase_line: Option<String> = if !classic_mode && g.twilight_by_moves {
+            let mut s = i18n::trf(
+                "Полных ходов в фазе: шахматы — {c}, шашки — {s}.",
+                &[
+                    ("c", &g.chess_moves.to_string()),
+                    ("s", &g.checkers_moves.to_string()),
+                ],
+            );
+            if g.starter_ends {
+                s.push_str(i18n::tr(" · фазу заканчивает начинающий"));
+            }
+            Some(s)
+        } else {
+            None
+        };
+        let phase_h = phase_line
+            .as_ref()
+            .map(|s| wrapped_height(painter, setup_w, s, 11.0))
+            .unwrap_or(0.0);
+        // Отступ от верха карточки до памятки правил: 66 px — как было для
+        // короткой строки; если строка перенеслась — ниже.
+        let rules_top_rel = if phase_line.is_some() {
+            (34.0 + phase_h + 8.0).max(66.0)
+        } else {
+            66.0
+        };
         // Памятка правил: компактный кегль и ограниченная высота с прокруткой,
         // чтобы раскрытая карточка не съедала место у подсказок и журнала.
         const RULES_FONT: f32 = 10.0;
         const RULES_GAP: f32 = 1.5;
         const RULES_CAP: f32 = 84.0;
-        const RULES_TOP: f32 = 66.0;
         let hybrid_rules_full_h = if rules_open && !classic_mode {
             hybrid_rules
                 .iter()
@@ -7932,7 +7961,7 @@ impl App {
             // меняется природа: по ходам, случайно или по фиксированному
             // таймеру. Раньше в двух последних режимах карточки не было.
             if rules_open {
-                RULES_TOP + hybrid_rules_h + 8.0
+                rules_top_rel + hybrid_rules_h + 8.0
             } else {
                 // Свёрнутая карточка — 28 px, как кнопки в настройках.
                 28.0
@@ -8158,10 +8187,11 @@ impl App {
             mix(scr_pal.bg_top, scr_pal.bg_bottom, t)
         };
         if setup_h > 0.0 {
+        // Скругление — как у кнопок сайдбара (9 px): 12 казалось слишком овальным.
         rr(
             painter,
             setup_bg,
-            12.0,
+            9.0,
             mix(ground, Color32::WHITE, 0.08),
             Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.07)),
         );
@@ -8238,23 +8268,19 @@ impl App {
                 } else {
                     // Что означает смена природы в этой партии.
                     if g.twilight_by_moves {
-                        let mut phase_line = i18n::trf(
-                            "Полных ходов в фазе: шахматы — {c}, шашки — {s}.",
-                            &[
-                                ("c", &g.chess_moves.to_string()),
-                                ("s", &g.checkers_moves.to_string()),
-                            ],
-                        );
-                        if g.starter_ends {
-                            phase_line.push_str(i18n::tr(" · фазу заканчивает начинающий"));
+                        if let Some(pl) = &phase_line {
+                            // Перенос по словам, а не ужимание шрифта: длинная
+                            // строка с «фазу заканчивает начинающий» вылезала за
+                            // границы карточки на узкой панели.
+                            let _ = wrapped_text(
+                                painter,
+                                Pos2::new(x + setup_pad, setup_top + 34.0),
+                                setup_w,
+                                pl,
+                                11.0,
+                                alpha(cur.text_dim, 0.9),
+                            );
                         }
-                        text_fit(
-                            painter,
-                            Pos2::new(x + setup_pad, setup_top + 34.0),
-                            &phase_line,
-                            setup_w,11.0,
-                            alpha(cur.text_dim, 0.9),
-                        );
                     } else if g.auto_phase {
                         // Автосмена: интервал случайный, длину ходов знать нельзя.
                         text_fit(
@@ -8299,7 +8325,7 @@ impl App {
                     }
                     // Подробная памятка: компактно, с переносом по словам и
                     // прокруткой, если строк больше, чем помещается.
-                    let rules_top = setup_top + RULES_TOP;
+                    let rules_top = setup_top + rules_top_rel;
                     let rules_rect = Rect::from_min_size(
                         Pos2::new(x + setup_pad, rules_top),
                         Vec2::new(setup_w, hybrid_rules_h),

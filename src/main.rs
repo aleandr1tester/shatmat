@@ -2220,6 +2220,9 @@ pub struct App {
     final_saved: Option<Game>,
     /// Полуход, который сейчас показан в листании финальной панели.
     final_ply: Option<usize>,
+    /// Единый просмотр уже открыт автоматически в этой партии (после конца
+    /// партии); после «Закрыть» повторно сам не открывается.
+    review_auto_done: bool,
     /// Окно «Логи партий»: список файлов из папки logs.
     logs_window: bool,
     logs_list: Vec<(PathBuf, String)>,
@@ -2609,6 +2612,7 @@ impl App {
             panel_jump: None,
             final_saved: None,
             final_ply: None,
+            review_auto_done: false,
             logs_window: false,
             logs_list: Vec::new(),
             logs_scroll: 0.0,
@@ -2732,6 +2736,11 @@ impl App {
         }
         if demo.as_deref() == Some("review") {
             app.start_review();
+        }
+        // Для скриншотов: показать панель итога так, как она выглядит после
+        // «Закрыть» единый просмотр (автооткрытие просмотра не срабатывает).
+        if std::env::var_os("SHATMAT_NO_AUTO_REVIEW").is_some() {
+            app.review_auto_done = true;
         }
         if matches!(demo.as_deref(), Some("guide") | Some("rules")) {
             app.guide = true;
@@ -2896,46 +2905,6 @@ impl App {
                 self.set_review_ply(self.review_ply + 1);
             }
             return;
-        }
-        // После партии стрелки и A/D листают её так же, как в разборе:
-        // не нужно сначала нажимать «Просмотр».
-        if self.game.is_over()
-            && !self.settings
-            && !self.journal
-            && !self.guide
-        {
-            let back = ctx.input(|i| {
-                i.key_pressed(egui::Key::ArrowLeft)
-                    || i.key_pressed(egui::Key::A)
-                    || i.key_pressed(egui::Key::ArrowUp)
-                    || i.key_pressed(egui::Key::W)
-            });
-            let forward = ctx.input(|i| {
-                i.key_pressed(egui::Key::ArrowRight)
-                    || i.key_pressed(egui::Key::D)
-                    || i.key_pressed(egui::Key::ArrowDown)
-                    || i.key_pressed(egui::Key::S)
-            });
-            let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-            if esc && self.final_ply.is_some() {
-                self.exit_final_view();
-                return;
-            }
-            if back || forward {
-                let max = if self.final_ply.is_some() {
-                    self.final_max()
-                } else {
-                    self.game.snapshots.len().saturating_sub(1)
-                };
-                let cur_ply = self.final_ply.unwrap_or(max);
-                let next = if back {
-                    cur_ply.saturating_sub(1)
-                } else {
-                    (cur_ply + 1).min(max)
-                };
-                self.set_final_ply(next);
-                return;
-            }
         }
         if self.guide {
             if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -3156,6 +3125,7 @@ impl App {
         // Партия началась — подсказки первого запуска больше не нужны.
         self.hints_done = true;
         self.game.paused = false;
+        self.review_auto_done = false;
         // В лобби памятка раскрыта, а в партии по умолчанию свёрнута:
         // журнал ходов важнее, правила можно раскрыть ссылкой.
         self.rules_open = false;
@@ -3232,6 +3202,7 @@ impl App {
         self.review_saved = None;
         self.review_return = None;
         self.review_ply = 0;
+        self.review_auto_done = false;
         self.twilight_sounded = false;
         self.replay = 0.0;
         self.game_start = if self.started && self.logging_allowed {
@@ -7798,38 +7769,18 @@ impl App {
         divider(painter, x, y, w, cur.text_dim);
         y += 16.0;
 
-        text(
-            painter,
-            Pos2::new(x, y),
-            Align2::LEFT_TOP,
-            "ХОДЫ",9.0,
-            alpha(cur.text_dim, 0.85),
-        );
-        if let Some(ply) = self.final_ply {
-            // Листаем: показываем, где мы, и как вернуться к итогу.
-            text_fit_right(
+        // В игре — журнал ходов; после партии его заменяет единый просмотр
+        // (открывается сам), поэтому в панели итога списка и подсказок нет.
+        if !over {
+            text(
                 painter,
-                Pos2::new(x + w, y),
-                &i18n::trf(
-                    "ход {ply} из {total} · Esc — к итогу",
-                    &[("ply", &ply.to_string()), ("total", &self.final_max().to_string())],
-                ),
-                w * 0.7,
-                9.5,
-                alpha(cur.accent, 0.9),
+                Pos2::new(x, y),
+                Align2::LEFT_TOP,
+                "ХОДЫ",9.0,
+                alpha(cur.text_dim, 0.85),
             );
-        } else if over && !lobby {
-            // После партии журнал управляемый: колесо и клик листают партию.
-            text_fit_right(
-                painter,
-                Pos2::new(x + w, y),
-                i18n::tr("колесо или клик — разбор"),
-                w * 0.6,
-                9.5,
-                alpha(cur.text_dim, 0.7),
-            );
+            y += 18.0;
         }
-        y += 18.0;
 
         // нижние элементы: Играть/Пауза (с заливкой) и Новая партия рядом.
         // В идущей сетевой партии внизу три кнопки: Пауза · Ничья · Сдаться.
@@ -8045,7 +7996,7 @@ impl App {
         let line_h = 20.0;
         let rows_fit = (((log_bottom - log_top) / line_h).floor()).max(0.0);
         let view_h = rows_fit * line_h;
-        if view_h >= line_h && !g.history.is_empty() {
+        if !over && view_h >= line_h && !g.history.is_empty() {
             // Тот же вид, что в просмотре лога: «полуход.ход» и природа хода.
             let (all_lines, _switched, all_phases, all_sides) = Self::build_review_lines(g);
             let lines = &all_lines[1..];
@@ -8187,7 +8138,7 @@ impl App {
                 );
                 painter.rect_filled(knob, 1.5, alpha(Color32::WHITE, 0.28));
             }
-        } else if view_h >= line_h {
+        } else if !over && view_h >= line_h {
             // Подсказки не рисуем, если под них нет места: раскрытая сводка
             // правил съедает высоту журнала, и строки наезжали друг на друга.
             let hint_h = 17.0;
@@ -13258,14 +13209,15 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
 
         // Кнопки — внизу панели, как у обычной партии.
         // Те же 36 px, что у остальных кнопок сайдера.
-        let second_y = p.bottom() - 36.0;
-        let first_y = second_y - 36.0 - 8.0;
+        // 28 px — как кнопки сайдбара и настройки (было 36).
+        let second_y = p.bottom() - 28.0;
+        let first_y = second_y - 28.0 - 8.0;
         let gap = 8.0;
         let half = (w - gap) * 0.5;
-        let back_btn = Rect::from_min_size(Pos2::new(x, first_y), Vec2::new(half, 36.0));
-        let fwd_btn = Rect::from_min_size(Pos2::new(x + half + gap, first_y), Vec2::new(half, 36.0));
-        let start_btn = Rect::from_min_size(Pos2::new(x, second_y), Vec2::new(half, 36.0));
-        let close_btn = Rect::from_min_size(Pos2::new(x + half + gap, second_y), Vec2::new(half, 36.0));
+        let back_btn = Rect::from_min_size(Pos2::new(x, first_y), Vec2::new(half, 28.0));
+        let fwd_btn = Rect::from_min_size(Pos2::new(x + half + gap, first_y), Vec2::new(half, 28.0));
+        let start_btn = Rect::from_min_size(Pos2::new(x, second_y), Vec2::new(half, 28.0));
+        let close_btn = Rect::from_min_size(Pos2::new(x + half + gap, second_y), Vec2::new(half, 28.0));
 
         let list_rect = Rect::from_min_max(
             Pos2::new(x, y),
@@ -13831,6 +13783,24 @@ impl eframe::App for App {
         if self.game.is_over() && !self.log_written {
             self.finalize_log("");
         }
+        // Партия окончена — открываем единый просмотр (тот же экран, что
+        // «Просмотр» и «Просмотр лога»), один раз на партию. После «Закрыть»
+        // остаётся короткая панель итога с кнопками.
+        if self.game.is_over()
+            && self.started
+            && !self.review
+            && !self.review_auto_done
+            && self.mode != Mode::Network
+            && !self.settings
+            && !self.journal
+            && !self.logs_window
+            && !self.net_window
+            && !self.guide
+            && !self.report_open
+        {
+            self.review_auto_done = true;
+            self.start_review();
+        }
         // Автосохранение лога: партия не должна теряться при аварийном выходе.
         self.autosave_log();
         if self.lite {
@@ -13844,40 +13814,7 @@ impl eframe::App for App {
 
         let layout = Layout::new(ctx);
         self.handle_keys(ctx);
-        // После партии колесо над доской сразу открывает разбор с нужного
-        // хода: искать кнопку «Просмотр» больше не нужно.
-        let mut entered_review = false;
-        if self.game.is_over()
-            && !self.review
-            && !self.settings
-            && !self.journal
-            && !self.logs_window
-            && !self.net_window
-            && !self.guide
-            && !self.report_open
-        {
-            let (wheel, ptr) = ctx.input(|i| (i.raw_scroll_delta.y, i.pointer.latest_pos()));
-            if wheel.abs() > 0.5 && ptr.map(|p| layout.board.contains(p)).unwrap_or(false) {
-                // Колесо листает прямо в панели: сначала запоминаем итог,
-                // затем шагаем от текущего полухода.
-                let max = if self.final_ply.is_some() {
-                    self.final_max()
-                } else {
-                    self.game.snapshots.len().saturating_sub(1)
-                };
-                let cur_ply = self.final_ply.unwrap_or(max);
-                let next = if wheel > 0.0 {
-                    cur_ply.saturating_sub(1)
-                } else {
-                    (cur_ply + 1).min(max)
-                };
-                self.set_final_ply(next);
-                entered_review = true;
-            }
-        }
-        if !entered_review {
-            self.handle_pointer(ctx, &layout);
-        }
+        self.handle_pointer(ctx, &layout);
         self.draw(ctx, &layout);
         self.handle_shot(ctx);
         self.handle_frames(ctx);

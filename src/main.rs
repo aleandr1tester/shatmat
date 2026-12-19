@@ -9815,44 +9815,43 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             chip_off(painter, go_chip, go_label, &pal);
         }
         ry += 34.0;
-        // Циклер «Мина»: что мина делает с попавшейся фигурой. Работает только
-        // при включённых «Ловушках»; иначе серый.
-        let mine_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
-        let mine_label = match self.game.mine_mode {
-            game::MineMode::All => i18n::tr("Мина: для всех"),
-            game::MineMode::AntiDamka => i18n::tr("Мина: антидамка"),
-            game::MineMode::Detain => i18n::tr("Мина: задержание"),
-        };
-        let mine_on = self.game.mine_mode != game::MineMode::All;
+        // Подфункции «Ловушек» — «Тип ловушки: …» и «Ловушки соперника: …» —
+        // показываем только когда ловушки включены (и только в сумерках):
+        // при выключенных ловушках строки прячем, а не серым.
         if phase_ok && self.game.go_traps {
+            // Циклер «Тип ловушки»: что ловушка делает с попавшейся фигурой.
+            let mine_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+            let mine_label = match self.game.mine_mode {
+                game::MineMode::All => i18n::tr("Тип ловушки: мина (для всех)"),
+                game::MineMode::AntiDamka => i18n::tr("Тип ловушки: антидамка"),
+                game::MineMode::Detain => i18n::tr("Тип ловушки: задержание"),
+            };
+            let mine_on = self.game.mine_mode != game::MineMode::All;
             if chip(ui, mine_chip, mine_label, mine_on, &check_pal) {
                 self.game.mine_mode = self.game.mine_mode.next();
             }
-        } else {
-            chip_off(painter, mine_chip, mine_label, &pal);
-        }
-        ry += 34.0;
-        // «Ловушки соперника: видны / скрыты» (0.26.1): при «скрыты» каждый
-        // видит только свои ловушки (чужие зоны и угрозы не рисуются), а ИИ
-        // не видит чужих мин и не обходит их. В «вдвоём» на одном экране
-        // скрыть нечего — чип серый; в «с компьютером» и по сети работает.
-        let hid_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
-        let hid_label = i18n::trf(
-            "Ловушки соперника: {v}",
-            &[(
-                "v",
-                i18n::tr(if self.game.traps_hidden { "скрыты" } else { "видны" }),
-            )],
-        );
-        let hid_ok = phase_ok && self.game.go_traps && self.mode != Mode::Hotseat;
-        if hid_ok {
-            if chip(ui, hid_chip, hid_label.as_str(), self.game.traps_hidden, &check_pal) {
-                self.game.traps_hidden = !self.game.traps_hidden;
+            ry += 34.0;
+            // «Ловушки соперника: видны / скрыты» (0.26.1): при «скрыты» каждый
+            // видит только свои ловушки (чужие зоны и угрозы не рисуются), а ИИ
+            // не видит чужих мин и не обходит их. В «вдвоём» на одном экране
+            // скрыть нечего — чип серый; в «с компьютером» и по сети работает.
+            let hid_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+            let hid_label = i18n::trf(
+                "Ловушки соперника: {v}",
+                &[(
+                    "v",
+                    i18n::tr(if self.game.traps_hidden { "скрыты" } else { "видны" }),
+                )],
+            );
+            if self.mode != Mode::Hotseat {
+                if chip(ui, hid_chip, hid_label.as_str(), self.game.traps_hidden, &check_pal) {
+                    self.game.traps_hidden = !self.game.traps_hidden;
+                }
+            } else {
+                chip_off(painter, hid_chip, hid_label.as_str(), &pal);
             }
-        } else {
-            chip_off(painter, hid_chip, hid_label.as_str(), &pal);
+            ry += 34.0;
         }
-        ry += 34.0;
 
         if self.game.nature == Nature::Hybrid {
             pal.accent = shared_acc;

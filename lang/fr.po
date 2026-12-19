@@ -2161,3 +2161,12 @@ msgstr "visibles"
 
 msgid "скрыты"
 msgstr "cachés"
+
+msgid "Тип ловушки: мина (для всех)"
+msgstr "Type de piège : mine (pour tous)"
+
+msgid "Тип ловушки: антидамка"
+msgstr "Type de piège : anti-dame"
+
+msgid "Тип ловушки: задержание"
+msgstr "Type de piège : rétention"

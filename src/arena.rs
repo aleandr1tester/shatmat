@@ -171,6 +171,22 @@ struct Row {
     depth_sum: u64,
     /// Максимальная достигнутая глубина за партию.
     depth_max: u8,
+    // --- «Ловушки» (0.26.2): диагностика поведения ИИ ---
+    /// Ходы-камни каждой стороны.
+    stones_w: u32,
+    stones_b: u32,
+    /// Всего поймано минами (`go_caught` на конец партии, сторона-ловец).
+    caught_w: u32,
+    caught_b: u32,
+    /// Шашка сама вошла на готовую мину соперника (по ходу фигуры).
+    stepped_w: u32,
+    stepped_b: u32,
+    /// Камень замкнул мину на фигуре (мина сработала при постановке).
+    closed_w: u32,
+    closed_b: u32,
+    /// Полных мин на доске в конце партии.
+    mines_end_w: u32,
+    mines_end_b: u32,
 }
 
 /// Одна партия ИИ против ИИ с заданными длинами фаз.
@@ -252,6 +268,20 @@ fn play(
     let mut last_mover: Option<Side> = None;
     let mut escapes = 0u32;
     let time_mode = matches!(twilight, Twilight::Auto { .. }) && nature == Nature::Hybrid;
+    // «Ловушки» (0.26.2): счётчики для анализа поведения ИИ.
+    // `stones` — ходы-камни; `stepped` — шашка сама вошла на готовую мину;
+    // `closed` — камень замкнул мину на фигуре (сработала при постановке).
+    let mut stones_c = [0u32; 2];
+    let mut stepped_c = [0u32; 2];
+    let mut closed_c = [0u32; 2];
+    // Частоты: где стоят полные мины (клетки 8×8) и куда ставят камни
+    // (пересечения 7×7). Пишутся в файл по env SHATMAT_ARENA_TRAPS_MAP.
+    let mut mine_hist = [[0u32; 64]; 2];
+    let mut stone_hist = [[0u32; 49]; 2];
+    // Клетки, на которых камень замкнул мину (`closed`) и клетки, на которых
+    // камень создал новую угрозу (`threat`) — для «тепловой карты» ловушек.
+    let mut closed_hist = [[0u32; 64]; 2];
+    let mut threat_hist = [[0u32; 64]; 2];
 
     while !g.is_over() && plies < 400 {
         // Докручиваем паузу сумерек и сам переход, чтобы следующий ход
@@ -335,8 +365,51 @@ fn play(
                 g.move_twilight_pending
             );
         }
+        let mover = g.turn;
+        let caught_before = g.go_caught;
+        if mv.from == mv.to {
+            if let Some(v) = crate::traps::vertex_of_sq(mv.from) {
+                let mi = crate::traps::side_idx(mover);
+                let old = g.go_stones;
+                let new = crate::traps::with_stone(&old, mover, v);
+                let reach_me = crate::traps::passage_mask(&g.board, mover);
+                for cell in crate::traps::vertex_cells(v) {
+                    if crate::traps::mines_on(&old, mover, cell).is_empty()
+                        && !crate::traps::mines_on(&new, mover, cell).is_empty()
+                    {
+                        closed_hist[mi][cell.1 * 8 + cell.0] += 1;
+                    }
+                }
+                for (f, r) in crate::traps::trappable_cells() {
+                    let cell = (f, r);
+                    let before = crate::traps::completing_vertex_with_reach(
+                        &g.board, &old, mover, cell, reach_me,
+                    )
+                    .is_some();
+                    let after = crate::traps::completing_vertex_with_reach(
+                        &g.board, &new, mover, cell, reach_me,
+                    )
+                    .is_some();
+                    if after && !before {
+                        threat_hist[mi][r * 8 + f] += 1;
+                    }
+                }
+            }
+        }
         g.apply(mv);
         plies += 1;
+        if mv.from == mv.to {
+            let mi = crate::traps::side_idx(mover);
+            stones_c[mi] += 1;
+            if let Some(v) = crate::traps::vertex_of_sq(mv.from) {
+                stone_hist[mi][v] += 1;
+            }
+            closed_c[mi] += g.go_caught[mi].saturating_sub(caught_before[mi]);
+        } else {
+            let oi = crate::traps::side_idx(mover.other());
+            stepped_c[crate::traps::side_idx(mover)] +=
+                g.go_caught[oi].saturating_sub(caught_before[oi]);
+        }
         if phase == Phase::Chess {
             plies_chess += 1;
         } else {
@@ -374,10 +447,59 @@ fn play(
             last_flip_ply = plies;
             last_flip_material = g.material_diff();
         }
+        if g.go_traps {
+            for idx in 0..2 {
+                let side = if idx == 0 { Side::White } else { Side::Black };
+                for (f, r) in crate::traps::trappable_cells() {
+                    if !crate::traps::mines_on(&g.go_stones, side, (f, r)).is_empty() {
+                        mine_hist[idx][r * 8 + f] += 1;
+                    }
+                }
+            }
+        }
     }
 
     if std::env::var_os("SHATMAT_ARENA_TRACE").is_some() {
         eprintln!("TRACE escapes total {}", escapes);
+    }
+    let mines_end_w = crate::traps::trappable_cells()
+        .filter(|&(f, r)| !crate::traps::mines_on(&g.go_stones, Side::White, (f, r)).is_empty())
+        .count() as u32;
+    let mines_end_b = crate::traps::trappable_cells()
+        .filter(|&(f, r)| !crate::traps::mines_on(&g.go_stones, Side::Black, (f, r)).is_empty())
+        .count() as u32;
+    // Диагностика «Ловушек»: частотная карта (если задан SHATMAT_ARENA_TRAPS_MAP).
+    if g.go_traps {
+        if let Some(path) = std::env::var_os("SHATMAT_ARENA_TRAPS_MAP") {
+            use std::io::Write as _;
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path)
+            {
+                let _ = writeln!(f, "game,{},{}", seed0, pair);
+                for idx in 0..2 {
+                    for c in 0..64 {
+                        if mine_hist[idx][c] > 0 {
+                            let _ = writeln!(f, "mine,{},{},{}", idx, c, mine_hist[idx][c]);
+                        }
+                    }
+                    for v in 0..49 {
+                        if stone_hist[idx][v] > 0 {
+                            let _ = writeln!(f, "stone,{},{},{}", idx, v, stone_hist[idx][v]);
+                        }
+                    }
+                    for c in 0..64 {
+                        if closed_hist[idx][c] > 0 {
+                            let _ = writeln!(f, "closed,{},{},{}", idx, c, closed_hist[idx][c]);
+                        }
+                        if threat_hist[idx][c] > 0 {
+                            let _ = writeln!(f, "threat,{},{},{}", idx, c, threat_hist[idx][c]);
+                        }
+                    }
+                }
+            }
+        }
     }
     let (result, winner) = match &g.status {
         Status::Win { side, reason } => (format!("win {:?} {}", side, reason), Some(*side)),
@@ -415,6 +537,16 @@ fn play(
         ms_total,
         depth_sum,
         depth_max,
+        stones_w: stones_c[0],
+        stones_b: stones_c[1],
+        caught_w: g.go_caught[0],
+        caught_b: g.go_caught[1],
+        stepped_w: stepped_c[0],
+        stepped_b: stepped_c[1],
+        closed_w: closed_c[0],
+        closed_b: closed_c[1],
+        mines_end_w,
+        mines_end_b,
     }
 }
 
@@ -546,7 +678,7 @@ fn emit(cfg: &Config, row: Row, rows: &mut Vec<Row>, out: &mut Option<std::fs::F
 
 /// Шапка CSV: одна на весь турнир.
 fn csv_header() -> &'static str {
-    "holds,draw_plies,chess_moves,checkers_moves,seed,result,winner,plies,caps_chess,caps_checkers,flips,last_flip_material,winner_behind,flip_decided,plies_chess,plies_checkers,pair,white_diff,black_diff,ms,ms_total,depth,depth_max,twilight,auto_max_secs,nature\n"
+    "holds,draw_plies,chess_moves,checkers_moves,seed,result,winner,plies,caps_chess,caps_checkers,flips,last_flip_material,winner_behind,flip_decided,plies_chess,plies_checkers,pair,white_diff,black_diff,ms,ms_total,depth,depth_max,twilight,auto_max_secs,nature,stones_w,stones_b,caught_w,caught_b,stepped_w,stepped_b,closed_w,closed_b,mines_end_w,mines_end_b\n"
 }
 
 /// Одна строка CSV. `result` может содержать запятую — заменяем на `;`.
@@ -568,7 +700,7 @@ fn csv_row(cfg: &Config, r: &Row) -> String {
     let ms = r.ms_total / moves;
     let depth = r.depth_sum as f32 / r.plies.max(1) as f32;
     format!(
-        "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:.1},{},{},{:.0},{}\n",
+        "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:.1},{},{},{:.0},{},{},{},{},{},{},{},{},{},{},{}\n",
         cfg.holds,
         cfg.draw_plies,
         r.chess,
@@ -595,6 +727,16 @@ fn csv_row(cfg: &Config, r: &Row) -> String {
         tw_tag,
         auto_max_secs,
         nature_tag(cfg.nature),
+        r.stones_w,
+        r.stones_b,
+        r.caught_w,
+        r.caught_b,
+        r.stepped_w,
+        r.stepped_b,
+        r.closed_w,
+        r.closed_b,
+        r.mines_end_w,
+        r.mines_end_b,
     )
 }
 
@@ -959,6 +1101,16 @@ mod tests {
             ms_total: 0,
             depth_sum: 0,
             depth_max: 0,
+            stones_w: 0,
+            stones_b: 0,
+            caught_w: 0,
+            caught_b: 0,
+            stepped_w: 0,
+            stepped_b: 0,
+            closed_w: 0,
+            closed_b: 0,
+            mines_end_w: 0,
+            mines_end_b: 0,
         };
         // A (Hard) выиграла белыми, затем чёрными — 2:0 в парном счёте.
         let r1 = win(
@@ -1014,6 +1166,16 @@ mod tests {
             ms_total: 0,
             depth_sum: 0,
             depth_max: 0,
+            stones_w: 0,
+            stones_b: 0,
+            caught_w: 0,
+            caught_b: 0,
+            stepped_w: 0,
+            stepped_b: 0,
+            closed_w: 0,
+            closed_b: 0,
+            mines_end_w: 0,
+            mines_end_b: 0,
         };
         // Пара 0: две ничьи — по 0.5 очка каждой стороне.
         let d1 = mk(0, Difficulty::Hard, Difficulty::Medium, None, "draw повторение");

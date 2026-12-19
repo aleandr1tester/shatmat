@@ -3,64 +3,64 @@
     "settings.webp": {
       "lang": "ru",
       "demo": "settings",
-      "bytes": 55654
+      "bytes": 60920
     },
     "settings-en.webp": {
       "lang": "en",
       "demo": "settings",
-      "bytes": 50936
+      "bytes": 55548
     },
     "board.webp": {
       "lang": "ru",
       "demo": "board",
-      "bytes": 55722
+      "bytes": 55776
     },
     "board-en.webp": {
       "lang": "en",
       "demo": "board",
-      "bytes": 54668
+      "bytes": 54628
     },
     "net.webp": {
       "lang": "ru",
       "demo": "net",
-      "bytes": 41996
+      "bytes": 41942
     },
     "net-en.webp": {
       "lang": "en",
       "demo": "net",
-      "bytes": 40800
+      "bytes": 40894
     },
     "traps.webp": {
       "lang": "ru",
       "demo": "traps",
-      "bytes": 41454
+      "bytes": 41738
     },
     "traps-en.webp": {
       "lang": "en",
       "demo": "traps",
-      "bytes": 40676
+      "bytes": 41166
     },
     "traps-hidden.webp": {
       "lang": "ru",
       "demo": "traps_hidden",
-      "bytes": 42416
+      "bytes": 42544
     },
     "traps-hidden-en.webp": {
       "lang": "en",
       "demo": "traps_hidden",
-      "bytes": 41752
+      "bytes": 42002
     }
   },
   "animations": {
     "transition.webp": {
       "lang": "ru",
       "frames": 48,
-      "bytes": 678296
+      "bytes": 673748
     },
     "transition-en.webp": {
       "lang": "en",
       "frames": 48,
-      "bytes": 680726
+      "bytes": 669904
     }
   }
 }

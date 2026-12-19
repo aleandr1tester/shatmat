@@ -3060,14 +3060,15 @@ mod tests {
     /// снять коня — а не тихий ход и не «подготовку» к пешке d5.
     #[test]
     fn ai_uses_traps_in_demo_position() {
+        for diff in [Difficulty::Medium, Difficulty::Hard] {
         for sd in [0xDEAD_BEEF_1234_5678u64, 0x9E37_79B9, 1, 2, 3] {
             let mut s = sd;
             let g = traps_demo_like();
-            let mv = best_move(&g, Difficulty::Hard, &mut s).expect("есть ходы");
+            let mv = best_move(&g, diff, &mut s).expect("есть ходы");
             assert_eq!(
                 (mv.from, mv.to),
                 ((5, 5), (5, 5)),
-                "нужен камень (5,5) на коне f6 (сид {sd}), а не {mv:?}"
+                "{diff:?}: нужен камень (5,5) на коне f6 (сид {sd}), а не {mv:?}"
             );
             let mut after = g.clone();
             after.apply(mv);
@@ -3082,6 +3083,37 @@ mod tests {
                 "баланс камней: доска + сожжённые + рука сохраняются"
             );
         }
+        }
+    }
+
+    /// Все уровни (включая «Легко» и «Эксперт») видят отравленные камни в
+    /// демо-позиции: (4,5)/(5,5) замыкают мину, которая съедает свою же
+    /// фигуру. Раньше avoidance проверялся только на Hard.
+    #[test]
+    fn all_levels_avoid_poisoned_traps_in_demo_position() {
+        for diff in [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard] {
+            for sd in [0xDEAD_BEEF_1234_5678u64, 0x9E37_79B9, 1] {
+                let mut s = sd;
+                let g = traps_demo();
+                let mv = best_move(&g, diff, &mut s).expect("есть ходы");
+                assert!(
+                    !(mv.from == mv.to && (mv.from == (4, 5) || mv.from == (5, 5))),
+                    "{diff:?}: нельзя брать отравленный камень (сид {sd}): {mv:?}"
+                );
+                assert!(
+                    !move_leaves_king_attacked(&g, mv),
+                    "{diff:?}: ход {mv:?} оставляет короля под боем (сид {sd})"
+                );
+            }
+        }
+        // «Эксперт» — один сид: полный перебор на глубине 8 долгий (~10–20 с).
+        let mut s = 0xDEAD_BEEF_1234_5678u64;
+        let g = traps_demo();
+        let mv = best_move(&g, Difficulty::Expert, &mut s).expect("есть ходы");
+        assert!(
+            !(mv.from == mv.to && (mv.from == (4, 5) || mv.from == (5, 5))),
+            "Expert: нельзя брать отравленный камень: {mv:?}"
+        );
     }
 
     /// Свежая (не ходившая со старта) фигура миной не ловится: если у чёрных

@@ -777,11 +777,23 @@ fn parse(text: &str) -> Result<Logged, String> {
             } else {
                 let from = parse_sq(&mv[..2]).ok_or_else(|| format!("клетка «{mv}»"))?;
                 let to = parse_sq(&mv[3..5]).ok_or_else(|| format!("клетка «{mv}»"))?;
+                // «x» в координатах — не всегда взятие: тихий ход, кончившийся
+                // гибелью фигуры на мине, тоже пишется с «x», а в колонке
+                // «Взятие» стоит она сама (сторона хода). Настоящее взятие —
+                // когда снята фигура соперника; тогда сторона в колонке чужая.
+                // Раньше такой ход искался как взятие и объявлялся нелегальным
+                // (BACKLOG #66).
+                let victim = parts[4].trim();
+                let killed_self = victim
+                    .split_whitespace()
+                    .next()
+                    .map(|w| w == parts[1].trim())
+                    .unwrap_or(false);
                 logged.moves.push(MoveRow {
                     side,
                     from,
                     to,
-                    capture: mv.contains('x'),
+                    capture: mv.contains('x') && !killed_self,
                     phase,
                     stone: false,
                 });
@@ -873,6 +885,68 @@ mod tests {
         assert_eq!(game.history.len(), 2, "оба хода прочитаны");
     }
 
+    /// Случайная партия тем же ГПСЧ, что и генератор эталонов.
+    ///
+    /// Вынесено из `generate_reference_logs`, чтобы регрессия #66 гоняла ровно
+    /// те же партии, что попадают в эталоны, и не повторяла генератор.
+    fn random_game(nature: crate::game::Nature, seed: u64, traps: bool) -> Game {
+        let mut g = Game::new_nature(60.0, nature);
+        if nature == crate::game::Nature::Hybrid {
+            g.set_phase_len(Phase::Chess, 6);
+            g.set_phase_len(Phase::Checkers, 4);
+            g.set_twilight_by_moves(true);
+            g.max_chain = true;
+            g.king_escape = true;
+        }
+        g.go_traps = traps;
+        g.mandatory_capture = true;
+        g.crown_non_pawns = true;
+        g.promotion_choice = false;
+        g.draw_plies = 20;
+        g.seed_rng(seed);
+        let mut s = seed | 1;
+        let mut plies = 0usize;
+        while !g.is_over() && plies < 600 {
+            let mut guard = 0;
+            while !g.is_over() && guard < 600 {
+                if g.pending_promotion.is_some() {
+                    g.choose_promotion(Kind::Queen);
+                }
+                if g.trans == 0.0 && !g.move_twilight_pending && g.pending_promotion.is_none() {
+                    break;
+                }
+                g.tick(0.1);
+                guard += 1;
+            }
+            if g.is_over() {
+                break;
+            }
+            let moves = g.all_moves();
+            if moves.is_empty() {
+                g.tick(0.1);
+                continue;
+            }
+            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let mv = moves[((s >> 33) as usize) % moves.len()];
+            g.apply(mv);
+            plies += 1;
+        }
+        g
+    }
+
+    /// Итог партии в том же виде, в каком его пишет лог.
+    fn result_text(g: &Game) -> String {
+        match &g.status {
+            Status::Win { side, reason } => format!(
+                "победа {} — {}",
+                if *side == Side::White { "белые" } else { "чёрные" },
+                reason
+            ),
+            Status::Draw { reason } => format!("ничья — {reason}"),
+            _ => "не завершена".to_string(),
+        }
+    }
+
     /// Просмотр партии: у серии взятий подсветка последнего хода — от начала
     /// серии до итоговой клетки (как в игре), у камня — точка постановки.
     /// Генератор эталонных логов для регрессии (`tests/logs/*.txt`).
@@ -894,56 +968,8 @@ mod tests {
             ("hybrid_traps_random.txt", crate::game::Nature::Hybrid, 0xABCD_0000_0001_0101, true),
         ];
         for (name, nature, seed, traps) in specs {
-            let mut g = Game::new_nature(60.0, nature);
-            if nature == crate::game::Nature::Hybrid {
-                g.set_phase_len(Phase::Chess, 6);
-                g.set_phase_len(Phase::Checkers, 4);
-                g.set_twilight_by_moves(true);
-                g.max_chain = true;
-                g.king_escape = true;
-            }
-            g.go_traps = traps;
-            g.mandatory_capture = true;
-            g.crown_non_pawns = true;
-            g.promotion_choice = false;
-            g.draw_plies = 20;
-            g.seed_rng(seed);
-            let mut s = seed | 1;
-            let mut plies = 0usize;
-            while !g.is_over() && plies < 600 {
-                let mut guard = 0;
-                while !g.is_over() && guard < 600 {
-                    if g.pending_promotion.is_some() {
-                        g.choose_promotion(Kind::Queen);
-                    }
-                    if g.trans == 0.0 && !g.move_twilight_pending && g.pending_promotion.is_none() {
-                        break;
-                    }
-                    g.tick(0.1);
-                    guard += 1;
-                }
-                if g.is_over() {
-                    break;
-                }
-                let moves = g.all_moves();
-                if moves.is_empty() {
-                    g.tick(0.1);
-                    continue;
-                }
-                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                let mv = moves[((s >> 33) as usize) % moves.len()];
-                g.apply(mv);
-                plies += 1;
-            }
-            let result = match &g.status {
-                Status::Win { side, reason } => format!(
-                    "победа {} — {}",
-                    if *side == Side::White { "белые" } else { "чёрные" },
-                    reason
-                ),
-                Status::Draw { reason } => format!("ничья — {reason}"),
-                _ => "не завершена".to_string(),
-            };
+            let g = random_game(nature, seed, traps);
+            let result = result_text(&g);
             let text = crate::logging::format_game_log(
                 &g,
                 "2026-12-18 12:00:00",
@@ -952,7 +978,7 @@ mod tests {
                 &result,
                 seed,
             );
-            println!("=== {name}: plies {plies}, result: {result}");
+            println!("=== {name}: plies {}, result: {result}", g.history.len());
             std::fs::write(dir.join(name), text).expect("эталон записан");
         }
     }
@@ -1050,6 +1076,102 @@ mod tests {
         assert_eq!(t.last_move, Some(((4, 4), (4, 4))));
         let v = crate::traps::vertex(4, 4).expect("точка (4,4)");
         assert!(t.go_stones[0] & (1u64 << v) != 0, "камень поставлен");
+    }
+
+    /// BACKLOG #66: «x» в таблице ходов — не всегда взятие.
+    ///
+    /// Тихий ход, кончившийся гибелью самой фигуры на мине, движок тоже
+    /// записывает с `x`, а в колонке «Взятие» ставит погибшую фигуру — то
+    /// есть сторону хода. `parse` обязан отличить это от настоящего взятия.
+    #[test]
+    fn parse_distinguishes_quiet_mine_death_from_capture() {
+        let text = concat!(
+            "1\tБелые\tШашка\td4xe5\tБелые Шашка\tшашки\n",
+            "2\tБелые\tШашка\td4xf6\tЧёрные Шашка\tшашки\n",
+        );
+        let logged = parse(text).expect("лог разбирается");
+        assert_eq!(logged.moves.len(), 2);
+        assert!(
+            !logged.moves[0].capture,
+            "тихий ход на мину — не взятие, хотя в логе стоит x"
+        );
+        assert!(logged.moves[1].capture, "взятие чужой фигуры — взятие");
+    }
+
+    /// BACKLOG #66: случайные партии с «Ловушками» должны воспроизводиться.
+    ///
+    /// До исправления `parse` тихий ход на мине считался взятием, и `check`
+    /// искал для него взятие: «ход … (взятие) нелегален». Первые 14 сидов —
+    /// та выборка, на которой расхождение и нашли (падали сиды 6 и 7);
+    /// сиды около эталонного 0x…0101 — второй пример (0x…0126/0x…0127).
+    /// Для каждого лога сверяется и `load_game`: доска, камни, пул и `go_fresh`
+    /// обязаны совпасть с исходной партией.
+    #[test]
+    fn random_traps_games_replay_cleanly() {
+        let dir = std::env::temp_dir().join(format!(
+            "shatmat_replay66_traps_{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("каталог для логов регрессии");
+        let seeds: Vec<u64> = (0..14u64)
+            .chain(0xABCD_0000_0001_0121..=0xABCD_0000_0001_0130)
+            .collect();
+        let mut failures = Vec::new();
+        let mut covered = 0usize;
+        for seed in seeds {
+            let g = random_game(crate::game::Nature::Hybrid, seed, true);
+            // Партия должна содержать тихий ход, кончившийся гибелью на мине,
+            // — иначе регрессия #66 (разбор «x») этим сидом не проверяется.
+            if g.history.iter().any(|m| {
+                m.from != m.to && matches!(m.captured, Some((s, _)) if s == m.side)
+            }) {
+                covered += 1;
+            }
+            let text = crate::logging::format_game_log(
+                &g,
+                "2026-12-18 12:00:00",
+                "2026-12-18 12:05:00",
+                "вдвоём",
+                &result_text(&g),
+                seed,
+            );
+            let path = dir.join(format!("hybrid_traps_{seed:016X}.txt"));
+            std::fs::write(&path, &text).expect("лог регрессии");
+            match check(&path) {
+                Ok(Outcome::Ok) => {}
+                Ok(Outcome::Skip(why)) => failures.push(format!("{seed:016X}: пропуск — {why}")),
+                Ok(Outcome::PhaseShift(why)) => {
+                    failures.push(format!("{seed:016X}: сдвиг фазы — {why}"))
+                }
+                Err(e) => failures.push(format!("{seed:016X}: {e}")),
+            }
+            // Просмотр (`load_game`) тоже обязан восстановить доску и состояние
+            // ловушек: камни, пул и «недвинутые» фигуры выводятся из ходов.
+            // Флаги дамки/короля здесь не сверяем — их разбор в raw_apply
+            // исторически упрощён (массовая коронация при смене фаз).
+            let viewed = load_game(&path).expect("лог открывается в просмотре");
+            for r in 0..8 {
+                for f in 0..8 {
+                    assert!(
+                        g.board[r][f].is_some() == viewed.board[r][f].is_some(),
+                        "{seed:016X}: load_game разошёлся на {}",
+                        name((f, r))
+                    );
+                }
+            }
+            assert_eq!(viewed.go_stones, g.go_stones, "{seed:016X}: камни в load_game");
+            assert_eq!(viewed.go_pool, g.go_pool, "{seed:016X}: пул камней в load_game");
+            assert_eq!(viewed.go_fresh, g.go_fresh, "{seed:016X}: свежесть в load_game");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            covered > 0,
+            "в выборке нет гибели на мине — регрессия #66 не покрыта"
+        );
+        assert!(
+            failures.is_empty(),
+            "логи с «Ловушками» не воспроизвелись: {failures:#?}"
+        );
     }
 
 }

@@ -2161,3 +2161,12 @@ msgstr "görünür"
 
 msgid "скрыты"
 msgstr "gizli"
+
+msgid "Тип ловушки: мина (для всех)"
+msgstr "Tuzak türü: mayın (herkes için)"
+
+msgid "Тип ловушки: антидамка"
+msgstr "Tuzak türü: anti-dama"
+
+msgid "Тип ловушки: задержание"
+msgstr "Tuzak türü: alıkoyma"

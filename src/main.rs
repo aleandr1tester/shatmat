@@ -180,6 +180,71 @@ fn install_crash_hook() {
     }));
 }
 
+/// Тёмная шапка окна: цвет фона — как у шахматного фона (тёмно-лиловый
+/// коричнево-чёрный), а не системный голубой. Windows 11 умеет
+/// `DWMWA_CAPTION_COLOR` (35) и `DWMWA_TEXT_COLOR` (36); на Windows 10
+/// атрибут не поддерживается — просто остаётся системная шапка.
+/// Возвращает true, когда окно найдено и атрибуты применены.
+#[cfg(windows)]
+fn style_window_caption() -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn FindWindowW(class: *const u16, title: *const u16) -> *mut core::ffi::c_void;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn LoadLibraryW(name: *const u16) -> *mut core::ffi::c_void;
+        fn GetProcAddress(module: *mut core::ffi::c_void, name: *const u8) -> *mut core::ffi::c_void;
+    }
+    type DwmSetWindowAttributeFn = unsafe extern "system" fn(
+        hwnd: *mut core::ffi::c_void,
+        attr: u32,
+        value: *const core::ffi::c_void,
+        size: u32,
+    ) -> i32;
+    let title: Vec<u16> = "ShatMat — фигуры меняют природу"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        let hwnd = FindWindowW(std::ptr::null(), title.as_ptr());
+        if hwnd.is_null() {
+            return false;
+        }
+        // dwmapi.dll грузим сами: в mingw-тулчейне нет импорт-библиотеки -ldwmapi.
+        let lib: Vec<u16> = "dwmapi.dll"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        let module = LoadLibraryW(lib.as_ptr());
+        if module.is_null() {
+            return false;
+        }
+        let proc = GetProcAddress(module, b"DwmSetWindowAttribute\0".as_ptr());
+        if proc.is_null() {
+            return false;
+        }
+        let set_attr: DwmSetWindowAttributeFn = std::mem::transmute(proc);
+        // COLORREF — 0x00BBGGRR. Тёмно-лиловая шапка в тон шахматного фона
+        // (bg_top 13,13,22 → bg_bottom 30,19,31): берём середину — (30,22,30).
+        let caption: u32 = 0x001E161E;
+        let border: u32 = 0x00221C24;
+        // Светлый текст, как pal.text (240,231,217) = 0x00D9E7F0.
+        let text: u32 = 0x00D9E7F0;
+        let dark: i32 = 1;
+        let _ = set_attr(hwnd, 20, &dark as *const i32 as *const _, 4);
+        let _ = set_attr(hwnd, 34, &border as *const u32 as *const _, 4);
+        let _ = set_attr(hwnd, 35, &caption as *const u32 as *const _, 4);
+        let _ = set_attr(hwnd, 36, &text as *const u32 as *const _, 4);
+        true
+    }
+}
+
+#[cfg(not(windows))]
+fn style_window_caption() -> bool {
+    true
+}
+
 /// Точка входа: разбор аргументов, диагностика и запуск окна либо режима
 /// без интерфейса.
 ///
@@ -13474,6 +13539,16 @@ impl eframe::App for App {
     /// В просмотре и подсказках `request_repaint` вызывается всегда: там
     /// идут анимации, и ждать ввода бессмысленно.
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Тёмная шапка окна — в цвет шахматного фона. Один раз, когда окно
+        // уже создано (до этого FindWindowW его не найдёт).
+        #[cfg(windows)]
+        {
+            static CAPTION_DONE: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            if !CAPTION_DONE.load(std::sync::atomic::Ordering::Relaxed) && style_window_caption() {
+                CAPTION_DONE.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
         audit_begin_frame();
         audit_set_paused(
             self.settings

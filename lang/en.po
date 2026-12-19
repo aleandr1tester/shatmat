@@ -1945,42 +1945,6 @@ msgstr "In twilight a side with no moves simply passes the turn; if both are stu
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "In chess, having no move is stalemate (a draw), not a loss."
 
-msgid "КАМНИ"
-msgstr "STONES"
-
-msgid "белые: {held} в руке · получено {earned} · потрачено {spent}"
-msgstr "white: {held} in hand · earned {earned} · spent {spent}"
-
-msgid "чёрные: {held} в руке · получено {earned} · потрачено {spent}"
-msgstr "black: {held} in hand · earned {earned} · spent {spent}"
-
-msgid "камень"
-msgstr "stone"
-
-msgid "Камень"
-msgstr "Stone"
-
-msgid "Ловушки вкл"
-msgstr "Traps on"
-
-msgid "Ловушки выкл"
-msgstr "Traps off"
-
-msgid "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают."
-msgstr "Traps: only an ordinary capture gives stones — to the owner of the captured piece: a pawn or a man — 1, a strong piece (knight, bishop, rook, queen, checker king) — 2. The king and a piece taken by a mine give no stones."
-
-msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и только если к точке есть открытый проход от своего края доски (не за стеной фигур соперника)."
-msgstr "A stone is placed in the checkers phase instead of a move — on a free intersection with at most one piece around it, and only if the point can be reached by an open passage from your own edge of the board (not behind a wall of enemy pieces)."
-
-msgid "Стена фигур: сплошной ряд фигур соперника отрезает тыл — за стеной камень не поставить, пока в стене нет щели (пустой клетки). Пример: чёрные пешки стоят на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые могут поставить камень на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
-msgstr "Wall of pieces: a solid row of enemy pieces cuts off the rear — you cannot place a stone behind the wall while there is no gap (empty square) in it. Example: Black's pawns stand on a7–c7 and e7–h7, and d7 is empty (the pawn left d7–d5) — this is a wall with the gap d7: White may place a stone on d7 and e7, and through the gap on d8 and e8. Behind the pawns b7/c7 where there is no gap (b8, c8) it is not allowed; if the pawns stood solidly on a7–h7, d8 and e8 would be forbidden too."
-
-msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
-msgstr "Two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; the king is immune to traps."
-
-msgid "Ловушки: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
-msgstr "Traps: captured pawns and men give 1 stone, strong pieces give 2. A stone is placed in the checkers phase instead of a move (when no capture is forced) — on a free intersection with at most one piece around it and not on the opponent's starting field; two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; the king is immune to traps."
-
 msgid "Фазу заканчивает начинающий: да"
 msgstr "Phase ends with its starter: on"
 msgid "Фазу заканчивает начинающий: нет"
@@ -1993,51 +1957,6 @@ msgid "«Фазу заканчивает начинающий»: фаза по �
 msgstr "“The starter ends the phase”: a by-moves phase lasts 2N−1 plies — the starter makes N moves, the other N−1 (6/4: chess — White 6, Black 5; checkers — Black 4, White 3)."
 msgid " · фазу заканчивает начинающий"
 msgstr " · the starter ends the phase"
-
-msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями. Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
-msgstr "Traps: only an ordinary capture gives stones — a pawn or a man gives 1 stone, strong pieces give 2; the king and a piece taken by a mine give no stones. A stone is placed in the checkers phase instead of a move (when no capture is forced) — on a free intersection with at most one piece around it and only if an open passage from your own edge of the board leads to it (no placing behind a wall of enemy pieces without a gap); two of your stones on a cell's diagonal catch an enemy piece that has left its starting square together with the stones; what exactly a mine does to a caught piece is set by the “Mine” chip."
-
-msgid "Мина: для всех"
-msgstr "Mine: for all"
-
-msgid "Мина: антидамка"
-msgstr "Mine: anti-damka"
-
-msgid "Мина: задержание"
-msgstr "Mine: detention"
-
-msgid "Мина «для всех»: всякая фигура, кроме короля, попавшая под мину, гибнет вместе с камнями; зона после срабатывания деактивируется."
-msgstr "“For all” mine: any piece except the king that is caught by a mine dies together with the stones; the zone deactivates after firing."
-
-msgid "Мина «антидамка»: простая шашка гибнет, дамка становится простой шашкой, король теряет дамку и ходит как обычная шашка; зона после срабатывания деактивируется."
-msgstr "“Anti-damka” mine: a simple man dies, a damka becomes a simple man, the king loses its damka and moves like an ordinary man; the zone deactivates after firing."
-
-msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки. Своя фигура на мине защищена: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
-msgstr "“Detention” mine: the stones stay, and the enemy piece freezes on the mined cell until the phase flips (checkers → chess); it catches anyone who steps onto the zone while checkers last. Your own piece on a mine is protected: an enemy that captures it is itself detained on the landing square and cannot continue its capture series."
-
-msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника: простая шашка гибнет, дамка становится простой шашкой, а король теряет дамку и ходит как обычная шашка."
-msgstr "Two of your stones on a cell's diagonal catch an enemy piece that has left its starting square: a simple man dies, a damka becomes a simple man, and the king loses its damka and moves like an ordinary man."
-
-msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
-msgstr "Two of your stones on a cell's diagonal are a detention trap: an enemy piece freezes on the mined cell until the phase flips (checkers → chess), while the stones stay and catch anyone who steps onto the zone. Your own piece on a mine is protected from capture: the enemy that takes it is detained on the landing square and cannot continue the series."
-
-msgid "Ловушки: стена фигур"
-msgstr "Traps: the wall of pieces"
-
-msgid "Стена фигур — сплошной ряд фигур соперника. Пока в стене нет щели (пустой клетки), за неё камня не поставить: туда нет открытого прохода. Щель открывает проход — камень можно поставить в самой щели и сразу за ней. Пример: чёрные пешки на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые ставят на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
-msgstr "The wall of pieces is a solid row of enemy pieces. While the wall has no gap (empty square), you cannot place a stone behind it: there is no open passage there. A gap opens a passage — a stone may be placed in the gap itself and right behind it. Example: Black's pawns on a7–c7 and e7–h7, and d7 is empty (the pawn left d7–d5) — this is a wall with the gap d7: White places on d7 and e7, and through the gap on d8 and e8. Behind the pawns b7/c7 where there is no gap (b8, c8) it is not allowed; if the pawns stood solidly on a7–h7, d8 and e8 would also be forbidden."
-
-msgid "Сплошная стена"
-msgstr "Solid wall"
-
-msgid "Пешки a7–h7 стоят сплошной стеной. Щели нет — d8 и e8 (крестики) за стеной закрыты: открытого прохода туда нет."
-msgstr "Pawns a7–h7 stand as a solid wall. There is no gap — d8 and e8 (crosses) are locked behind the wall: there is no open passage there."
-
-msgid "Щель d7"
-msgstr "Gap d7"
-
-msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
-msgstr "Pawn d7 has left (d7–d5) — there is a gap in the wall. Now d7 and e7 in the gap, and d8, e8 right behind it, are available (green dots)."
 
 msgid "ВЫ ИГРАЕТЕ"
 msgstr "YOU PLAY"
@@ -2140,39 +2059,6 @@ msgstr "Nature: {mode}"
 
 msgid "Код правил партии: {code} · зерно: {seed}\n"
 msgstr "Rules code of the game: {code} · seed: {seed}\n"
-
-msgid "Ловушки: {v}\n"
-msgstr "Traps: {v}\n"
-
-msgid "Поймано минами: белые {w}, чёрные {b}; камней истрачено: {sw}/{sb}\n"
-msgstr "Caught by mines: white {w}, black {b}; stones spent: {sw}/{sb}\n"
-
-msgid "— ловушки: мины сработали, снято фигур: {n}"
-msgstr "— traps: mines fired, pieces removed: {n}"
-
-msgid "— ловушки: мины сработали: снято {n}, разжаловано {d}, задержано {h}"
-msgstr "— traps: mines fired: removed {n}, demoted {d}, detained {h}"
-
-msgid "Ловушки соперника: {v}"
-msgstr "Opponent's traps: {v}"
-
-msgid "Ловушки соперника: {v}\n"
-msgstr "Opponent's traps: {v}\n"
-
-msgid "видны"
-msgstr "visible"
-
-msgid "скрыты"
-msgstr "hidden"
-
-msgid "Тип ловушки: мина (для всех)"
-msgstr "Trap type: mine (for all)"
-
-msgid "Тип ловушки: антидамка"
-msgstr "Trap type: anti-damka"
-
-msgid "Тип ловушки: задержание"
-msgstr "Trap type: detention"
 
 msgid "При переходе в шахматы выбор фигуры (если он включён) предлагается только одной пешке — стороны, чей ход; остальные, в том числе дамка, только что прошедшая цепочкой взятий, сразу становятся ферзями."
 msgstr "When the nature shifts to chess, promotion choice (if enabled) is offered to a single pawn only — of the side to move; the rest, including a checker king that has just come through a capture chain, become queens at once."

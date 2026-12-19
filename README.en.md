@@ -246,12 +246,15 @@ in slow motion.
 
 ## What's new
 
-- **0.26.3** — "Traps" removed from the game (measurements: they do not add
-  tactics, they only stretch the game — docs/BALANCE.md, P0.11–P0.12); sidebar
-  buttons are 28 px, as in the settings.
-- **0.25.1** — "Traps" (prototype): stones for captured pieces, mines of two
-  stones, the "Mine" cycler, the wall of figures; auto-switch — minimum 20
-  seconds.
+- **0.26.3** — one review screen for the game and the log: the review opens
+  by itself after the game ends; sidebar buttons are 28 px, as in the settings;
+  a dark window title bar; a clarification of the promotion-choice rule; the
+  demo no longer gets stuck in twilight.
+- **0.25.1** — "the AI does not stall": a time budget for the search, quiet
+  capture search and iterative deepening; the move clock runs during the
+  computer's turn too; "extermination of pieces" ends the game; "New game"
+  keeps move-based phase lengths; the "Touched — move" chip is gone;
+  auto-switch — minimum 20 seconds.
 - **0.25.0** — the "Pawn-damka → queen" chip, the damka keeps its crown, the
   rules code is always 9 characters.
 - **0.24.5** — full UI translation into five languages.

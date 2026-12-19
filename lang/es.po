@@ -1945,42 +1945,6 @@ msgstr "En el crepúsculo, sin jugadas, el turno pasa; si ambos están atascados
 msgid "В шахматах нечем ходить — пат (ничья), а не поражение."
 msgstr "En ajedrez, quedarse sin jugadas es ahogado (tablas), no derrota."
 
-msgid "КАМНИ"
-msgstr "PIEDRAS"
-
-msgid "белые: {held} в руке · получено {earned} · потрачено {spent}"
-msgstr "blancas: {held} en mano · obtenidas {earned} · gastadas {spent}"
-
-msgid "чёрные: {held} в руке · получено {earned} · потрачено {spent}"
-msgstr "negras: {held} en mano · obtenidas {earned} · gastadas {spent}"
-
-msgid "камень"
-msgstr "piedra"
-
-msgid "Камень"
-msgstr "Piedra"
-
-msgid "Ловушки вкл"
-msgstr "Trampas sí"
-
-msgid "Ловушки выкл"
-msgstr "Trampas no"
-
-msgid "Ловушки: камни даёт только обычное взятие — владельцу срубленной фигуры: пешка или шашка — 1, сильная фигура (конь, слон, ладья, ферзь, дамка) — 2. Король и фигура, снятая миной, камней не дают."
-msgstr "Trampas: solo la captura normal da piedras — al dueño de la pieza capturada: peón o ficha — 1, pieza fuerte (caballo, alfil, torre, reina, dama) — 2. El rey y la pieza atrapada por una mina no dan piedras."
-
-msgid "Камень ставится в шашечной фазе вместо хода — на свободное пересечение, где вокруг не больше одной фигуры, и только если к точке есть открытый проход от своего края доски (не за стеной фигур соперника)."
-msgstr "Una piedra se coloca en la fase de damas en lugar de un movimiento — en una intersección libre con como máximo una pieza alrededor y solo si hay un paso abierto hasta el punto desde tu borde del tablero (no detrás de un muro de piezas enemigas)."
-
-msgid "Стена фигур: сплошной ряд фигур соперника отрезает тыл — за стеной камень не поставить, пока в стене нет щели (пустой клетки). Пример: чёрные пешки стоят на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые могут поставить камень на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
-msgstr "Muro de piezas: una fila continua de piezas enemigas corta la retaguardia — no se puede colocar una piedra detrás del muro mientras no haya una brecha (casilla vacía). Ejemplo: los peones negros están en a7–c7 y e7–h7, y d7 está vacío (el peón se fue d7–d5) — es un muro con la brecha d7: las blancas pueden poner piedra en d7 y e7, y a través de la brecha en d8 y e8. Detrás de los peones b7/c7, donde no hay brecha (b8, c8), no se puede; si los peones estuvieran sin huecos en a7–h7, tampoco valdrían d8, e8."
-
-msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями; король вне ловушек."
-msgstr "Dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; el rey está fuera de las trampas."
-
-msgid "Ловушки: срубленные пешки и шашки дают 1 камень, сильные фигуры — 2. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и не на стартовом поле противника; два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями, король вне ловушек."
-msgstr "Trampas: peones y fichas capturados dan 1 piedra, las piezas fuertes 2. En la fase de damas se coloca una piedra en lugar de mover (si no hay captura obligatoria) — en un cruce libre con como mucho una pieza alrededor y no en el campo inicial del rival; dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; el rey está fuera de las trampas."
-
 msgid "Фазу заканчивает начинающий: да"
 msgstr "La fase termina con quien la empieza: sí"
 msgid "Фазу заканчивает начинающий: нет"
@@ -1993,51 +1957,6 @@ msgid "«Фазу заканчивает начинающий»: фаза по �
 msgstr "«La fase la termina quien la empieza»: una fase por jugadas dura 2N−1 medias jugadas — quien empieza hace N jugadas, el otro N−1 (6/4: ajedrez — blancas 6, negras 5; damas — negras 4, blancas 3)."
 msgid " · фазу заканчивает начинающий"
 msgstr " · la fase la termina quien la empieza"
-
-msgid "Ловушки: камни даёт только обычное взятие — пешка и шашка дают 1 камень, сильные фигуры — 2; король и фигура, снятая миной, камней не дают. Камень ставится в шашечной фазе вместо хода (если бой не обязателен) — на свободное пересечение, где вокруг не больше одной фигуры, и только если к нему есть открытый проход от своего края доски (за стеной фигур соперника без щели ставить нельзя); два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника вместе с камнями. Что именно мина делает с попавшейся фигурой — по чипу «Мина»."
-msgstr "Trampas: solo la captura normal da piedras — peones y fichas capturados dan 1 piedra, las piezas fuertes 2; el rey y la pieza atrapada por una mina no dan piedras. En la fase de damas se coloca una piedra en lugar de mover (si no hay captura obligatoria) — en un cruce libre con como mucho una pieza alrededor y solo si desde tu borde del tablero hay un paso abierto hasta él (no detrás de un muro de piezas enemigas sin brecha); dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial junto con las piedras; qué hace exactamente una mina con la pieza atrapada lo decide el chip «Mina»."
-
-msgid "Мина: для всех"
-msgstr "Mina: para todos"
-
-msgid "Мина: антидамка"
-msgstr "Mina: antidama"
-
-msgid "Мина: задержание"
-msgstr "Mina: retención"
-
-msgid "Мина «для всех»: всякая фигура, кроме короля, попавшая под мину, гибнет вместе с камнями; зона после срабатывания деактивируется."
-msgstr "Mina «para todos»: toda pieza salvo el rey que caiga en una mina muere junto con las piedras; la zona se desactiva tras dispararse."
-
-msgid "Мина «антидамка»: простая шашка гибнет, дамка становится простой шашкой, король теряет дамку и ходит как обычная шашка; зона после срабатывания деактивируется."
-msgstr "Mina «antidama»: el peón simple muere, la dama se convierte en peón simple, el rey pierde la dama y se mueve como un peón normal; la zona se desactiva tras dispararse."
-
-msgid "Мина «задержание»: камни остаются, а вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы); ловит всякого, кто попадёт на зону, пока идут шашки. Своя фигура на мине защищена: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
-msgstr "Mina «retención»: las piedras permanecen y la pieza enemiga queda paralizada en la casilla minada hasta el cambio de fase (damas → ajedrez); atrapa a quien entre en la zona mientras duren las damas. La propia pieza en una mina está protegida: el enemigo que la captura queda retenido en la casilla de aterrizaje y no continúa la serie de capturas."
-
-msgid "Два своих камня на диагонали клетки ловят вышедшую со старта фигуру противника: простая шашка гибнет, дамка становится простой шашкой, а король теряет дамку и ходит как обычная шашка."
-msgstr "Dos piedras propias en la diagonal de una casilla atrapan una pieza enemiga que haya salido de su casilla inicial: el peón simple muere, la dama se convierte en peón simple y el rey pierde la dama y se mueve como un peón normal."
-
-msgid "Два своих камня на диагонали клетки — ловушка-задержание: вражеская фигура замирает на заминированной клетке до смены фаз (шашки → шахматы), а камни остаются и ловят всякого, кто попадёт на зону. Своя фигура на мине защищена от сруба: враг, срубивший её, сам задерживается на клетке приземления и не продолжает серию."
-msgstr "Dos piedras propias en la diagonal de una casilla son una trampa de retención: la pieza enemiga queda paralizada en la casilla minada hasta el cambio de fase (damas → ajedrez), mientras las piedras permanecen y atrapan a quien entre en la zona. La propia pieza en una mina está protegida de la captura: el enemigo que la captura queda retenido en la casilla de aterrizaje y no continúa la serie."
-
-msgid "Ловушки: стена фигур"
-msgstr "Trampas: el muro de piezas"
-
-msgid "Стена фигур — сплошной ряд фигур соперника. Пока в стене нет щели (пустой клетки), за неё камня не поставить: туда нет открытого прохода. Щель открывает проход — камень можно поставить в самой щели и сразу за ней. Пример: чёрные пешки на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые ставят на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8."
-msgstr "El muro de piezas es una fila continua de piezas enemigas. Mientras el muro no tenga brecha (casilla vacía), no se puede colocar una piedra detrás: no hay paso abierto hasta allí. La brecha abre el paso: se puede poner una piedra en la propia brecha y justo detrás. Ejemplo: los peones negros en a7–c7 y e7–h7, con d7 vacío (el peón se fue d7–d5) — es un muro con la brecha d7: las blancas colocan en d7 y e7, y a través de la brecha en d8 y e8. Detrás de los peones b7/c7 sin brecha (b8, c8) no se puede; si los peones estuvieran sin huecos en a7–h7, tampoco valdrían d8, e8."
-
-msgid "Сплошная стена"
-msgstr "Muro sólido"
-
-msgid "Пешки a7–h7 стоят сплошной стеной. Щели нет — d8 и e8 (крестики) за стеной закрыты: открытого прохода туда нет."
-msgstr "Los peones a7–h7 forman un muro sólido. No hay brecha: d8 y e8 (aspas) están cerradas tras el muro, no hay paso abierto hasta allí."
-
-msgid "Щель d7"
-msgstr "Brecha d7"
-
-msgid "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки)."
-msgstr "El peón d7 se ha ido (d7–d5): hay una brecha en el muro. Ahora están disponibles d7 y e7 en la brecha y d8, e8 justo detrás (puntos verdes)."
 
 msgid "ВЫ ИГРАЕТЕ"
 msgstr "USTED JUEGA"
@@ -2140,39 +2059,6 @@ msgstr "Naturaleza: {mode}"
 
 msgid "Код правил партии: {code} · зерно: {seed}\n"
 msgstr "Código de reglas de la partida: {code} · semilla: {seed}\n"
-
-msgid "Ловушки: {v}\n"
-msgstr "Trampas: {v}\n"
-
-msgid "Поймано минами: белые {w}, чёрные {b}; камней истрачено: {sw}/{sb}\n"
-msgstr "Atrapadas por minas: blancas {w}, negras {b}; piedras gastadas: {sw}/{sb}\n"
-
-msgid "— ловушки: мины сработали, снято фигур: {n}"
-msgstr "— trampas: minas activadas, piezas retiradas: {n}"
-
-msgid "— ловушки: мины сработали: снято {n}, разжаловано {d}, задержано {h}"
-msgstr "— trampas: minas activadas: retiradas {n}, degradadas {d}, retenidas {h}"
-
-msgid "Ловушки соперника: {v}"
-msgstr "Trampas del rival: {v}"
-
-msgid "Ловушки соперника: {v}\n"
-msgstr "Trampas del rival: {v}\n"
-
-msgid "видны"
-msgstr "visibles"
-
-msgid "скрыты"
-msgstr "ocultas"
-
-msgid "Тип ловушки: мина (для всех)"
-msgstr "Tipo de trampa: mina (para todos)"
-
-msgid "Тип ловушки: антидамка"
-msgstr "Tipo de trampa: antidama"
-
-msgid "Тип ловушки: задержание"
-msgstr "Tipo de trampa: retención"
 
 msgid "При переходе в шахматы выбор фигуры (если он включён) предлагается только одной пешке — стороны, чей ход; остальные, в том числе дамка, только что прошедшая цепочкой взятий, сразу становятся ферзями."
 msgstr "Al cambiar la naturaleza al ajedrez, la elección de pieza (si está activada) se ofrece solo a un peón — el del bando al que le toca mover; los demás, incluida la dama que acaba de pasar una cadena de capturas, pasan a ser reinas de inmediato."

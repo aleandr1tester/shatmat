@@ -2173,3 +2173,6 @@ msgstr "Tipo de trampa: antidama"
 
 msgid "Тип ловушки: задержание"
 msgstr "Tipo de trampa: retención"
+
+msgid "Выбор фигуры при превращении — только у пешки ходящей стороны; пешка, ставшая дамкой в цепочке взятий, при переходе в шахматы сразу становится ферзём."
+msgstr "La elección de pieza al coronar solo se ofrece para un peón del bando al que le toca mover; un peón que se convirtió en dama en una cadena de capturas pasa a ser reina de inmediato al cambiar la naturaleza al ajedrez."

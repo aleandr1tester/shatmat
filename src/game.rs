@@ -7414,6 +7414,64 @@ mod tests {
         );
     }
 
+    /// «Пешка → выбор фигуры» включён, но в шашках обязательный бой: пешка,
+    /// прошедшая длинной цепочкой взятий до последнего ряда, становится
+    /// дамкой сама (выбора в бою нет), а при переходе в шахматы — сразу
+    /// ферзём, без диалога: выбор спрашивается только у пешки ходящей
+    /// стороны, а после цепочки ход уже у соперника.
+    #[test]
+    fn chain_crowning_auto_queens_despite_promotion_choice() {
+        let mut g = test_game();
+        g.nature = Nature::Hybrid;
+        g.promotion_choice = true;
+        g.mandatory_capture = true;
+        g.damka_pawn_queen = true;
+        g.starter_ends = true;
+        g.twilight_by_moves = true;
+        g.set_phase_len(Phase::Chess, 6);
+        g.set_phase_len(Phase::Checkers, 1);
+        g.board = [[None; 8]; 8];
+        g.phase = Phase::Checkers;
+        g.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+        g.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
+        g.board[5][1] = Some(Piece::new(Side::White, Kind::Pawn)); // b6
+        g.board[6][2] = Some(Piece::new(Side::Black, Kind::Pawn)); // c7
+        g.board[5][5] = Some(Piece::new(Side::Black, Kind::Pawn)); // f6
+        g.turn = Side::White;
+
+        // Первое взятие цепочки: b6 x d8 — пешка доходит до последнего ряда
+        // и сразу становится дамкой (диалога «выбор фигуры» в шашках нет).
+        g.apply(Move { from: (1, 5), to: (3, 7), captured: Some((2, 6)) });
+        let p = g.piece_at((3, 7)).unwrap();
+        assert!(p.crowned, "шашка стала дамкой на последнем ряду");
+        assert!(g.pending_promotion.is_none(), "в бою выбор не спрашивают");
+        assert_eq!(g.chain, Some((3, 7)), "серия продолжается");
+
+        // Второе взятие — дамка заканчивает цепочку: d8 x g5 (через f6).
+        let mv = g
+            .legal
+            .iter()
+            .copied()
+            .find(|m| m.to == (6, 4) && m.captured == Some((5, 5)))
+            .expect("дальнее взятие f6 в серии");
+        g.apply(mv);
+        assert_eq!(g.chain, None, "цепочка закончена");
+        assert_eq!(g.turn, Side::Black, "ход перешёл сопернику");
+        assert!(g.move_twilight_pending, "фаза по ходам закончилась (1 ход)");
+        g.settle_twilight();
+        assert_eq!(g.phase, Phase::Chess, "перешли в шахматы");
+        assert_eq!(
+            g.piece_at((6, 4)).map(|p| p.kind),
+            Some(Kind::Queen),
+            "дамка после цепочки — сразу ферзь"
+        );
+        assert!(
+            g.pending_promotion.is_none(),
+            "без диалога: ход уже у соперника, выбор не спрашивают"
+        );
+        assert_eq!(g.turn, Side::Black);
+    }
+
     #[test]
     fn flip_to_checkers_crowns_all_last_rank_pieces() {
         let mut g = test_game();

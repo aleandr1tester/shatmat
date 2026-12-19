@@ -2173,3 +2173,6 @@ msgstr "Type de piège : anti-dame"
 
 msgid "Тип ловушки: задержание"
 msgstr "Type de piège : rétention"
+
+msgid "Выбор фигуры при превращении — только у пешки ходящей стороны; пешка, ставшая дамкой в цепочке взятий, при переходе в шахматы сразу становится ферзём."
+msgstr "Le choix de la pièce lors de la promotion n'est proposé que pour un pion du camp qui a le trait ; un pion devenu dame dans une chaîne de prises devient immédiatement reine au passage aux échecs."

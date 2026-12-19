@@ -2173,3 +2173,6 @@ msgstr "Trap type: anti-damka"
 
 msgid "Тип ловушки: задержание"
 msgstr "Trap type: detention"
+
+msgid "Выбор фигуры при превращении — только у пешки ходящей стороны; пешка, ставшая дамкой в цепочке взятий, при переходе в шахматы сразу становится ферзём."
+msgstr "Promotion choice is offered only for a pawn of the side to move; a pawn that became a checker king in a capture chain becomes a queen at once when the nature shifts to chess."

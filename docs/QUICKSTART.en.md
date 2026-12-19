@@ -82,7 +82,6 @@ The **"Settings"** button:
 - **phase switch** — by moves or by time, phase lengths; "Phase ends with its
   starter" (on by default);
 - **rules** — mandatory capture, damkas, "King escapes from capture" and others;
-- **traps** — prototype: stones and two-stone traps (modes: "for all" — like a mine, "anti-damka", "detention" — a web), the wall of figures (off by default);
 - **look and feel** — sounds, music, font, move smoothness.
 
 The opponent is switched by a chip in the panel: **"Two players"** (hot-seat) or
@@ -111,5 +110,4 @@ presses "Wait for opponent", the other enters the invitation code.
 
 - [README.en.md](../README.en.md) — the game, modes, settings, answers.
 - [TECHNICAL.md](TECHNICAL.md) — how to build and how it works (for developers).
-- [TRAPS.md](TRAPS.md) — the full trap rules.
 - [CHANGELOG.md](CHANGELOG.md) — what changed in the versions.

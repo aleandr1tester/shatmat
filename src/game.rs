@@ -762,6 +762,7 @@ impl Game {
         hide_switch_hint: false,
             // «Ловушки»: расширение выключено по умолчанию.
             go_traps: false,
+            // «Ловушки» убраны из игры в 0.26.3; поле — спящий код (история).
             traps_hidden: false,
             go_unseen: [false; 2],
             mine_mode: MineMode::All,

@@ -1639,75 +1639,6 @@ const RULE_DEMOS: &[RuleDemo] = &[
         action: RuleAction::None,
         variants: &[],
     },
-    RuleDemo {
-        title: "Ловушки: стена фигур",
-        section: 1,
-        text: "Стена фигур — сплошной ряд фигур соперника. Пока в стене нет щели (пустой клетки), за неё камня не поставить: туда нет открытого прохода. Щель открывает проход — камень можно поставить в самой щели и сразу за ней. Пример: чёрные пешки на a7–c7 и e7–h7, а d7 пусто (ушла d7–d5) — это стена с щелью d7: белые ставят на d7 и e7, а через щель — на d8 и e8. За пешками b7/c7 без щели (b8, c8) — нельзя; если бы пешки стояли сплошь a7–h7, нельзя было бы и d8, e8.",
-        pieces: &[
-            ((0, 6), Side::Black, Kind::Pawn, false, true),
-            ((1, 6), Side::Black, Kind::Pawn, false, true),
-            ((2, 6), Side::Black, Kind::Pawn, false, true),
-            ((4, 6), Side::Black, Kind::Pawn, false, true),
-            ((5, 6), Side::Black, Kind::Pawn, false, true),
-            ((6, 6), Side::Black, Kind::Pawn, false, true),
-            ((7, 6), Side::Black, Kind::Pawn, false, true),
-        ],
-        sources: &[],
-        targets: &[],
-        victims: &[],
-        forced: &[],
-        promote: false,
-        allow_dots: &[(3, 6), (4, 6), (3, 7), (4, 7)],
-        deny_dots: &[],
-        action: RuleAction::None,
-        variants: &[
-            RuleVariant {
-                label: "Сплошная стена",
-                text: "Пешки a7–h7 стоят сплошной стеной. Щели нет — d8 и e8 (крестики) за стеной закрыты: открытого прохода туда нет.",
-                pieces: &[
-                    ((0, 6), Side::Black, Kind::Pawn, false, true),
-                    ((1, 6), Side::Black, Kind::Pawn, false, true),
-                    ((2, 6), Side::Black, Kind::Pawn, false, true),
-                    ((3, 6), Side::Black, Kind::Pawn, false, true),
-                    ((4, 6), Side::Black, Kind::Pawn, false, true),
-                    ((5, 6), Side::Black, Kind::Pawn, false, true),
-                    ((6, 6), Side::Black, Kind::Pawn, false, true),
-                    ((7, 6), Side::Black, Kind::Pawn, false, true),
-                ],
-                sources: &[],
-                targets: &[],
-                victims: &[],
-                forced: &[],
-                blocked: &[],
-                promote: false,
-                allow_dots: &[],
-                deny_dots: &[(3, 7), (4, 7)],
-                action: RuleAction::None,
-            },
-            RuleVariant {
-                label: "Щель d7",
-                text: "Пешка d7 ушла (d7–d5) — в стене щель. Теперь доступны d7 и e7 в щели и d8, e8 сразу за ней (зелёные точки).",
-                pieces: &[
-                    ((0, 6), Side::Black, Kind::Pawn, false, true),
-                    ((1, 6), Side::Black, Kind::Pawn, false, true),
-                    ((2, 6), Side::Black, Kind::Pawn, false, true),
-                    ((4, 6), Side::Black, Kind::Pawn, false, true),
-                    ((5, 6), Side::Black, Kind::Pawn, false, true),
-                    ((6, 6), Side::Black, Kind::Pawn, false, true),
-                    ((7, 6), Side::Black, Kind::Pawn, false, true),
-                ],
-                sources: &[],
-                targets: &[],
-                victims: &[],
-                forced: &[],
-                blocked: &[],
-                promote: false,
-                allow_dots: &[(3, 6), (4, 6), (3, 7), (4, 7)],
-                deny_dots: &[],
-                action: RuleAction::None,
-            },
-        ],
-    },
 ];
 
 
@@ -1945,7 +1876,7 @@ fn rules_job(width: f32, game: &Game) -> egui::text::LayoutJob {
             push_line(
                 &mut job,
                 &format!("• {}\n", i18n::tr_owned(line.clone())),
-                13.5,
+                12.0,
                 body,
             );
         }
@@ -1960,7 +1891,7 @@ fn rules_job(width: f32, game: &Game) -> egui::text::LayoutJob {
             push_line(
                 &mut job,
                 &format!("• {}\n", i18n::tr_owned(line.clone())),
-                13.5,
+                12.0,
                 body,
             );
         }
@@ -2011,7 +1942,7 @@ fn rules_job(width: f32, game: &Game) -> egui::text::LayoutJob {
             push_line(
                 &mut job,
                 &format!("• {}\n", i18n::tr_owned(line.to_string())),
-                13.5,
+                12.0,
                 body,
             );
         }
@@ -2830,25 +2761,6 @@ impl App {
             app.guide_kind = Kind::Pawn;
             app.guide_demo = None;
         }
-        if demo.as_deref() == Some("guide_traps") {
-            // Скриншот: гид, «Сумерки» → «Ловушки: стена фигур».
-            app.guide = true;
-            app.guide_section = 1;
-            app.guide_page = 3;
-            app.guide_kind = Kind::Pawn;
-            app.guide_demo = None;
-            app.guide_rules = false;
-        }
-        if demo.as_deref() == Some("guide_traps_gap") {
-            // Скриншот: та же страница, вариант «Щель d7».
-            app.guide = true;
-            app.guide_section = 1;
-            app.guide_page = 3;
-            app.rule_variant = 1;
-            app.guide_kind = Kind::Pawn;
-            app.guide_demo = None;
-            app.guide_rules = false;
-        }
         if demo.as_deref() == Some("guide_checkers") {
             app.guide = true;
             app.guide_section = 3;
@@ -3434,10 +3346,6 @@ impl App {
     /// «с компьютером» — сторона из чипа «Вы играете», по сети — своя сторона.
     /// В «вдвоём», лобби и разборе — None: там ловушки видны все.
     fn traps_viewer(&self) -> Option<Side> {
-        // Демо-кадр «Ловушки соперника: скрыты» смотрит как белые.
-        if self.demo_name.as_deref() == Some("traps_hidden") {
-            return Some(Side::White);
-        }
         if self.review || !self.started {
             return None;
         }
@@ -7535,7 +7443,10 @@ impl App {
 
         // соперник
         let label_w = 66.0;
-        let chip_h = 36.0;
+        // 28 px — как кнопки в настройках («Готово»): верхние чипы сайдбара
+        // («Соперник», «Сложность», «Вы играете») были на 8 px выше и
+        // выглядели тяжелее, чем кнопки в карточке настроек.
+        let chip_h = 28.0;
         let gap = 8.0;
         let chips_x = x + label_w;
         let chips_w = w - label_w;
@@ -7846,33 +7757,34 @@ impl App {
             && !over;
         let gap = 8.0;
         let half = (w - gap) * 0.5;
-        // Высота как у остальных кнопок сайдера: один ритм по всей панели.
-        let bottom_y = p.bottom() - 36.0;
+        // Высота как у кнопок в настройках («Готово» — 28 px): один ритм по
+        // всей панели и с карточкой настроек.
+        let bottom_y = p.bottom() - 28.0;
         let (play_btn, new_btn, draw_btn);
         if net_ingame {
             let third = (w - gap * 2.0) / 3.0;
-            play_btn = Rect::from_min_size(Pos2::new(x, bottom_y), Vec2::new(third, 36.0));
+            play_btn = Rect::from_min_size(Pos2::new(x, bottom_y), Vec2::new(third, 28.0));
             draw_btn = Rect::from_min_size(
                 Pos2::new(x + third + gap, bottom_y),
-                Vec2::new(third, 36.0),
+                Vec2::new(third, 28.0),
             );
             new_btn = Rect::from_min_size(
                 Pos2::new(x + (third + gap) * 2.0, bottom_y),
-                Vec2::new(third, 36.0),
+                Vec2::new(third, 28.0),
             );
         } else {
-            play_btn = Rect::from_min_size(Pos2::new(x, bottom_y), Vec2::new(half, 36.0));
+            play_btn = Rect::from_min_size(Pos2::new(x, bottom_y), Vec2::new(half, 28.0));
             new_btn = Rect::from_min_size(
                 Pos2::new(x + half + gap, bottom_y),
-                Vec2::new(half, 36.0),
+                Vec2::new(half, 28.0),
             );
             draw_btn = Rect::NOTHING;
         }
-        let row_y = bottom_y - 10.0 - 36.0;
-        let rules_btn = Rect::from_min_size(Pos2::new(x, row_y), Vec2::new(half, 36.0));
+        let row_y = bottom_y - 10.0 - 28.0;
+        let rules_btn = Rect::from_min_size(Pos2::new(x, row_y), Vec2::new(half, 28.0));
         let settings_btn = Rect::from_min_size(
             Pos2::new(x + half + gap, row_y),
-            Vec2::new(half, 36.0),
+            Vec2::new(half, 28.0),
         );
         // Карточка смены фаз: поля совпадают с общими отступами панели.
         let setup_pad = 12.0;
@@ -7996,7 +7908,7 @@ impl App {
                 // Высота с запасом на перенос строк: шрифт не сжимаем.
                 186.0
             } else {
-                38.0
+                28.0
             }
         } else {
             // В сумерках памятка правил есть всегда, независимо от того, как
@@ -8005,7 +7917,8 @@ impl App {
             if rules_open {
                 RULES_TOP + hybrid_rules_h + 8.0
             } else {
-                38.0
+                // Свёрнутая карточка — 28 px, как кнопки в настройках.
+                28.0
             }
         };
         // Кнопки есть всегда, поэтому карточка правил всегда стоит над ними —
@@ -8235,7 +8148,7 @@ impl App {
             mix(ground, Color32::WHITE, 0.08),
             Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.07)),
         );
-        let head_dy = if rules_open { 12.0 } else { 13.0 };
+        let head_dy = if rules_open { 12.0 } else { 8.0 };
         text(
             painter,
             Pos2::new(x + setup_pad, setup_top + head_dy),
@@ -8537,7 +8450,7 @@ impl App {
                     pause_label,
                     true,
                     &cur,
-                    13.5,
+                    12.0,
                     i18n::tr("Space — игра/пауза"),
                 ).clicked() {
                     if net_stalled {
@@ -8555,7 +8468,7 @@ impl App {
                     draw_label,
                     false,
                     &cur,
-                    13.5,
+                    12.0,
                     i18n::tr("Предложить ничью"),
                 ).clicked() {
                     self.net_offer_draw();
@@ -8567,7 +8480,7 @@ impl App {
                 "Сдаться",
                 false,
                 &cur,
-                13.5,
+                12.0,
                 i18n::tr("Сдаться — партия сразу заканчивается"),
             ).clicked() {
                 self.net_resign();
@@ -8579,7 +8492,7 @@ impl App {
                 pause_label,
                 true,
                 &cur,
-                13.5,
+                12.0,
                 i18n::tr("Space — игра/пауза"),
             ).clicked() {
                 if net_stalled {
@@ -8600,7 +8513,7 @@ impl App {
                 "Новая партия",
                 false,
                 &cur,
-                13.5,
+                12.0,
                 i18n::tr("R — новая партия"),
             ).clicked() {
                 self.new_game();
@@ -8866,17 +8779,12 @@ hints_done={}
         // `no_move_loss`/`hide_switch_hint` из settings.cfg терялись).
         rules.no_move_loss = flag("no_move_loss", rules.no_move_loss);
         rules.hide_switch_hint = flag("hide_switch_hint", rules.hide_switch_hint);
-        rules.go_traps = flag("go_traps", rules.go_traps);
-        rules.mine_mode = match get("mine_mode") {
-            Some("anti") => game::MineMode::AntiDamka,
-            Some("detain") => game::MineMode::Detain,
-            Some("all") => game::MineMode::All,
-            _ => rules.mine_mode,
-        };
         music::set_volume(num("music_volume", music::volume() as f32) as u32);
         rules.apply(&mut self.game);
-        // «Ловушки соперника: скрыты» — не в коде правил, читаем отдельно.
-        self.game.traps_hidden = flag("traps_hidden", self.game.traps_hidden);
+        // 0.26.3: «Ловушки» убраны из игры — старые settings.cfg с go_traps=1
+        // и код правил с битом 41 их не включают.
+        self.game.go_traps = false;
+        self.game.traps_hidden = false;
         // Демо-партия — по тем же правилам, что и игра (а не по заводским).
         // Демо-снимки стартового экрана сохраняют свою позицию: `lobby` —
         // «в разгаре» по новым правилам, `lobby_end` — конец демо-партии.
@@ -9798,61 +9706,6 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
             chip_off(painter, damka_chip, damka_label, &pal);
         }
         ry += 36.0;
-        // «Ловушки» — расширение «Сумерек» (прототип): только в сумерках,
-        // в классических режимах серое. Стоит рядом с сумеречными правилами
-        // («Пешка-дамка», «Король уходит»), а не в конце списка.
-        let go_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
-        let go_label = if self.game.go_traps {
-            i18n::tr("Ловушки вкл")
-        } else {
-            i18n::tr("Ловушки выкл")
-        };
-        if phase_ok {
-            if chip(ui, go_chip, go_label, self.game.go_traps, &check_pal) {
-                self.game.go_traps = !self.game.go_traps;
-            }
-        } else {
-            chip_off(painter, go_chip, go_label, &pal);
-        }
-        ry += 34.0;
-        // Подфункции «Ловушек» — «Тип ловушки: …» и «Ловушки соперника: …» —
-        // показываем только когда ловушки включены (и только в сумерках):
-        // при выключенных ловушках строки прячем, а не серым.
-        if phase_ok && self.game.go_traps {
-            // Циклер «Тип ловушки»: что ловушка делает с попавшейся фигурой.
-            let mine_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
-            let mine_label = match self.game.mine_mode {
-                game::MineMode::All => i18n::tr("Тип ловушки: мина (для всех)"),
-                game::MineMode::AntiDamka => i18n::tr("Тип ловушки: антидамка"),
-                game::MineMode::Detain => i18n::tr("Тип ловушки: задержание"),
-            };
-            let mine_on = self.game.mine_mode != game::MineMode::All;
-            if chip(ui, mine_chip, mine_label, mine_on, &check_pal) {
-                self.game.mine_mode = self.game.mine_mode.next();
-            }
-            ry += 34.0;
-            // «Ловушки соперника: видны / скрыты» (0.26.1): при «скрыты» каждый
-            // видит только свои ловушки (чужие зоны и угрозы не рисуются), а ИИ
-            // не видит чужих мин и не обходит их. В «вдвоём» на одном экране
-            // скрыть нечего — чип серый; в «с компьютером» и по сети работает.
-            let hid_chip = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
-            let hid_label = i18n::trf(
-                "Ловушки соперника: {v}",
-                &[(
-                    "v",
-                    i18n::tr(if self.game.traps_hidden { "скрыты" } else { "видны" }),
-                )],
-            );
-            if self.mode != Mode::Hotseat {
-                if chip(ui, hid_chip, hid_label.as_str(), self.game.traps_hidden, &check_pal) {
-                    self.game.traps_hidden = !self.game.traps_hidden;
-                }
-            } else {
-                chip_off(painter, hid_chip, hid_label.as_str(), &pal);
-            }
-            ry += 34.0;
-        }
-
         if self.game.nature == Nature::Hybrid {
             pal.accent = shared_acc;
         }
@@ -14635,76 +14488,6 @@ fn apply_demo(game: &mut Game, demo: Option<&str>) {
             game.turn = Side::White;
             game.log.push("демо: шашечная фаза".into());
         }
-        Some("traps") | Some("traps_hidden") => {
-            // «Ловушки» (демо-позиция): белая мина на c4 (контур, камни
-            // растворились) и белый камень на углу f6 (угроза коню), чёрная
-            // мина на пустой клетке e4 (контур) и чёрный камень на углу c7
-            // (угроза белой шашке) и камни в руке у обеих сторон.
-            game.nature = Nature::Hybrid;
-            game.phase = Phase::Checkers;
-            game.go_traps = true;
-            game.mandatory_capture = false;
-            game.twilight_by_moves = true;
-            game.chess_moves = 6;
-            game.checkers_moves = 4;
-            game.plies_in_phase = 0;
-            game.turn = Side::White;
-            game.board = [[None; 8]; 8];
-            game.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
-            game.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
-            game.board[2][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c3
-            game.board[6][2] = Some(Piece::new(Side::White, Kind::Pawn)); // c7
-            game.board[4][3] = Some(Piece::new(Side::Black, Kind::Pawn)); // d5
-            game.board[5][5] = Some(Piece::new(Side::Black, Kind::Knight)); // f6
-            let v = |i: usize, j: usize| 1u64 << crate::traps::vertex(i, j).unwrap();
-            // Белые: (2,3)+(3,4) — мина на c4 (её камни не видны — контур);
-            // (6,6) — угол f6 (угроза коню).
-            game.go_stones[0] = v(2, 3) | v(3, 4) | v(6, 6);
-            // Чёрные: (4,3)+(5,4) — мина на e4; (2,7) — угол c7.
-            game.go_stones[1] = v(4, 3) | v(5, 4) | v(2, 7);
-            // Счёт камней сходится с доской: белые потратили 3 камня (мина c4
-            // и угол f6), чёрные — 3 (мина e4 и угол c7); в руке у них 1 и 3.
-            // Получено за срубленные: белые — 4 (пешка, пешка, дамка; ещё
-            // одна пешка снята миной и камней не дала), чёрные — 6 (пешка,
-            // пешка, конь, слон).
-            game.go_pool = [1, 3];
-            // «Истрачено» (сработавшие) — 0; камни на доске панель считает сама.
-            game.go_spent = [0, 0];
-            game.go_caught = [0, 1]; // мина чёрных поймала белую пешку
-            game.captured_by_white = 4; // срублено белыми (чёрные фигуры)
-            game.captured_by_black = 4; // срублено чёрными (белые фигуры)
-            // Журнал снятий для показа «срублено» и камней. Истории ходов в
-            // демо нет, поэтому `ply` = 0 — всё видно при пустом `history`.
-            let note = |side: Side, kind: Kind, damka: bool, stones: u8, mine: bool| {
-                game::CaptureNote {
-                    side,
-                    kind,
-                    damka,
-                    stones,
-                    mine,
-                    ply: 0,
-                    sq: (0, 0), // клетка нужна только для анимации исчезновения
-                }
-            };
-            game.capture_log = vec![
-                note(Side::White, Kind::Pawn, false, 1, false),
-                note(Side::White, Kind::Pawn, false, 1, false),
-                note(Side::White, Kind::Pawn, false, 0, true),
-                note(Side::White, Kind::Pawn, true, 2, false), // дамка
-                note(Side::Black, Kind::Pawn, false, 1, false),
-                note(Side::Black, Kind::Pawn, false, 1, false),
-                note(Side::Black, Kind::Knight, false, 2, false),
-                note(Side::Black, Kind::Bishop, false, 2, false),
-            ];
-            // Последним ходом чёрные поставили камень (2,7) — угол c7: видно,
-            // как подсвечивается точка постановки (у камня нет клетки «откуда»).
-            let last = crate::traps::vertex_sq(crate::traps::vertex(2, 7).expect("точка (2,7)"));
-            game.last_move = Some((last, last));
-            game.log.push("демо: ловушки го".into());
-            // 0.26.1: тот же кадр, но «Ловушки соперника: скрыты» — смотрим
-            // как белые: чёрные камни видны, а зон/угроз чёрных нет.
-            game.traps_hidden = demo == Some("traps_hidden");
-        }
         Some("promotion") => {
             game.board = [[None; 8]; 8];
             game.board[0][4] = Some(Piece::new(Side::White, Kind::King)); // e1
@@ -15450,48 +15233,6 @@ mod tests {
         assert!(w.iter().chain(b.iter()).all(|v| v.stones == 0));
     }
 
-    /// Демо «Ловушки»: счёт камней сходится с доской — камни в руке плюс
-    /// потраченные равны весу срубленных фигур; снятая миной пешка камней
-    /// не дала (перечёркнута), дамка дала 2.
-    #[test]
-    fn demo_traps_stone_accounting_matches_board() {
-        let mut g = Game::new(60.0);
-        apply_demo(&mut g, Some("traps"));
-        assert!(g.history.is_empty(), "демо-позиция без истории ходов");
-        assert!(g.go_traps && g.nature == Nature::Hybrid);
-        let earned = |side: Side| {
-            g.capture_log
-                .iter()
-                .filter(|n| n.side == side)
-                .map(|n| n.stones as u32)
-                .sum::<u32>()
-        };
-        let held = |side: Side| g.stone_pool(side) as u32;
-        // «Потрачено» в панели = сработавшие (`go_spent`) + стоящие на доске.
-        let spent = |side: Side| {
-            g.go_spent[traps::side_idx(side)] + g.go_stones[traps::side_idx(side)].count_ones()
-        };
-        for side in [Side::White, Side::Black] {
-            assert_eq!(earned(side), held(side) + spent(side), "получено = в руке + потрачено");
-            let on_board = g.go_stones[traps::side_idx(side)].count_ones();
-            assert_eq!(spent(side), on_board, "потраченные камни — на доске");
-        }
-        assert_eq!(g.go_spent, [0, 0], "в демо мины не срабатывали");
-        assert_eq!(held(Side::White), 1);
-        assert_eq!(held(Side::Black), 3);
-        let mine_notes = g.capture_log.iter().filter(|n| n.mine).count();
-        assert_eq!(mine_notes, 1, "одна фигура снята миной — камней не дала");
-        assert!(
-            g.capture_log.iter().any(|n| n.damka && n.stones == 2),
-            "дамка — 2 камня"
-        );
-        // В демо `ply` = 0 при пустой истории: всё видно при любом лимите 0+.
-        let (w, b) = captured_views(&g, 0);
-        assert_eq!(w.len(), 4);
-        assert_eq!(b.len(), 4);
-        assert_eq!(w.iter().map(|v| v.stones as u32).sum::<u32>(), 4);
-        assert_eq!(b.iter().map(|v| v.stones as u32).sum::<u32>(), 6);
-    }
 
     /// Анимация серии взятий — по шагам: `last_move` помнит начало серии
     /// (подсветка), а летит шашка с предыдущей клетки серии.
@@ -15532,31 +15273,11 @@ mod tests {
         for name in ["lobby", "lobby_end", "settings", "settings_rules", "settings_times", "settings_auto", "settings_moves"] {
             assert!(demo_follows_settings(name), "{name} идёт по настройкам");
         }
-        for name in ["traps", "board", "review", "win", "journal", "net", "rules", "guide", "checkers"] {
+        for name in ["board", "review", "win", "journal", "net", "rules", "guide", "checkers"] {
             assert!(!demo_follows_settings(name), "{name} — фиксированная позиция");
         }
     }
 
-    /// Демо «Ловушки» восстанавливает свои правила поверх сохранённых: если
-    /// в settings.cfg `go_traps=0` (обычная игра), `--demo traps` всё равно
-    /// должен показывать камни, мины и блок «КАМНИ».
-    #[test]
-    fn traps_demo_overrides_saved_rules() {
-        let mut g = Game::new(60.0);
-        // Как после apply_saved_settings с go_traps=0.
-        g.go_traps = false;
-        g.go_stones = [0, 0];
-        g.go_pool = [0, 0];
-        g.capture_log.clear();
-        apply_demo(&mut g, Some("traps"));
-        assert!(g.go_traps && g.nature == Nature::Hybrid, "ловушки снова включены");
-        assert_eq!(g.go_stones[0].count_ones(), 3, "белые камни на доске");
-        assert_eq!(g.go_stones[1].count_ones(), 3, "чёрные камни на доске");
-        assert_eq!(g.go_pool, [1, 3], "камни в руке");
-        assert_eq!(g.capture_log.len(), 8, "журнал снятий на месте");
-        assert_eq!(g.captured_by_white, 4);
-        assert_eq!(g.captured_by_black, 4);
-    }
 
     /// Стандартный набор живёт в папке packs/standard, а не в корне pieces/.
     #[test]

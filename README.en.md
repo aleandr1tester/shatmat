@@ -117,54 +117,6 @@ Settings that do not apply to the chosen mode are greyed out — they cannot be
 pressed, but their values are kept: go back to Twilight and everything is as it
 was.
 
-## Traps (prototype)
-
-There is a **"Traps"** switch in the settings (off by default). It is an
-extension of Twilight: stones and traps are added to the usual rules.
-
-- **Stones.** Every captured piece gives its owner stones: a pawn or a man — 1,
-  a strong piece — 2. The king gives none.
-- **Placing a stone.** In the checkers phase, instead of moving a piece you may
-  place a stone from your hand on a free inner intersection — not in a crowd (at
-  most one piece around it) and only where an open passage leads from your own
-  edge of the board. A solid row of enemy pieces cuts that passage — this is the
-  "wall of figures": while there is no gap in it, no stone can be placed behind
-  the wall.
-- **Trap.** Two of your stones on a cell's diagonal (on its opposite corners)
-  form a trap. If the cell holds an enemy piece that has already left its
-  starting square, the trap springs at once; if the cell is empty, it waits for
-  a piece to step on it or pass through it. Your own pieces and unmoved pieces
-  are never caught. What a trap does to a caught piece depends on the mode (the
-  chips next to the "Traps" switch):
-  - **"for all"** — like a mine: any piece except the king perishes together
-    with the stones; the king takes no part in traps;
-  - **"anti-damka"** — takes away the damka's freedom of movement: a damka
-    becomes a simple checker, the king loses its damka and moves like an
-    ordinary checker; a simple checker perishes;
-  - **"detention"** — a web: the piece freezes on the cell until the phase
-    switches (checkers → chess) and can neither move nor capture — you can take
-    it with an ordinary capture. The stones stay, and the trap waits for the
-    next one.
-- **In the chess phase stones sleep**: no trap can be placed, and a trap under a
-  piece does not spring. On the next switch to checkers all full traps spring at
-  once (a cell with the king or an unmoved piece is skipped).
-- **"Opponent's traps: visible / hidden"** — a chip below "Trap type: …", **visible**
-  by default (everything as before). When **hidden**, the opponent's stones stay
-  visible — you can see that stones are there and guess a trap — but their
-  zones, threat rings and the melting of a stone pair into an outline are not
-  drawn: each player sees only their own traps. The computer does not see your
-  mines either: it neither avoids them nor counts them as a threat, while still
-  using its own traps. Works against the computer and over a network; in hotseat
-  there is nothing to hide on one screen, so the chip is inactive. A trap is
-  revealed when it springs. Both trap sub-options — "Trap type: …" and
-  "Opponent's traps: …" — are shown in the settings only when traps are on.
-  The chip is not part of the rules code (like difficulty and player side):
-  the log gets a line "Opponent's traps: …", and over the network the flag
-  travels in the greeting.
-
-Traps are a prototype: the full rules and open questions are in
-[docs/TRAPS.md](docs/TRAPS.md).
-
 ## Settings
 
 The **"Settings"** button in the right panel. There you can change:
@@ -175,7 +127,7 @@ The **"Settings"** button in the right panel. There you can change:
   starter"; "Hide the switch hint" (then you do not see how much is left).
 - **Rules** — mandatory capture, "Damkas: all" or "Damkas: pawns only", "King
   escapes from capture", "Capture forward only", "No move — loss", "Pawn-damka →
-  queen", traps, the mine mode and "Opponent's traps: visible / hidden".
+  queen".
 - **Look and feel** — sounds and music, font, move smoothness, captured-piece
   stacks, mate trajectories.
 - **Network** — enable network play, host side, chat in the pause window.
@@ -294,6 +246,9 @@ in slow motion.
 
 ## What's new
 
+- **0.26.3** — "Traps" removed from the game (measurements: they do not add
+  tactics, they only stretch the game — docs/BALANCE.md, P0.11–P0.12); sidebar
+  buttons are 28 px, as in the settings.
 - **0.25.1** — "Traps" (prototype): stones for captured pieces, mines of two
   stones, the "Mine" cycler, the wall of figures; auto-switch — minimum 20
   seconds.
@@ -311,7 +266,7 @@ all in [docs/TECHNICAL.md](docs/TECHNICAL.md). Nearby:
 - [docs/CODE_MAP.md](docs/CODE_MAP.md) — code map: modules, types, where to change what.
 - [docs/BALANCE.md](docs/BALANCE.md) — AI strength and balance measurements.
 - [docs/PLAN.md](docs/PLAN.md) — improvement plan; [docs/BACKLOG.md](docs/BACKLOG.md) — ideas.
-- [docs/TRAPS.md](docs/TRAPS.md) — trap rules; [docs/CHANGELOG.md](docs/CHANGELOG.md) — version history; [docs/GLOSSARY.md](docs/GLOSSARY.md) — terms in 6 languages.
+- [docs/CHANGELOG.md](docs/CHANGELOG.md) — version history; [docs/GLOSSARY.md](docs/GLOSSARY.md) — terms in 6 languages.
 
 ## License
 

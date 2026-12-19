@@ -54,6 +54,9 @@ struct Logged {
     mandatory_capture: bool,
     crown_non_pawns: bool,
     king_escape: bool,
+    /// «Брать только самую длинную серию» (max_chain) — из кода правил партии
+    /// в шапке лога (бит 5). В старых логах кода нет — false.
+    max_chain: bool,
     /// Чип «Пешка-дамка → ферзь» из шапки лога. В старых логах строки нет —
     /// тогда чип выключен (партия игралась по старому правилу).
     damka_pawn_queen: bool,
@@ -185,6 +188,7 @@ fn check(path: &Path) -> Result<Outcome, String> {
     g.mandatory_capture = logged.mandatory_capture;
     g.crown_non_pawns = logged.crown_non_pawns;
     g.king_escape = logged.king_escape;
+    g.max_chain = logged.max_chain;
     g.damka_pawn_queen = logged.damka_pawn_queen;
     g.go_traps = logged.go_traps;
     g.mine_mode = logged.mine_mode;
@@ -296,6 +300,7 @@ pub fn load_game(path: &Path) -> Option<Game> {
     g.mandatory_capture = logged.mandatory_capture;
     g.crown_non_pawns = logged.crown_non_pawns;
     g.king_escape = logged.king_escape;
+    g.max_chain = logged.max_chain;
     g.damka_pawn_queen = logged.damka_pawn_queen;
     g.go_traps = logged.go_traps;
     g.mine_mode = logged.mine_mode;
@@ -612,6 +617,7 @@ fn parse(text: &str) -> Result<Logged, String> {
         mandatory_capture: true,
         crown_non_pawns: true,
         king_escape: true,
+        max_chain: false,
         // Старые логи без строки «Пешка-дамка» игрались по старому правилу.
         damka_pawn_queen: false,
         go_traps: false,
@@ -621,7 +627,14 @@ fn parse(text: &str) -> Result<Logged, String> {
     };
     for line in text.lines() {
         let line = line.trim_end();
-        if let Some(rest) = line.strip_prefix("Смена фаз: ") {
+        if let Some(rest) = line.strip_prefix("Код правил партии: ") {
+            // «Код правил партии: SVEN-AY2RG · зерно: …» — бит 5 (max_chain)
+            // в отдельных строках шапки не пишется (BACKLOG #71).
+            let code = rest.split_whitespace().next().unwrap_or("");
+            if let Some(r) = crate::rulecode::decode(code) {
+                logged.max_chain = r.max_chain;
+            }
+        } else if let Some(rest) = line.strip_prefix("Смена фаз: ") {
             if let Some(pos) = rest.find("время хода ") {
                 let tail = &rest[pos + "время хода ".len()..];
                 let num: String = tail.chars().take_while(|c| c.is_ascii_digit()).collect();
@@ -1019,6 +1032,21 @@ mod tests {
         assert!(names.iter().any(|n| n == "chess_random.txt"));
         assert!(names.iter().any(|n| n == "checkers_random.txt"));
         assert!(names.iter().any(|n| n == "hybrid_traps_random.txt"));
+    }
+
+    /// #71: «Брать только самую длинную серию» (max_chain) читается из кода
+    /// правил партии в шапке лога — отдельной строки в логе нет. Раньше
+    /// проверка шла с max_chain = false, и набор допустимых взятий был шире
+    /// (строгая проверка «Цепочка: максимум» не выполнялась).
+    #[test]
+    fn check_reads_max_chain_from_rules_code() {
+        let path = std::path::Path::new("tests/logs/hybrid_random.txt");
+        let g = load_game(path).expect("эталонный лог открывается");
+        assert!(g.max_chain, "hybrid_random.txt игрался с «самой длинной серией»");
+        // А в шахматном эталоне max_chain не при чём — бит снят.
+        let chess = load_game(std::path::Path::new("tests/logs/chess_random.txt"))
+            .expect("шахматный эталон открывается");
+        assert!(!chess.max_chain);
     }
 
     #[test]

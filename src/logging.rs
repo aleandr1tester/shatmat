@@ -472,10 +472,23 @@ fn result_line(game: &Game) -> String {
 /// пересобирать всю шапку ради двух полей было бы дублированием. Если
 /// маркер не найден (в норме этого не бывает), возвращается лог без кода —
 /// лучше неполный лог, чем никакой.
-pub fn format_demo_log(game: &Game, start: &str, end: &str, _code: &str, seed: u64) -> String {
-    let mode = crate::i18n::log("демонстрация ИИ (средне)");
+pub fn format_demo_log(
+    game: &Game,
+    start: &str,
+    end: &str,
+    _code: &str,
+    seed: u64,
+    difficulty: crate::ai::Difficulty,
+) -> String {
+    // Уровень, на котором реально шла демонстрация. Раньше здесь было
+    // зашито «(средне)» — лог любой демо-партии (и «сложно», и «эксперт»)
+    // подписывался как средний, и по нему нельзя было понять, кто играл.
+    let mode = crate::i18n::logf(
+        "демонстрация ИИ ({v})",
+        &[("v", difficulty.label_log())],
+    );
     let result = result_line(game);
-    format_game_log(game, start, end, mode, &result, seed)
+    format_game_log(game, start, end, &mode, &result, seed)
 }
 
 /// Каталог демонстрационных партий: `logs/demo`.
@@ -491,13 +504,19 @@ pub fn demo_logs_dir() -> PathBuf {
 /// с хронологическим благодаря формату имени `demo-ГГГГ-ММ-ДД-ЧЧ-ММ-СС`.
 /// Возвращает путь к записанному файлу или `None`, если каталог либо файл
 /// создать не удалось: вызывающая сторона тогда просто не показывает ссылку.
-pub fn write_demo_log(game: &Game, start: &str, code: &str, seed: u64) -> Option<PathBuf> {
+pub fn write_demo_log(
+    game: &Game,
+    start: &str,
+    code: &str,
+    seed: u64,
+    difficulty: crate::ai::Difficulty,
+) -> Option<PathBuf> {
     let dir = demo_logs_dir();
     if std::fs::create_dir_all(&dir).is_err() {
         return None;
     }
     let end = now_string();
-    let text = format_demo_log(game, start, &end, code, seed);
+    let text = format_demo_log(game, start, &end, code, seed, difficulty);
     // Пробелы и двоеточия в имени файла на Windows недопустимы, поэтому
     // «2026-01-01 10:00:00» превращается в «2026-01-01-10-00-00».
     let stamp = end.replace(' ', "-").replace(':', "-");
@@ -675,12 +694,28 @@ mod tests {
             "2026-01-01 10:01:00",
             "AB12-CD34",
             0x0123_4567_89AB_CDEF,
+            crate::ai::Difficulty::Medium,
         );
         assert!(text.contains("Код правил партии: "));
         assert!(text.contains("· зерно: 0123456789ABCDEF"));
         assert!(text.contains("0123456789ABCDEF"));
-        assert!(text.contains("демонстрация ИИ"));
+        assert!(text.contains("демонстрация ИИ (средне)"));
         assert!(text.contains("e2-e4"));
+    }
+
+    /// Лог демо-партии пишет тот уровень, на котором она шла: раньше
+    /// «(средне)» было зашито и «сложно»/«эксперт» не отличались.
+    #[test]
+    fn demo_log_names_actual_difficulty() {
+        let g = Game::new(25.0);
+        for (d, want) in [
+            (crate::ai::Difficulty::Easy, "демонстрация ИИ (легко)"),
+            (crate::ai::Difficulty::Hard, "демонстрация ИИ (сложно)"),
+            (crate::ai::Difficulty::Expert, "демонстрация ИИ (эксперт)"),
+        ] {
+            let text = format_demo_log(&g, "s", "e", "AB12-CD34", 1, d);
+            assert!(text.contains(want), "{want}: {text}");
+        }
     }
 
     #[test]

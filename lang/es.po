@@ -1074,6 +1074,9 @@ msgstr "Demostración: el ordenador juega solo"
 
 msgid "демонстрация ИИ (средне)"
 msgstr "demostración de IA (medio)"
+msgid "демонстрация ИИ ({v})"
+msgstr "demostración de IA ({v})"
+
 
 msgid "Код партии: {code} · зерно: {seed}"
 msgstr "Código de partida: {code} · semilla: {seed}"

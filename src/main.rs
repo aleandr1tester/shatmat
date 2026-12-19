@@ -3244,7 +3244,13 @@ impl App {
                     .demo_start
                     .clone()
                     .unwrap_or_else(logging::now_string);
-                logging::write_demo_log(&self.demo, &start, &code, self.demo_seed0);
+                logging::write_demo_log(
+                    &self.demo,
+                    &start,
+                    &code,
+                    self.demo_seed0,
+                    self.difficulty,
+                );
             }
             // Концовку показываем подробнее: последний ход проигрывается
             // дважды (цикл 4 с), и только потом начинается новая партия.
@@ -15101,8 +15107,14 @@ fn chip(ui: &mut egui::Ui, rect: Rect, label: &str, selected: bool, pal: &Palett
             .painter()
             .layout_no_wrap(label, FontId::proportional(scaled), fg);
     }
-    ui.painter()
-        .galley(rect.center() - galley.size() * 0.5, galley, fg);
+    // Подпись — на 1 px выше геометрического центра: у Noto Sans строка
+    // (с нижним выносным элементом) визуально сидит чуть ниже середины,
+    // и текст казался прижатым к низу чипа.
+    ui.painter().galley(
+        rect.center() - galley.size() * 0.5 - Vec2::new(0.0, 1.0),
+        galley,
+        fg,
+    );
     if hovered {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
@@ -15130,7 +15142,12 @@ fn chip_off(painter: &egui::Painter, rect: Rect, label: &str, pal: &Palette) {
         let scaled = (12.0 * max_w / galley.size().x).max(8.0);
         galley = painter.layout_no_wrap(label, FontId::proportional(scaled), color);
     }
-    painter.galley(rect.center() - galley.size() * 0.5, galley, color);
+    // Тот же сдвиг на 1 px вверх, что и у chip(): подпись по центру по высоте.
+    painter.galley(
+        rect.center() - galley.size() * 0.5 - Vec2::new(0.0, 1.0),
+        galley,
+        color,
+    );
 }
 
 /// Маленькая плашка-метка у правого верхнего края (например, «сеть»).

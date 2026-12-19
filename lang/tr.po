@@ -1074,6 +1074,9 @@ msgstr "Gösterim: bilgisayar kendine karşı oynuyor"
 
 msgid "демонстрация ИИ (средне)"
 msgstr "yapay zekâ gösterimi (orta)"
+msgid "демонстрация ИИ ({v})"
+msgstr "yapay zekâ gösterimi ({v})"
+
 
 msgid "Код партии: {code} · зерно: {seed}"
 msgstr "Parti kodu: {code} · tohum: {seed}"

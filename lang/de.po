@@ -1076,6 +1076,9 @@ msgstr "Demo: der Computer spielt gegen sich selbst"
 
 msgid "демонстрация ИИ (средне)"
 msgstr "KI-Demo (mittel)"
+msgid "демонстрация ИИ ({v})"
+msgstr "KI-Demo ({v})"
+
 
 msgid "Код партии: {code} · зерно: {seed}"
 msgstr "Partiecode: {code} · Startwert: {seed}"

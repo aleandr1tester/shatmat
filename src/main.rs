@@ -3297,6 +3297,17 @@ impl App {
             }
             return;
         }
+        // Пауза сумерек и сам переход: демонстрация, как и игра, ждёт смену
+        // природы. Раньше ИИ–ИИ ходил прямо через `apply` (он не смотрит на
+        // `twilight_pause`): каждый новый ход сбрасывал счётчик и `wait`
+        // паузы, и смена природы могла не наступить вовсе.
+        if self.demo.twilight_pause() || self.demo.trans > 0.0 {
+            // Недосчитанный ход старой природы больше не годится.
+            self.demo_rx = None;
+            self.demo_think_start = None;
+            self.demo_wait = 0.6;
+            return;
+        }
         if let Some(rx) = self.demo_rx.take() {
             match rx.try_recv() {
                 Ok(mv) => {

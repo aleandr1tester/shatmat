@@ -2176,5 +2176,5 @@ msgstr "Fallentyp: Anti-Damka"
 msgid "Тип ловушки: задержание"
 msgstr "Fallentyp: Festhalten"
 
-msgid "Выбор фигуры при превращении — только у пешки ходящей стороны; пешка, ставшая дамкой в цепочке взятий, при переходе в шахматы сразу становится ферзём."
-msgstr "Die Figurenwahl bei der Umwandlung gilt nur für einen Bauern der am Zug befindlichen Seite; ein Bauer, der in einer Schlagkette Damka wurde, wird beim Wechsel zu Schach sofort zur Schachdame."
+msgid "При переходе в шахматы выбор фигуры (если он включён) предлагается только одной пешке — стороны, чей ход; остальные, в том числе дамка, только что прошедшая цепочкой взятий, сразу становятся ферзями."
+msgstr "Beim Wechsel zu Schach wird die Figurenwahl (wenn aktiv) nur einem einzigen Bauern angeboten — der am Zug befindlichen Seite; alle übrigen, auch eine Damka, die gerade eine Schlagkette durchlaufen hat, werden sofort zu Schachdamen."

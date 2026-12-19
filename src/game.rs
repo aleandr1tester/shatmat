@@ -7414,6 +7414,43 @@ mod tests {
         );
     }
 
+    /// Обратная сторона правила: если на переходе в шахматы дамка
+    /// (пешка с короной) принадлежит стороне, чей ход, — выбор фигуры
+    /// предлагается ей (первой такой пешке), а не только что сходившему.
+    #[test]
+    fn crowned_damka_asks_choice_when_its_side_is_to_move() {
+        let mut g = test_game();
+        g.nature = Nature::Hybrid;
+        g.promotion_choice = true;
+        g.damka_pawn_queen = true;
+        g.starter_ends = true;
+        g.twilight_by_moves = true;
+        g.set_phase_len(Phase::Chess, 6);
+        g.set_phase_len(Phase::Checkers, 1);
+        g.board = [[None; 8]; 8];
+        g.phase = Phase::Checkers;
+        g.board[0][0] = Some(Piece::new(Side::White, Kind::King)); // a1
+        g.board[7][7] = Some(Piece::new(Side::Black, Kind::King)); // h8
+        let mut w = Piece::new(Side::White, Kind::Pawn);
+        w.crowned = true;
+        g.board[3][5] = Some(w); // f4 — белая дамка
+        g.turn = Side::Black;
+        // Ход чёрных заканчивает шашечную фазу (1 ход); очередь — снова белым.
+        let mv = g.all_moves().into_iter().next().expect("ход чёрных");
+        g.apply(mv);
+        g.settle_twilight();
+        assert_eq!(g.phase, Phase::Chess);
+        assert_eq!(g.turn, Side::White, "ход у белых — хозяев дамки");
+        assert_eq!(
+            g.pending_promotion,
+            Some((5, 3)),
+            "выбор фигуры предлагается пешке ходящей стороны"
+        );
+        g.choose_promotion(Kind::Knight);
+        assert_eq!(g.piece_at((5, 3)).map(|p| p.kind), Some(Kind::Knight));
+        assert_eq!(g.turn, Side::White, "свободное превращение не передаёт ход");
+    }
+
     /// «Пешка → выбор фигуры» включён, но в шашках обязательный бой: пешка,
     /// прошедшая длинной цепочкой взятий до последнего ряда, становится
     /// дамкой сама (выбора в бою нет), а при переходе в шахматы — сразу

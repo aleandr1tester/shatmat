@@ -2174,5 +2174,5 @@ msgstr "Tuzak türü: anti-dama"
 msgid "Тип ловушки: задержание"
 msgstr "Tuzak türü: alıkoyma"
 
-msgid "Выбор фигуры при превращении — только у пешки ходящей стороны; пешка, ставшая дамкой в цепочке взятий, при переходе в шахматы сразу становится ферзём."
-msgstr "Terfi sırasında taş seçimi yalnızca sırası olan tarafın piyonu için sorulur; bir vuruş zincirinde dama olan piyon, doğa satranca dönünce hemen vezir olur."
+msgid "При переходе в шахматы выбор фигуры (если он включён) предлагается только одной пешке — стороны, чей ход; остальные, в том числе дамка, только что прошедшая цепочкой взятий, сразу становятся ферзями."
+msgstr "Satranca geçişte taş seçimi (açıksa) yalnızca tek bir piyona — sırası olan tarafın piyonuna — sorulur; diğerleri, az önce bir vuruş zincirinden geçen dama dahil, hemen vezir olur."

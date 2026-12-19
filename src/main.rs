@@ -7769,9 +7769,11 @@ impl App {
         divider(painter, x, y, w, cur.text_dim);
         y += 16.0;
 
-        // В игре — журнал ходов; после партии его заменяет единый просмотр
-        // (открывается сам), поэтому в панели итога списка и подсказок нет.
-        if !over {
+        // В игре — журнал ходов; после настоящей партии его заменяет единый
+        // просмотр (открывается сам), поэтому в панели итога списка нет.
+        // А в лобби (демо ИИ–ИИ) список нужен как и раньше: после конца
+        // демонстрации он показывает её ходы («Демонстрация окончена»).
+        if !over || lobby {
             text(
                 painter,
                 Pos2::new(x, y),
@@ -7996,7 +7998,7 @@ impl App {
         let line_h = 20.0;
         let rows_fit = (((log_bottom - log_top) / line_h).floor()).max(0.0);
         let view_h = rows_fit * line_h;
-        if !over && view_h >= line_h && !g.history.is_empty() {
+        if (!over || lobby) && view_h >= line_h && !g.history.is_empty() {
             // Тот же вид, что в просмотре лога: «полуход.ход» и природа хода.
             let (all_lines, _switched, all_phases, all_sides) = Self::build_review_lines(g);
             let lines = &all_lines[1..];
@@ -8138,7 +8140,7 @@ impl App {
                 );
                 painter.rect_filled(knob, 1.5, alpha(Color32::WHITE, 0.28));
             }
-        } else if !over && view_h >= line_h {
+        } else if (!over || lobby) && view_h >= line_h {
             // Подсказки не рисуем, если под них нет места: раскрытая сводка
             // правил съедает высоту журнала, и строки наезжали друг на друга.
             let hint_h = 17.0;

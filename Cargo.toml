@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "shatmat"
 version = "0.26.4"
 edition = "2021"

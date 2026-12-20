@@ -2957,6 +2957,58 @@ impl App {
             }
             return;
         }
+        // После партии стрелки и WASD листают её прямо в панели итога:
+        // влево/вверх (A, W) — назад, вправо/вниз (D, S) — вперёд,
+        // Home/End — к началу/концу, Esc — выйти из листания к итогу.
+        if self.game.is_over()
+            && self.started
+            && !self.settings
+            && !self.journal
+            && !self.guide
+            && !self.logs_window
+            && !self.net_window
+        {
+            let back = ctx.input(|i| {
+                i.key_pressed(egui::Key::ArrowLeft)
+                    || i.key_pressed(egui::Key::A)
+                    || i.key_pressed(egui::Key::ArrowUp)
+                    || i.key_pressed(egui::Key::W)
+            });
+            let forward = ctx.input(|i| {
+                i.key_pressed(egui::Key::ArrowRight)
+                    || i.key_pressed(egui::Key::D)
+                    || i.key_pressed(egui::Key::ArrowDown)
+                    || i.key_pressed(egui::Key::S)
+            });
+            let home = ctx.input(|i| i.key_pressed(egui::Key::Home));
+            let end = ctx.input(|i| i.key_pressed(egui::Key::End));
+            let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+            if esc && self.final_ply.is_some() {
+                self.exit_final_view();
+                return;
+            }
+            if back || forward || home || end {
+                let max = if self.final_ply.is_some() {
+                    self.final_max()
+                } else {
+                    self.game.snapshots.len().saturating_sub(1)
+                };
+                let cur_ply = self.final_ply.unwrap_or(max);
+                let next = if home {
+                    0
+                } else if end {
+                    max
+                } else if back {
+                    cur_ply.saturating_sub(1)
+                } else {
+                    (cur_ply + 1).min(max)
+                };
+                if next != cur_ply {
+                    self.set_final_ply(next);
+                }
+                return;
+            }
+        }
         if self.guide {
             if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.guide = false;
@@ -8499,14 +8551,12 @@ impl App {
         // же, как в игре. Клики по ним перехватывает щит окна — он регистрируется
         // позже, поэтому оказывается сверху.
         if over && !lobby {
-            // Финальные кнопки стоят там же, где игровые: меняется только
-            // содержимое — добавлены журнал и просмотр партии. В лобби, когда
-            // демонстрация закончилась, остаются обычные кнопки старта.
-            if button(ui, rules_btn, "Журнал", false, &cur,12.0) {
-                self.journal_text = self.build_journal_text();
-                self.journal = true;
-            }
-            if button_gear(ui, settings_btn, "Настройки", false, &cur, 11.5) {
+            // Финальные кнопки: только «Настройки» и одна широкая «Новая
+            // партия». «Журнал», «Просмотр» и «К концу» убраны: после партии
+            // одно отображение — панель итога со списком ходов; листание —
+            // кликом, стрелками/WASD, назад из листания — Esc.
+            let settings_full = Rect::from_min_size(Pos2::new(x, row_y), Vec2::new(w, 28.0));
+            if button_gear(ui, settings_full, "Настройки", false, &cur, 11.5) {
                 self.settings = true;
             }
             // В сети после партии — реванш: принять предложение соперника
@@ -8546,24 +8596,11 @@ impl App {
                     }
                 }
             } else {
-                if self.final_ply.is_some() {
-                    // Листаем прямо здесь: «К концу» возвращает к итоговой
-                    // позиции; рядом — «Новая партия».
-                    if button(ui, play_btn, "Новая партия", true, &cur,12.0) {
-                        self.new_game();
-                    }
-                    if button(ui, new_btn, "К концу", true, &cur,12.0) {
-                        self.exit_final_view();
-                    }
-                } else {
-                    // «Просмотр» убран: после партии одно отображение — эта
-                    // панель итога со списком ходов (клик по ходу листает).
-                    // Одна широкая кнопка «Новая партия» — чище, чем пустое
-                    // место или вторая кнопка.
-                    let full = Rect::from_min_size(play_btn.min, Vec2::new(w, 28.0));
-                    if button(ui, full, "Новая партия", true, &cur,12.0) {
-                        self.new_game();
-                    }
+                // Одна широкая «Новая партия» — и в листании тоже: назад из
+                // листания — Esc (или клик по последнему ходу).
+                let full = Rect::from_min_size(play_btn.min, Vec2::new(w, 28.0));
+                if button(ui, full, "Новая партия", true, &cur,12.0) {
+                    self.new_game();
                 }
             }
             return;
@@ -8571,7 +8608,12 @@ impl App {
         if g.pending_promotion.is_some() {
             return;
         }
-        if button_resp(ui, rules_btn, "Правила", false, &cur, 12.0, i18n::tr("H — правила")).clicked() {
+        // «Правила» и «Новая партия» поменяны местами: в обычной партии
+        // «Правила» — в нижнем правом слоте (где была «Новая партия»), а
+        // «Новая партия» — в верхнем левом (где были «Правила»). В сетевой
+        // партии нижний правый слот занят «Сдаться» — там «Правила» наверху.
+        let rules_slot = if net_ingame { rules_btn } else { new_btn };
+        if button_resp(ui, rules_slot, "Правила", false, &cur, 12.0, i18n::tr("H — правила")).clicked() {
             self.guide = true;
             self.guide_section = 0;
             self.guide_rules = false;
@@ -8667,7 +8709,7 @@ impl App {
             }
             if button_resp(
                 ui,
-                new_btn,
+                rules_btn,
                 "Новая партия",
                 false,
                 &cur,

@@ -53,7 +53,8 @@ below.
   demo is running on the board.
 
 Keys: `Space` — pause (click the "PAUSED" plate to resume), `R` — new game,
-`H` — rules, `Esc` — clear selection.
+`H` — rules, `Esc` — clear selection. After a game, the arrow keys or WASD
+step through the moves (`Home`/`End` — start/end, `Esc` — leave browsing).
 
 The **"Rules"** button (or `H`) opens the guide: RULES, MODESHIFT, CHESS and
 CHECKERS sections with interactive demos of moves and captures.
@@ -207,7 +208,7 @@ All of these can be replaced:
 Details are in `packs/README.txt`, `fonts/README.txt` and
 [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
-## Logs, journal and playback
+## Logs and playback
 
 Every game is written to `logs/` next to the game by default — one text file per
 game. Writing can be turned off in the settings ("Game logs"). The log is saved
@@ -217,12 +218,12 @@ against the computer also its colour: "Режим: с компьютером (с
 компьютер: чёрные".
 
 After a game the panel on the right shows the result and the **"MOVES"** list:
-clicking a move steps through the game right in the panel (the "To the end"
-button returns to the final position), and the last capture is shown on the
-board in slow motion. The **"Journal"** button opens the text log. There is no
-separate "Playback" screen any more: after a game there is one view — the
-panel. To review logs use **"Open logs"** in the settings. (The report about a
-game is still in the settings, "Report a problem".)
+clicking a move, the arrow keys or WASD step through the game right in the
+panel (`Home`/`End` — start/end, `Esc` — leave browsing), and the last capture
+is shown on the board in slow motion. At the bottom there are **"Settings"**
+and one wide **"New game"** button. There is no separate "Playback" screen any
+more: after a game there is one view — the panel. To review logs use **"Open
+logs"** in the settings.
 
 ## If something is wrong
 
@@ -254,10 +255,11 @@ game is still in the settings, "Report a problem".)
 
 - **0.26.4** — a move clock timeout and a turn returned after a phase shift
   are shown by a note under the clock and in the log's "Notes"; after a game
-  there is one final panel with the move list and click-to-step browsing; the
-  journal is taller with a visible scrollbar; captured pieces split into two
-  columns when full; `fix-mesa.bat` for old graphics cards; the computer's
-  colour is written in the log.
+  there is one final panel with the move list and click-to-step browsing, or
+  step with the arrow keys and WASD (Home/End, Esc — back to the result), with
+  "Settings" and one wide "New game" below; "Rules" and "New game" swapped
+  places; captured pieces split into two columns when full; `fix-mesa.bat` for
+  old graphics cards; the computer's colour is written in the log.
 - **0.26.3** — sidebar buttons are 28 px, as in the settings; a dark window
   title bar; a clarification of the promotion-choice rule; the demo no longer
   gets stuck in twilight.

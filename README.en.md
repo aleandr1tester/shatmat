@@ -212,12 +212,17 @@ Details are in `packs/README.txt`, `fonts/README.txt` and
 Every game is written to `logs/` next to the game by default — one text file per
 game. Writing can be turned off in the settings ("Game logs"). The log is saved
 as the game goes: if the game crashes, a `game-autosave-…txt` draft with the
-latest moves stays in `logs/`.
+latest moves stays in `logs/`. The log header names the mode and strength, and
+against the computer also its colour: "Режим: с компьютером (сложно) ·
+компьютер: чёрные".
 
-After a game the result card has a **"Journal"** button (the move list, the text
-can be selected and copied) and a **"Playback"** one (step through the game
-ply by ply, with animation on the board). The last capture is shown on the board
-in slow motion.
+After a game the panel on the right shows the result and the **"MOVES"** list:
+clicking a move steps through the game right in the panel (the "To the end"
+button returns to the final position), and the last capture is shown on the
+board in slow motion. The **"Journal"** button opens the text log. There is no
+separate "Playback" screen any more: after a game there is one view — the
+panel. To review logs use **"Open logs"** in the settings. (The report about a
+game is still in the settings, "Report a problem".)
 
 ## If something is wrong
 
@@ -242,15 +247,20 @@ in slow motion.
 - **The network game does not find the opponent.** Both computers must be on
   the same subnet; allow the ports UDP 47772 and TCP 47771 in the firewall. You
   can also connect by address `IP:port`.
-- **An old game looks strange in playback.** The rules could have changed —
-  old games are parsed by the rules of their version.
+- **An old game looks strange when reviewing logs.** The rules could have
+  changed — old games are parsed by the rules of their version.
 
 ## What's new
 
-- **0.26.3** — one review screen for the game and the log: the review opens
-  by itself after the game ends; sidebar buttons are 28 px, as in the settings;
-  a dark window title bar; a clarification of the promotion-choice rule; the
-  demo no longer gets stuck in twilight.
+- **0.26.4** — a move clock timeout and a turn returned after a phase shift
+  are shown by a note under the clock and in the log's "Notes"; after a game
+  there is one final panel with the move list and click-to-step browsing; the
+  journal is taller with a visible scrollbar; captured pieces split into two
+  columns when full; `fix-mesa.bat` for old graphics cards; the computer's
+  colour is written in the log.
+- **0.26.3** — sidebar buttons are 28 px, as in the settings; a dark window
+  title bar; a clarification of the promotion-choice rule; the demo no longer
+  gets stuck in twilight.
 - **0.25.1** — "the AI does not stall": a time budget for the search, quiet
   capture search and iterative deepening; the move clock runs during the
   computer's turn too; "extermination of pieces" ends the game; "New game"

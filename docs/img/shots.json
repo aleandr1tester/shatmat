@@ -3,44 +3,44 @@
     "settings.webp": {
       "lang": "ru",
       "demo": "settings",
-      "bytes": 61720
+      "bytes": 61638
     },
     "settings-en.webp": {
       "lang": "en",
       "demo": "settings",
-      "bytes": 56086
+      "bytes": 56056
     },
     "board.webp": {
       "lang": "ru",
       "demo": "board",
-      "bytes": 56218
+      "bytes": 56532
     },
     "board-en.webp": {
       "lang": "en",
       "demo": "board",
-      "bytes": 54926
+      "bytes": 55316
     },
     "net.webp": {
       "lang": "ru",
       "demo": "net",
-      "bytes": 42042
+      "bytes": 42102
     },
     "net-en.webp": {
       "lang": "en",
       "demo": "net",
-      "bytes": 41176
+      "bytes": 41228
     }
   },
   "animations": {
     "transition.webp": {
       "lang": "ru",
       "frames": 48,
-      "bytes": 626326
+      "bytes": 675716
     },
     "transition-en.webp": {
       "lang": "en",
       "frames": 48,
-      "bytes": 630294
+      "bytes": 676550
     }
   }
 }

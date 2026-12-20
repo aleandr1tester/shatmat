@@ -2068,3 +2068,6 @@ msgstr "Notes:"
 
 msgid "— после смены фаз король под шахом: ход снова у той же стороны"
 msgstr "— after the phase change the king is in check: the same side moves again"
+
+msgid "с компьютером ({level}) · компьютер: {side}"
+msgstr "vs computer ({level}) · computer: {side}"

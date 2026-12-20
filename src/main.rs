@@ -3121,10 +3121,19 @@ impl App {
     fn mode_label(&self) -> String {
         match self.mode {
             Mode::Hotseat => i18n::log("вдвоём").to_string(),
-            Mode::Computer => i18n::logf(
-                "с компьютером ({level})",
-                &[("level", self.difficulty.label_log())],
-            ),
+            Mode::Computer => {
+                // Цвет компьютера в шапке лога: сила белых и чёрных разная,
+                // без цвета лог не разложить по сторонам.
+                let side = if self.computer_side == Side::White {
+                    i18n::log("белые")
+                } else {
+                    i18n::log("чёрные")
+                };
+                i18n::logf(
+                    "с компьютером ({level}) · компьютер: {side}",
+                    &[("level", self.difficulty.label_log()), ("side", side)],
+                )
+            }
             Mode::Network => i18n::log("по сети").to_string(),
         }
     }
@@ -8549,6 +8558,8 @@ impl App {
                 } else {
                     // «Просмотр» убран: после партии одно отображение — эта
                     // панель итога со списком ходов (клик по ходу листает).
+                    // Одна широкая кнопка «Новая партия» — чище, чем пустое
+                    // место или вторая кнопка.
                     let full = Rect::from_min_size(play_btn.min, Vec2::new(w, 28.0));
                     if button(ui, full, "Новая партия", true, &cur,12.0) {
                         self.new_game();

@@ -2070,3 +2070,6 @@ msgstr "Anmerkungen:"
 
 msgid "— после смены фаз король под шахом: ход снова у той же стороны"
 msgstr "— nach dem Phasenwechsel steht der König im Schach: dieselbe Seite ist wieder am Zug"
+
+msgid "с компьютером ({level}) · компьютер: {side}"
+msgstr "gegen den Computer ({level}) · Computer: {side}"

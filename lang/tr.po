@@ -2068,3 +2068,6 @@ msgstr "Notlar:"
 
 msgid "— после смены фаз король под шахом: ход снова у той же стороны"
 msgstr "— faz değişiminden sonra şah çekildi: aynı taraf yeniden oynar"
+
+msgid "с компьютером ({level}) · компьютер: {side}"
+msgstr "bilgisayara karşı ({level}) · bilgisayar: {side}"

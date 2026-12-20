@@ -223,10 +223,11 @@ in slow motion.
 
 - **The game does not start, black screen or an OpenGL error.** OpenGL 3.3 is
   required. The reason is written to `logs/startup.log`. If the graphics card is
-  old (e.g. Intel HD 3000) — put two software OpenGL (Mesa) files next to
-  `shatmat.exe`. The details are in
-  [docs/TECHNICAL.md](docs/TECHNICAL.md) ("If the graphics card is older than
-  OpenGL 3.3").
+  old (e.g. Intel HD 3000) — run **`fix-mesa.bat`** in the game folder (double
+  click): it downloads software OpenGL (Mesa: `opengl32.dll` and
+  `libgallium_wgl.dll`) next to `shatmat.exe`; then start the game again. Manual
+  steps are in [docs/TECHNICAL.md](docs/TECHNICAL.md) ("If the graphics card is
+  older than OpenGL 3.3").
 - **I want the factory settings back.** Delete `settings.cfg` next to
   `shatmat.exe` — the game will recreate it at the next launch. The same resets
   the pack choice (`packs/current.txt`) and the chosen language

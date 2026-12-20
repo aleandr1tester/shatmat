@@ -258,6 +258,20 @@ fn main() -> eframe::Result<()> {
     logging::startup(&format!("машина: {}", machine_label()));
     install_crash_hook();
     i18n::init();
+    // Если рядом с игрой лежит Mesa (opengl32.dll — его кладёт fix-mesa.bat),
+    // на старых машинах надёжнее программный llvmpipe: D3D12-драйвер Mesa
+    // на части систем не заводится (окно закрывается сразу после старта).
+    // Пользователь может переопределить драйвер сам через GALLIUM_DRIVER.
+    #[cfg(windows)]
+    if std::env::var_os("GALLIUM_DRIVER").is_none() {
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                if dir.join("opengl32.dll").exists() {
+                    std::env::set_var("GALLIUM_DRIVER", "llvmpipe");
+                }
+            }
+        }
+    }
     let args: Vec<String> = std::env::args().collect();
     let mut shot_path: Option<PathBuf> = None;
     let mut frames_dir_arg: Option<PathBuf> = None;

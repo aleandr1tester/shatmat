@@ -2232,6 +2232,11 @@ pub struct App {
     rules_open: bool,
     /// Сколько строк было в журнале на прошлом кадре: новый ход сворачивает сводку.
     rules_seen_log: usize,
+    /// Заметки-события (тайм-аут, возврат хода после смены фаз): сколько уже
+    /// показано и текст плашки под часами с моментом, до которого она видна.
+    note_seen: usize,
+    note_flash: String,
+    note_flash_until: f32,
     font_faces: Vec<fonts::FontFace>,
     font_index: usize,
     game_start: Option<String>,
@@ -2638,6 +2643,9 @@ impl App {
                 None => false,
             },
             rules_seen_log: 0,
+            note_seen: 0,
+            note_flash: String::new(),
+            note_flash_until: 0.0,
             font_faces,
             font_index,
             game_start,
@@ -3255,6 +3263,9 @@ impl App {
         self.review_auto_done = false;
         self.twilight_sounded = false;
         self.replay = 0.0;
+        self.note_seen = 0;
+        self.note_flash.clear();
+        self.note_flash_until = 0.0;
         self.game_start = if self.started && self.logging_allowed {
             Some(logging::now_string())
         } else {
@@ -7494,12 +7505,16 @@ impl App {
                 &[("phase", g.phase.other().one_ru())],
             )
         };
+        // Свежая заметка-событие (тайм-аут, возврат хода после смены фаз)
+        // важнее обычной подписи — показываем её плашкой под часами.
+        let note_on = self.time < self.note_flash_until && !self.note_flash.is_empty();
+        let sub = if note_on { self.note_flash.clone() } else { sub };
         text_fit(
             painter,
             Pos2::new(x + 4.0, y + 50.0),
             &sub,
             w - 4.0,11.0,
-            alpha(cur.text_dim, 0.95),
+            if note_on { cur.accent } else { alpha(cur.text_dim, 0.95) },
         );
         if self.started
             && self.mode == Mode::Network
@@ -11802,7 +11817,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             layout.full.center(),
             Vec2::new(
                 (layout.full.width() * 0.54).clamp(620.0, 760.0),
-                (layout.full.height() * 0.55).clamp(360.0, 480.0),
+                (layout.full.height() * 0.68).clamp(380.0, 640.0),
             ),
         );
         self.journal_rect = card;
@@ -11861,6 +11876,9 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 egui::ScrollArea::vertical()
                     .id_salt("journal_scroll")
                     .auto_shrink([false, false])
+                    .scroll_bar_visibility(
+                        egui::scroll_area::ScrollBarVisibility::AlwaysVisible,
+                    )
                     .max_height(text_rect.height())
                     .show(ui, |ui| {
                         ui.add(
@@ -13696,6 +13714,16 @@ impl eframe::App for App {
                 && self.game.turn == self.ai_side()
                 && !self.game.is_over();
             self.game.tick(dt);
+            // Новые заметки-события (истёк ход, возврат хода после смены фаз):
+            // показываем плашкой под часами несколько секунд — иначе игрок
+            // не понимает, почему ход ушёл сопернику без его действия.
+            if self.game.notes.len() > self.note_seen {
+                self.note_seen = self.game.notes.len();
+                if let Some((_, text)) = self.game.notes.last() {
+                    self.note_flash = text.clone();
+                    self.note_flash_until = self.time + 5.0;
+                }
+            }
             // Страховка от зависшей сетевой партии: считаем, сколько соперник
             // молчит. На своём ходу счётчик сбрасывается.
             if self.net_active() && !self.game.is_over() && !self.game.paused {
@@ -13851,6 +13879,9 @@ impl eframe::App for App {
         // Партия окончена — открываем единый просмотр (тот же экран, что
         // «Просмотр» и «Просмотр лога»), один раз на партию. После «Закрыть»
         // остаётся короткая панель итога с кнопками.
+        // Ждём, пока проиграется повтор финального хода (2,8 с): раньше
+        // авто-просмотр открывался в тот же кадр и «съедал» и фанфару, и
+        // повтор — они запускались только после «Закрыть».
         if self.game.is_over()
             && self.started
             && !self.review
@@ -13862,6 +13893,7 @@ impl eframe::App for App {
             && !self.net_window
             && !self.guide
             && !self.report_open
+            && self.replay >= 2.8
         {
             self.review_auto_done = true;
             self.start_review();

@@ -525,6 +525,11 @@ pub struct Game {
     /// Камни (маска по точкам, [белые, чёрные]), которые тают в этой анимации.
     pub zone_anim_stones: [u64; 2],
     pub log: Vec<String>,
+    /// Заметки-события для файла лога и журнала: (после скольких полуходов,
+    /// текст). В отличие от `log`, привязаны к номеру хода: по ним `--replay`
+    /// понимает, что ход перешёл по тайм-ауту, а не по правилам, а человек
+    /// видит в логе, почему сторона сходила «дважды».
+    pub notes: Vec<(usize, String)>,
     /// Структурированная история полуходов для файла лога.
     pub history: Vec<MoveRecord>,
     /// Позиции: начальная и после каждого полухода.
@@ -722,6 +727,7 @@ impl Game {
             zone_anim_cells: 0,
             zone_anim_stones: [0, 0],
             log: Vec::new(),
+            notes: Vec::new(),
             history: Vec::new(),
             capture_log: Vec::new(),
             snapshots: vec![Snapshot {
@@ -2801,18 +2807,7 @@ impl Game {
             {
                 self.move_left -= dt;
                 if self.move_left <= 0.0 {
-                    self.move_left = 0.0;
-                    self.turn = self.turn.other();
-                    self.selected = None;
-                    self.legal.clear();
-                    self.move_left = self.move_time_limit;
-                    self.refresh_status();
-                    self.log.push(
-                        crate::i18n::log("— время хода истекло: ход переходит противнику").to_string(),
-                    );
-                    if self.log.len() > 240 {
-                        self.log.remove(0);
-                    }
+                    self.timeout_pass();
                 }
             }
         } else if self.twilight_on()
@@ -2853,20 +2848,29 @@ impl Game {
         {
             self.move_left -= dt;
             if self.move_left <= 0.0 {
-                self.move_left = 0.0;
-                self.turn = self.turn.other();
-                self.selected = None;
-                self.legal.clear();
-                self.move_left = self.move_time_limit;
-                self.refresh_status();
-                self.log.push(
-                    crate::i18n::log("— время хода истекло: ход переходит противнику").to_string(),
-                );
-                if self.log.len() > 240 {
-                    self.log.remove(0);
-                }
+                self.timeout_pass();
             }
         }
+    }
+
+    /// Ход переходит сопернику по истечении времени хода.
+    ///
+    /// Один путь для `tick` и для разбора лога (`--replay`): в логе тайм-аут —
+    /// не ход, и без этой заметки воспроизведение партии расходилось на первом
+    /// же ходе после истечения часов. Событие пишется в `notes` — оно попадёт
+    /// в файл лога («Примечания») и в журнал партии.
+    pub fn timeout_pass(&mut self) {
+        self.turn = self.turn.other();
+        self.selected = None;
+        self.legal.clear();
+        self.move_left = self.move_time_limit;
+        self.refresh_status();
+        let msg = crate::i18n::log("— время хода истекло: ход переходит противнику").to_string();
+        self.log.push(msg.clone());
+        if self.log.len() > 240 {
+            self.log.remove(0);
+        }
+        self.notes.push((self.history.len(), msg));
     }
 
     /// В шашках «нечем ходить» — это пропуск хода, а не поражение.
@@ -3114,6 +3118,18 @@ impl Game {
         let mover = self.turn;
         if self.in_check(mover.other()) && !self.in_check(mover) {
             self.turn = mover.other();
+            // После смены фаз король только что ходившего под шахом — ход
+            // снова у него. Пишем в заметки: иначе в логе «два хода подряд»
+            // выглядят как ошибка (так и было в партии 20.12).
+            let msg = crate::i18n::log(
+                "— после смены фаз король под шахом: ход снова у той же стороны",
+            )
+            .to_string();
+            self.log.push(msg.clone());
+            if self.log.len() > 240 {
+                self.log.remove(0);
+            }
+            self.notes.push((self.history.len(), msg));
         }
     }
 
@@ -5825,6 +5841,9 @@ mod tests {
         assert_eq!(g.phase, Phase::Chess);
         assert_eq!(g.turn, Side::Black, "король под шахом получает ход");
         assert!(matches!(g.status, Status::Check(Side::Black)));
+        // Возврат хода после смены фаз — тоже в заметках (видно в логе).
+        assert_eq!(g.notes.len(), 1, "заметка о возврате хода после смены фаз");
+        assert!(g.notes[0].1.contains("после смены фаз"));
     }
 
     #[test]
@@ -7808,6 +7827,12 @@ mod tests {
             !g.move_twilight_pending,
             "истечение времени не запускает сумерки"
         );
+        // Событие — в заметках и в файле лога: иначе «два хода подряд»
+        // в логе выглядят ошибкой, а `--replay` ломается на первом ходе.
+        assert_eq!(g.notes.len(), 1, "тайм-аут записан в заметки");
+        assert!(g.notes[0].1.contains("время хода истекло"));
+        let text = crate::logging::format_game_log(&g, "—", "—", "вдвоём", "не завершена", 1);
+        assert!(text.contains("Примечания:"), "у файла лога есть раздел Примечания");
     }
 
     #[test]

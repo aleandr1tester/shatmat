@@ -2064,3 +2064,9 @@ msgstr "Regelcode der Partie: {code} · Startwert: {seed}\n"
 
 msgid "При переходе в шахматы выбор фигуры (если он включён) предлагается только одной пешке — стороны, чей ход; остальные, в том числе дамка, только что прошедшая цепочкой взятий, сразу становятся ферзями."
 msgstr "Beim Wechsel zu Schach wird die Figurenwahl (wenn aktiv) nur einem einzigen Bauern angeboten — der am Zug befindlichen Seite; alle übrigen, auch eine Damka, die gerade eine Schlagkette durchlaufen hat, werden sofort zu Schachdamen."
+
+msgid "Примечания:"
+msgstr "Anmerkungen:"
+
+msgid "— после смены фаз король под шахом: ход снова у той же стороны"
+msgstr "— nach dem Phasenwechsel steht der König im Schach: dieselbe Seite ist wieder am Zug"

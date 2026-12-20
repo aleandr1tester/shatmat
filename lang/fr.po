@@ -2062,3 +2062,9 @@ msgstr "Code des règles de la partie : {code} · graine : {seed}\n"
 
 msgid "При переходе в шахматы выбор фигуры (если он включён) предлагается только одной пешке — стороны, чей ход; остальные, в том числе дамка, только что прошедшая цепочкой взятий, сразу становятся ферзями."
 msgstr "Au passage aux échecs, le choix de la pièce (s'il est activé) n'est proposé qu'à un seul pion — celui du camp qui a le trait ; les autres, y compris la dame qui vient de traverser une chaîne de prises, deviennent immédiatement reines."
+
+msgid "Примечания:"
+msgstr "Remarques :"
+
+msgid "— после смены фаз король под шахом: ход снова у той же стороны"
+msgstr "— après le changement de phase, le roi est en échec : le même camp rejoue"

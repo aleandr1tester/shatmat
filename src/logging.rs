@@ -439,6 +439,22 @@ pub fn format_game_log(
         s.push_str(&move_record_line(i + 1, m));
         s.push('\n');
     }
+    // Примечания — события, которые не являются ходами: истёкшее время хода,
+    // возврат хода после смены фаз. Без них в логе «два хода подряд» выглядят
+    // ошибкой, а `--replay` ломается на первом ходе после тайм-аута.
+    // Номер — после какого хода (полухода) событие случилось.
+    if !game.notes.is_empty() {
+        s.push('\n');
+        s.push_str(crate::i18n::log("Примечания:"));
+        s.push('\n');
+        for (ply, text) in &game.notes {
+            if *ply > 0 {
+                s.push_str(&format!("{ply}. {text}\n"));
+            } else {
+                s.push_str(&format!("{text}\n"));
+            }
+        }
+    }
     s
 }
 

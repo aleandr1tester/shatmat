@@ -2062,3 +2062,9 @@ msgstr "Oyun kural kodu: {code} · tohum: {seed}\n"
 
 msgid "При переходе в шахматы выбор фигуры (если он включён) предлагается только одной пешке — стороны, чей ход; остальные, в том числе дамка, только что прошедшая цепочкой взятий, сразу становятся ферзями."
 msgstr "Satranca geçişte taş seçimi (açıksa) yalnızca tek bir piyona — sırası olan tarafın piyonuna — sorulur; diğerleri, az önce bir vuruş zincirinden geçen dama dahil, hemen vezir olur."
+
+msgid "Примечания:"
+msgstr "Notlar:"
+
+msgid "— после смены фаз король под шахом: ход снова у той же стороны"
+msgstr "— faz değişiminden sonra şah çekildi: aynı taraf yeniden oynar"

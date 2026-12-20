@@ -938,6 +938,41 @@ fn captured_views(g: &game::Game, limit: usize) -> (Vec<CapturedItem>, Vec<Captu
     (white, black)
 }
 
+/// Раскладка срубленных по столбцам (индексы в `list`).
+///
+/// Пока фигур меньше, чем влезает в один столбец (`rows`), — один столбец,
+/// как раньше. Если столбец заполнен доверху — раскладываем в два: в первом
+/// только пешки, во втором — сильные фигуры по убыванию ценности (ферзь →
+/// ладья → слон/конь; равные — в порядке взятия). Если сильных больше, чем
+/// влезает в столбец, — они продолжаются следующими столбцами; так же и
+/// пешки, если их вдруг больше `rows`.
+fn capture_columns(list: &[CapturedItem], rows: usize) -> Vec<Vec<usize>> {
+    let rows = rows.max(1);
+    if list.len() < rows {
+        return vec![(0..list.len()).collect()];
+    }
+    let mut pawns: Vec<usize> = Vec::new();
+    let mut strong: Vec<usize> = Vec::new();
+    for (i, it) in list.iter().enumerate() {
+        if it.kind == Kind::Pawn {
+            pawns.push(i);
+        } else {
+            strong.push(i);
+        }
+    }
+    // Сильные — по убыванию ценности; sort_by устойчив, поэтому равные
+    // (слон и конь) остаются в порядке взятия.
+    strong.sort_by(|a, b| list[*b].kind.material().cmp(&list[*a].kind.material()));
+    let mut cols: Vec<Vec<usize>> = Vec::new();
+    for ch in pawns.chunks(rows) {
+        cols.push(ch.to_vec());
+    }
+    for ch in strong.chunks(rows) {
+        cols.push(ch.to_vec());
+    }
+    cols
+}
+
 /// Папка с картинками фигур: рядом с exe, иначе относительная `pieces`.
 ///
 /// В отличие от звуков, папка не создаётся автоматически: если её нет,
@@ -6565,11 +6600,13 @@ impl App {
         // так порядок по весу читается сверху вниз и фигуры не мельчают.
         let rows_cap = 8.0_f32;
         let mut size = board_size.max(12.0);
-        for (area, n) in [(&left_area, left_list.len()), (&right_area, right_list.len())] {
-            if n == 0 {
+        for (area, list) in [(&left_area, left_list), (&right_area, right_list)] {
+            if list.is_empty() {
                 continue;
             }
-            let cols = (n as f32 / rows_cap).ceil().max(1.0);
+            // Столько столбцов займёт раскладка (с перераспределением
+            // «пешки | сильные»), по ширине на них и делим место.
+            let cols = capture_columns(list, rows_cap as usize).len().max(1) as f32;
             let by_width = ((area.width() / cols) - 6.0).max(12.0);
             let by_height = ((area.height() / rows_cap) / 1.15).max(12.0);
             size = size.min(by_width).min(by_height);
@@ -6607,22 +6644,19 @@ impl App {
         }
         let step = size * 1.15;
         let rows = ((area.height() / step).floor() as usize).max(1).min(8);
-        let cols = ((list.len() + rows - 1) / rows).max(1);
-        // Столбики по центру высоты доски: так они не липнут к верхнему краю.
-        let column = list.len().min(rows);
-        let top = area.center().y - column as f32 * step * 0.5 + (step - size) * 0.5;
-        let mut idx = 0usize;
-        for c in 0..cols {
-            for r in 0..rows {
-                let Some(&item) = list.get(idx) else {
-                    return;
-                };
-                idx += 1;
-                let cx = if align_right {
-                    area.right() - size * 0.5 - c as f32 * step
-                } else {
-                    area.left() + size * 0.5 + c as f32 * step
-                };
+        // Раскладка: один столбец, пока влезает; если столбец заполнен
+        // доверху — два: пешки в первом, сильные во втором (по убыванию
+        // ценности). Каждый столбец центрируется по высоте отдельно.
+        let cols = capture_columns(list, rows);
+        for (c, col) in cols.iter().enumerate() {
+            let top = area.center().y - col.len() as f32 * step * 0.5 + (step - size) * 0.5;
+            let cx = if align_right {
+                area.right() - size * 0.5 - c as f32 * step
+            } else {
+                area.left() + size * 0.5 + c as f32 * step
+            };
+            for (r, &i) in col.iter().enumerate() {
+                let item = &list[i];
                 let cy = top + size * 0.5 + r as f32 * step;
                 // Тёмные шахматные фигуры на тёмном фоне теряются — обводим
                 // светлым. Шашки и так читаются, их не трогаем.
@@ -15292,6 +15326,49 @@ mod tests {
         assert_eq!(w2.len(), 2);
         assert_eq!(b2.len(), 1);
         assert!(!w2.iter().any(|v| v.mine));
+    }
+
+    /// Раскладка срубленных: пока влезает — один столбец; заполнен доверху —
+    /// два: пешки в первом, сильные во втором по убыванию ценности.
+    #[test]
+    fn capture_columns_split_pawns_and_strong_when_full() {
+        let item = |kind: Kind| CapturedItem {
+            kind,
+            damka: false,
+            stones: 0,
+            mine: false,
+        };
+        // 8 фигур = полный столбец: 3 пешки, конь, слон, конь, 2 ладьи.
+        let list = vec![
+            item(Kind::Pawn),
+            item(Kind::Pawn),
+            item(Kind::Pawn),
+            item(Kind::Knight),
+            item(Kind::Bishop),
+            item(Kind::Knight),
+            item(Kind::Rook),
+            item(Kind::Rook),
+        ];
+        let cols = capture_columns(&list, 8);
+        assert_eq!(cols.len(), 2, "заполненный столбец делится на два");
+        assert_eq!(cols[0], vec![0, 1, 2], "первый — только пешки");
+        let strong: Vec<Kind> = cols[1].iter().map(|&i| list[i].kind).collect();
+        assert_eq!(
+            strong,
+            vec![Kind::Rook, Kind::Rook, Kind::Knight, Kind::Bishop, Kind::Knight],
+            "сильные — по убыванию ценности; равные — в порядке взятия"
+        );
+        // Пока фигур меньше полного столбца — всё в одном столбце, как раньше.
+        let one = capture_columns(&list[..7], 8);
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0], (0..7).collect::<Vec<_>>());
+        // Одни пешки и одни сильные не теряются при разбиении.
+        let only_pawns = vec![item(Kind::Pawn); 9];
+        let cp = capture_columns(&only_pawns, 8);
+        assert_eq!(cp.iter().map(|c| c.len()).collect::<Vec<_>>(), vec![8, 1]);
+        let mut all: Vec<usize> = cp.iter().flatten().copied().collect();
+        all.sort_unstable();
+        assert_eq!(all, (0..9).collect::<Vec<_>>());
     }
 
     /// Без журнала снятий (разбор старого лога через `raw_apply`) срубленные

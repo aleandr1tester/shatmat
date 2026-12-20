@@ -148,15 +148,20 @@ settings.
 
 ## Computer
 
-The strength is chosen in the settings:
+The strength is chosen in the settings.
 
-- **Easy** — looks a couple of moves ahead and picks a random move among
-  reasonable ones. It may make a mistake, but it will not give away a queen for
-  free and will notice a mate in one.
-- **Medium** — thinks longer and looks deeper; clearly stronger than Easy.
-- **Hard** — thinks longer and looks deeper.
-- **Expert** — the strongest level: looks even deeper and thinks the longest
-  (up to 6 seconds a move).
+The rating is subjective, by feel (1 out of 10 — a breeze, 10 out of 10 —
+unbeatable):
+
+- **Easy** — *difficulty 1 out of 10*: looks a couple of moves ahead and picks
+  a random move among reasonable ones. It may make a mistake, but it will not
+  give away a queen for free and will notice a mate in one.
+- **Medium** — *difficulty 4 out of 10*: thinks longer and looks deeper;
+  clearly stronger than Easy.
+- **Hard** — *difficulty 7 out of 10*: thinks longer and looks deeper than
+  Medium.
+- **Expert** — *difficulty 9 out of 10*: the strongest level: looks even
+  deeper and thinks the longest (up to 6 seconds a move).
 
 By default, you play White. The panel has a **"You play": white / black** chip —
 it is shown in Computer mode before the game starts (and after it ends, before

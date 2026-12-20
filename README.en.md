@@ -225,8 +225,8 @@ against the computer also its colour: "Режим: с компьютером (с
 After a game the panel on the right shows the result and the **"MOVES"** list:
 clicking a move, the arrow keys or WASD step through the game right in the
 panel (`Home`/`End` — start/end, `Esc` — leave browsing), and the last capture
-is shown on the board in slow motion. At the bottom there are **"Settings"**
-and one wide **"New game"** button. There is no separate "Playback" screen any
+is shown on the board in slow motion. At the bottom, in one row, are
+**"New game"** and **"Settings"**. There is no separate "Playback" screen any
 more: after a game there is one view — the panel. To review logs use **"Open
 logs"** in the settings.
 
@@ -262,7 +262,7 @@ logs"** in the settings.
   are shown by a note under the clock and in the log's "Notes"; after a game
   there is one final panel with the move list and click-to-step browsing, or
   step with the arrow keys and WASD (Home/End, Esc — back to the result), with
-  "Settings" and one wide "New game" below; "Rules" and "New game" swapped
+  "New game" and "Settings" side by side below; "Rules" and "New game" swapped
   places; captured pieces split into two columns when full; `fix-mesa.bat` for
   old graphics cards; the computer's colour is written in the log.
 - **0.26.3** — sidebar buttons are 28 px, as in the settings; a dark window

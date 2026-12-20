@@ -2277,7 +2277,6 @@ pub struct App {
     final_ply: Option<usize>,
     /// Единый просмотр уже открыт автоматически в этой партии (после конца
     /// партии); после «Закрыть» повторно сам не открывается.
-    review_auto_done: bool,
     /// Окно «Логи партий»: список файлов из папки logs.
     logs_window: bool,
     logs_list: Vec<(PathBuf, String)>,
@@ -2670,7 +2669,6 @@ impl App {
             panel_jump: None,
             final_saved: None,
             final_ply: None,
-            review_auto_done: false,
             logs_window: false,
             logs_list: Vec::new(),
             logs_scroll: 0.0,
@@ -2794,11 +2792,6 @@ impl App {
         }
         if demo.as_deref() == Some("review") {
             app.start_review();
-        }
-        // Для скриншотов: показать панель итога так, как она выглядит после
-        // «Закрыть» единый просмотр (автооткрытие просмотра не срабатывает).
-        if std::env::var_os("SHATMAT_NO_AUTO_REVIEW").is_some() {
-            app.review_auto_done = true;
         }
         if matches!(demo.as_deref(), Some("guide") | Some("rules")) {
             app.guide = true;
@@ -3183,7 +3176,6 @@ impl App {
         // Партия началась — подсказки первого запуска больше не нужны.
         self.hints_done = true;
         self.game.paused = false;
-        self.review_auto_done = false;
         // В лобби памятка раскрыта, а в партии по умолчанию свёрнута:
         // журнал ходов важнее, правила можно раскрыть ссылкой.
         self.rules_open = false;
@@ -3260,7 +3252,6 @@ impl App {
         self.review_saved = None;
         self.review_return = None;
         self.review_ply = 0;
-        self.review_auto_done = false;
         self.twilight_sounded = false;
         self.replay = 0.0;
         self.note_seen = 0;
@@ -4735,7 +4726,18 @@ impl App {
         sides.push(None);
         let mut full_move = 0usize;
         let mut prev_phase: Option<Phase> = None;
+        // Продолжение серии взятий: та же сторона и фаза, шашка бьёт дальше
+        // с клетки, куда только что встала. Серия — один ход, поэтому в
+        // списке такое продолжение помечаем стрелкой «↳», чтобы не
+        // читалось как два хода подряд.
+        let mut prev: Option<&game::MoveRecord> = None;
         for (i, r) in saved.history.iter().enumerate() {
+            let continues = prev.map_or(false, |p| {
+                p.side == r.side
+                    && p.phase == r.phase
+                    && p.captured.is_some()
+                    && p.to == r.from
+            });
             let mv = if r.from == r.to {
                 // Ход-камень «Ловушек»: «камень d5».
                 format!("{} {}", i18n::tr("камень"), game::sq_name(r.from))
@@ -4753,11 +4755,14 @@ impl App {
             }
             let ply = i + 1;
             let switched = prev_phase.is_some() && prev_phase != Some(r.phase);
+            // «↳» — продолжение серии взятий (один ход по правилам).
+            let mv = if continues { format!("↳ {mv}") } else { mv };
             out.push(format!("{ply}.{full_move} {mv}"));
             switches.push(switched);
             phases.push(Some(r.phase));
             sides.push(Some(r.side));
             prev_phase = Some(r.phase);
+            prev = Some(r);
         }
         (out, switches, phases, sides)
     }
@@ -8514,8 +8519,6 @@ impl App {
                         if button(ui, new_btn, "К концу", true, &cur,12.0) {
                             self.exit_final_view();
                         }
-                    } else if button(ui, new_btn, "Просмотр", false, &cur,12.0) {
-                        self.start_review();
                     }
                     // Чип «поменяться цветами» — кликабельная подпись под часами.
                     if !self.net_rematch_pending {
@@ -8534,16 +8537,22 @@ impl App {
                     }
                 }
             } else {
-                if button(ui, play_btn, "Новая партия", true, &cur,12.0) {
-                    self.new_game();
-                }
                 if self.final_ply.is_some() {
-                    // Листаем прямо здесь: кнопка возвращает к итоговой позиции.
+                    // Листаем прямо здесь: «К концу» возвращает к итоговой
+                    // позиции; рядом — «Новая партия».
+                    if button(ui, play_btn, "Новая партия", true, &cur,12.0) {
+                        self.new_game();
+                    }
                     if button(ui, new_btn, "К концу", true, &cur,12.0) {
                         self.exit_final_view();
                     }
-                } else if button(ui, new_btn, "Просмотр", false, &cur,12.0) {
-                    self.start_review();
+                } else {
+                    // «Просмотр» убран: после партии одно отображение — эта
+                    // панель итога со списком ходов (клик по ходу листает).
+                    let full = Rect::from_min_size(play_btn.min, Vec2::new(w, 28.0));
+                    if button(ui, full, "Новая партия", true, &cur,12.0) {
+                        self.new_game();
+                    }
                 }
             }
             return;
@@ -13875,29 +13884,9 @@ impl eframe::App for App {
         if self.game.is_over() && !self.log_written {
             self.finalize_log("");
         }
-        // Партия окончена — открываем единый просмотр (тот же экран, что
-        // «Просмотр» и «Просмотр лога»), один раз на партию. После «Закрыть»
-        // остаётся короткая панель итога с кнопками.
-        // Ждём, пока проиграется повтор финального хода (2,8 с): раньше
-        // авто-просмотр открывался в тот же кадр и «съедал» и фанфару, и
-        // повтор — они запускались только после «Закрыть».
-        if self.game.is_over()
-            && self.started
-            && !self.review
-            && !self.review_auto_done
-            && self.mode != Mode::Network
-            && !self.settings
-            && !self.journal
-            && !self.logs_window
-            && !self.net_window
-            && !self.guide
-            && !self.report_open
-            && self.final_ply.is_none()
-            && self.replay >= 2.8
-        {
-            self.review_auto_done = true;
-            self.start_review();
-        }
+        // После партии — панель итога со списком ходов: одно отображение.
+        // Авто-просмотра и экрана «Просмотр» для своей партии больше нет;
+        // клик по ходу листает партию прямо в панели (`set_final_ply`).
         // Автосохранение лога: партия не должна теряться при аварийном выходе.
         self.autosave_log();
         if self.lite {

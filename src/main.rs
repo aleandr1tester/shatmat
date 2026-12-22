@@ -2908,6 +2908,62 @@ impl App {
         if self.report_open {
             return;
         }
+        // После партии стрелки и WASD листают её прямо в панели итога:
+        // влево/вверх (A, W) — назад, вправо/вниз (D, S) — вперёд,
+        // Home/End — к началу/концу, Esc — выйти из листания к итогу.
+        // Проверяем это ДО `wants_keyboard_input()`: в панели итога нет
+        // текстовых полей, а фокус, оставшийся на каком-нибудь виджете,
+        // не должен глушить листание (жалоба: клавиши не работали).
+        if self.game.is_over()
+            && self.started
+            && !self.review
+            && !self.settings
+            && !self.journal
+            && !self.guide
+            && !self.logs_window
+            && !self.net_window
+        {
+            let back = ctx.input(|i| {
+                i.key_pressed(egui::Key::ArrowLeft)
+                    || i.key_pressed(egui::Key::A)
+                    || i.key_pressed(egui::Key::ArrowUp)
+                    || i.key_pressed(egui::Key::W)
+            });
+            let forward = ctx.input(|i| {
+                i.key_pressed(egui::Key::ArrowRight)
+                    || i.key_pressed(egui::Key::D)
+                    || i.key_pressed(egui::Key::ArrowDown)
+                    || i.key_pressed(egui::Key::S)
+            });
+            let home = ctx.input(|i| i.key_pressed(egui::Key::Home));
+            let end = ctx.input(|i| i.key_pressed(egui::Key::End));
+            let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+            if esc && self.final_ply.is_some() {
+                self.exit_final_view();
+                return;
+            }
+            if back || forward || home || end {
+                let max = if self.final_ply.is_some() {
+                    self.final_max()
+                } else {
+                    self.game.snapshots.len().saturating_sub(1)
+                };
+                let cur_ply = self.final_ply.unwrap_or(max);
+                let next = if home {
+                    0
+                } else if end {
+                    max
+                } else if back {
+                    cur_ply.saturating_sub(1)
+                } else {
+                    (cur_ply + 1).min(max)
+                };
+                if next != cur_ply {
+                    self.set_final_ply(next);
+                }
+                return;
+            }
+        }
         // Пока текст набирают в поле (чат, приветствие, код правил), горячие
         // клавиши игры молчат: иначе «h» открывает гид, «r» начинает партию,
         // а пробел ставит паузу прямо во время набора.
@@ -2956,58 +3012,6 @@ impl App {
                 self.set_review_ply(self.review_ply + 1);
             }
             return;
-        }
-        // После партии стрелки и WASD листают её прямо в панели итога:
-        // влево/вверх (A, W) — назад, вправо/вниз (D, S) — вперёд,
-        // Home/End — к началу/концу, Esc — выйти из листания к итогу.
-        if self.game.is_over()
-            && self.started
-            && !self.settings
-            && !self.journal
-            && !self.guide
-            && !self.logs_window
-            && !self.net_window
-        {
-            let back = ctx.input(|i| {
-                i.key_pressed(egui::Key::ArrowLeft)
-                    || i.key_pressed(egui::Key::A)
-                    || i.key_pressed(egui::Key::ArrowUp)
-                    || i.key_pressed(egui::Key::W)
-            });
-            let forward = ctx.input(|i| {
-                i.key_pressed(egui::Key::ArrowRight)
-                    || i.key_pressed(egui::Key::D)
-                    || i.key_pressed(egui::Key::ArrowDown)
-                    || i.key_pressed(egui::Key::S)
-            });
-            let home = ctx.input(|i| i.key_pressed(egui::Key::Home));
-            let end = ctx.input(|i| i.key_pressed(egui::Key::End));
-            let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-            if esc && self.final_ply.is_some() {
-                self.exit_final_view();
-                return;
-            }
-            if back || forward || home || end {
-                let max = if self.final_ply.is_some() {
-                    self.final_max()
-                } else {
-                    self.game.snapshots.len().saturating_sub(1)
-                };
-                let cur_ply = self.final_ply.unwrap_or(max);
-                let next = if home {
-                    0
-                } else if end {
-                    max
-                } else if back {
-                    cur_ply.saturating_sub(1)
-                } else {
-                    (cur_ply + 1).min(max)
-                };
-                if next != cur_ply {
-                    self.set_final_ply(next);
-                }
-                return;
-            }
         }
         if self.guide {
             if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -13960,7 +13964,41 @@ impl eframe::App for App {
 
         let layout = Layout::new(ctx);
         self.handle_keys(ctx);
-        self.handle_pointer(ctx, &layout);
+        // После партии колесо над доской листает ходы прямо в панели итога
+        // (как и клик/стрелки/WASD); колесо над списком прокручивает сам список.
+        let mut wheel_stepped = false;
+        if self.game.is_over()
+            && self.started
+            && !self.review
+            && !self.settings
+            && !self.journal
+            && !self.logs_window
+            && !self.net_window
+            && !self.guide
+            && !self.report_open
+        {
+            let (wheel, ptr) = ctx.input(|i| (i.raw_scroll_delta.y, i.pointer.latest_pos()));
+            if wheel.abs() > 0.5 && ptr.map(|p| layout.board.contains(p)).unwrap_or(false) {
+                let max = if self.final_ply.is_some() {
+                    self.final_max()
+                } else {
+                    self.game.snapshots.len().saturating_sub(1)
+                };
+                let cur_ply = self.final_ply.unwrap_or(max);
+                let next = if wheel > 0.0 {
+                    cur_ply.saturating_sub(1)
+                } else {
+                    (cur_ply + 1).min(max)
+                };
+                if next != cur_ply {
+                    self.set_final_ply(next);
+                    wheel_stepped = true;
+                }
+            }
+        }
+        if !wheel_stepped {
+            self.handle_pointer(ctx, &layout);
+        }
         self.draw(ctx, &layout);
         self.handle_shot(ctx);
         self.handle_frames(ctx);

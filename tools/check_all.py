@@ -186,6 +186,29 @@ def check_net():
         errors.append("сетевой автотест: " + (tail[-1] if tail else "ошибка"))
 
 
+def check_web_sync():
+    """Веб-сборка не должна быть старше ядра (правила игры и ИИ).
+
+    `src/game.rs` (правила), `src/ai.rs` (ИИ) и `src/rulecode.rs` — общий код
+    desktop и web. Если ядро поменяли, а wasm не пересобрали — web играет по
+    старым правилам/ИИ. Остальные расхождения web ↔ desktop (звук, настройки,
+    паки, сеть, вёрстка) перечислены в docs/web/README.md — о них сообщаем
+    отдельно до релиза.
+    """
+    wasm = os.path.join(ROOT, "docs", "web", "pkg", "shatmat_bg.wasm")
+    if not os.path.exists(wasm):
+        warnings.append("нет web-сборки docs/web/pkg/shatmat_bg.wasm — соберите tools/build_web.ps1")
+        return
+    wasm_t = os.path.getmtime(wasm)
+    core = ["src/game.rs", "src/ai.rs", "src/rulecode.rs"]
+    stale = [f for f in core if os.path.getmtime(os.path.join(ROOT, f)) > wasm_t]
+    if stale:
+        errors.append(
+            "web-сборка старше ядра (%s) — пересоберите tools/build_web.ps1 и проверьте web"
+            % ", ".join(stale)
+        )
+
+
 def main():
     # Тяжёлый UI-тест (кнопки/текст/языки) вынесен в tools/test_ui.py:
     # он долгий и запускается только перед публикацией (tools/release.ps1).
@@ -193,6 +216,7 @@ def main():
     check_docs()
     check_modals()
     check_site()
+    check_web_sync()
     check_net()
     for w in warnings:
         print("предупреждение: " + w)

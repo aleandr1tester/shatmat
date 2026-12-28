@@ -274,6 +274,38 @@ fn style_window_caption() -> bool {
 /// останется в `logs/startup.log` и в окне ошибки. Затем читается язык
 /// и разбираются аргументы: `--replay`, `--arena` и `--screenshot`
 /// завершают работу до создания окна, поэтому не требуют видеокарты.
+/// Ключ настроек в localStorage браузера.
+const WEB_SETTINGS_KEY: &str = "shatmat.settings";
+
+/// Прочитать сохранённые настройки: на десктопе — `settings.cfg`, в wasm —
+/// localStorage браузера (тот же текст `ключ=значение`).
+fn settings_read() -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let ls = web_sys::window()?.local_storage().ok()??;
+        ls.get_item(WEB_SETTINGS_KEY).ok()?
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::fs::read_to_string(App::settings_path()).ok()
+    }
+}
+
+/// Записать настройки: на десктопе — `settings.cfg`, в wasm — localStorage.
+fn settings_write(text: &str) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let Some(ls) = web_sys::window().and_then(|w| w.local_storage().ok()).flatten() else {
+            return false;
+        };
+        ls.set_item(WEB_SETTINGS_KEY, text).is_ok()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::fs::write(App::settings_path(), text).is_ok()
+    }
+}
+
 /// Запуск фоновой задачи: на десктопе — отдельный поток, в wasm — синхронно.
 ///
 /// В браузере потоков нет: поиск хода ИИ считается прямо в кадре (интерфейс
@@ -691,11 +723,8 @@ fn main() -> eframe::Result<()> {
             let scripted = shot_for_app.is_some()
                 || demo_for_app.is_some()
                 || frames_dir_for_app.is_some();
-            if !scripted {
-                let path = App::settings_path();
-                if !path.exists() {
-                    let _ = std::fs::write(path, app.settings_snapshot());
-                }
+            if !scripted && settings_read().is_none() {
+                settings_write(&app.settings_snapshot());
             }
             app.settings_last = app.settings_snapshot();
             // Скриншоты: открытые настройки с раскрытой памяткой правил.
@@ -9012,14 +9041,14 @@ hints_done={}
             return;
         }
         self.settings_last = snap.clone();
-        let path = Self::settings_path();
         // Сбой записи не должен мешать игре: настройки — удобство, не данные.
-        let _ = std::fs::write(path, snap);
+        // На десктопе это settings.cfg, в браузере — localStorage.
+        let _ = settings_write(&snap);
     }
 
     /// Применяет настройки с прошлого запуска. Нет файла — остаются заводские.
     fn apply_saved_settings(&mut self) {
-        let Ok(text) = std::fs::read_to_string(Self::settings_path()) else {
+        let Some(text) = settings_read() else {
             return;
         };
         let mut map = std::collections::HashMap::new();

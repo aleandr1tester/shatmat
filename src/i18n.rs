@@ -158,12 +158,29 @@ pub fn init() {
     // Порядок выбора: сохранённый выбор игрока → язык системы → русский.
     // Так на английской Windows игра сразу открывается по-английски, но
     // явный выбор в настройках всегда главнее.
-    let lang = std::fs::read_to_string(lang_dir().join("current.txt"))
-        .ok()
-        .and_then(|s| Lang::from_code(&s))
+    let saved = saved_lang_code();
+    let lang = saved
+        .as_deref()
+        .and_then(Lang::from_code)
         .or_else(system_lang)
         .unwrap_or(Lang::Ru);
     set_lang(lang);
+}
+
+/// Ключ языка в localStorage браузера.
+const WEB_LANG_KEY: &str = "shatmat.lang";
+
+/// Сохранённый код языка: desktop — `lang/current.txt`, wasm — localStorage.
+fn saved_lang_code() -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let ls = web_sys::window()?.local_storage().ok()??;
+        ls.get_item(WEB_LANG_KEY).ok()?
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::fs::read_to_string(lang_dir().join("current.txt")).ok()
+    }
 }
 
 /// Основной язык интерфейса системы, если игра его поддерживает.
@@ -224,8 +241,17 @@ pub fn set_lang(lang: Lang) {
     LANG.store(lang as u8, Ordering::Relaxed);
     let map = load_catalog(lang);
     *catalog().lock().unwrap() = map;
-    let _ = std::fs::create_dir_all(lang_dir());
-    let _ = std::fs::write(lang_dir().join("current.txt"), lang.code());
+    #[cfg(target_arch = "wasm32")]
+    {
+        if let Some(ls) = web_sys::window().and_then(|w| w.local_storage().ok()).flatten() {
+            let _ = ls.set_item(WEB_LANG_KEY, lang.code());
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = std::fs::create_dir_all(lang_dir());
+        let _ = std::fs::write(lang_dir().join("current.txt"), lang.code());
+    }
 }
 
 /// Перевод строки-идентификатора. Для русского возвращает исходную строку.

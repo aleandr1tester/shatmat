@@ -24,7 +24,7 @@ eframe = { version = "0.31", default-features = false, features = ["glow", "defa
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
-web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement", "Storage", "console", "Location", "Performance", "AudioContext", "AudioBuffer", "AudioBufferSourceNode", "GainNode", "AudioParam", "AudioNode", "AudioDestinationNode", "Worker", "WorkerOptions", "WorkerType", "MessageEvent"] }
+web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement", "Storage", "console", "Location", "Performance", "AudioContext", "AudioBuffer", "AudioBufferSourceNode", "GainNode", "AudioParam", "AudioNode", "AudioDestinationNode", "Worker", "WorkerOptions", "WorkerType", "MessageEvent", "WebSocket", "CloseEvent", "Event", "Response", "HtmlDocument"] }
 
 
 [profile.release]

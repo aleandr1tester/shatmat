@@ -1,0 +1,19 @@
+# Релей ShatMat: Worker + Durable Object «комната по коду».
+# Деплой: cd worker && npx wrangler deploy
+# Адрес получится https://shatmat-relay.<сабдомен>.workers.dev
+name = "shatmat-relay"
+main = "src/index.js"
+compatibility_date = "2026-12-27"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+# Первая миграция: класс Room хранится в SQLite-хранилище Durable Object
+# (на бесплатном плане доступно только оно).
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[observability]
+enabled = true

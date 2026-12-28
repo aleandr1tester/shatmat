@@ -29,7 +29,7 @@ mod music;
 #[cfg(not(target_arch = "wasm32"))]
 mod net;
 #[cfg(target_arch = "wasm32")]
-#[path = "net_stub.rs"]
+#[path = "net_wasm.rs"]
 mod net;
 #[cfg(not(target_arch = "wasm32"))]
 mod nettest;
@@ -65,7 +65,7 @@ fn version_label() -> String {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        version_label()
+        format!("v{}", VERSION)
     }
 }
 
@@ -387,10 +387,14 @@ mod web_ai {
 const WEB_SETTINGS_KEY: &str = "shatmat.settings";
 
 /// Прочитать сохранённые настройки: на десктопе — `settings.cfg`, в wasm —
-/// localStorage браузера (тот же текст `ключ=значение`).
+/// cookie браузера (`shatmat.settings`), с запасным чтением из localStorage
+/// (там настройки лежали в прежних версиях).
 fn settings_read() -> Option<String> {
     #[cfg(target_arch = "wasm32")]
     {
+        if let Some(text) = i18n::cookie_get(WEB_SETTINGS_KEY) {
+            return Some(text);
+        }
         let ls = web_sys::window()?.local_storage().ok()??;
         ls.get_item(WEB_SETTINGS_KEY).ok()?
     }
@@ -400,14 +404,16 @@ fn settings_read() -> Option<String> {
     }
 }
 
-/// Записать настройки: на десктопе — `settings.cfg`, в wasm — localStorage.
+/// Записать настройки: на десктопе — `settings.cfg`, в wasm — cookie
+/// (основное хранилище) и localStorage (копия для старых версий/страховка).
 fn settings_write(text: &str) -> bool {
     #[cfg(target_arch = "wasm32")]
     {
-        let Some(ls) = web_sys::window().and_then(|w| w.local_storage().ok()).flatten() else {
-            return false;
-        };
-        ls.set_item(WEB_SETTINGS_KEY, text).is_ok()
+        i18n::cookie_set(WEB_SETTINGS_KEY, text);
+        if let Some(ls) = web_sys::window().and_then(|w| w.local_storage().ok()).flatten() {
+            let _ = ls.set_item(WEB_SETTINGS_KEY, text);
+        }
+        true
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -430,10 +436,91 @@ fn spawn_bg<F: FnOnce() + 'static>(f: F) {
     f();
 }
 
+/// Язык по стране посетителя (web). Если игрок ещё не выбирал язык, спрашиваем
+/// у нашего Worker `/geo` страну (её определяет Cloudflare по IP) и ставим
+/// доступный перевод: RU→ru, ES→es, DE→de, FR→fr, TR→tr,
+/// любая другая страна → en. Нет связи/таймаут 4 с — остаётся язык браузера
+/// (`navigator.language`, а если он не поддерживается — английский).
+/// Выбранный язык сохраняется в cookie `shatmat.lang` (см. `i18n::set_lang`).
+/// Язык web-версии по стране IP: только пять стран, для остальных — английский.
+/// (Страна приходит от Cloudflare в `/geo`; см. `start_geo_language`.)
+fn web_lang_for_country(country: &str) -> i18n::Lang {
+    match country {
+        "RU" => i18n::Lang::Ru,
+        "ES" => i18n::Lang::Es,
+        "DE" => i18n::Lang::De,
+        "FR" => i18n::Lang::Fr,
+        "TR" => i18n::Lang::Tr,
+        _ => i18n::Lang::En,
+    }
+}
+
+/// Достаёт двухбуквенную страну из ответа релея `{"country":"ES"}`.
+fn geo_country_from_json(s: &str) -> Option<String> {
+    let i = s.find("\"country\":\"")? + 11;
+    let code = s.get(i..i + 2)?;
+    code.chars().all(|c| c.is_ascii_uppercase()).then(|| code.to_string())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn start_geo_language() {
+    use wasm_bindgen::JsCast;
+    // Явный выбор игрока (cookie/localStorage) главнее страны.
+    if i18n::saved_lang_code().is_some() {
+        return;
+    }
+    wasm_bindgen_futures::spawn_local(async move {
+        let Some(win) = web_sys::window() else {
+            return;
+        };
+        let relay = net::query_relay().unwrap_or_else(|| net::RELAY_URL.to_string());
+        let base = relay.trim_end_matches('/');
+        let http = if let Some(r) = base.strip_prefix("wss://") {
+            format!("https://{r}")
+        } else if let Some(r) = base.strip_prefix("ws://") {
+            format!("http://{r}")
+        } else {
+            base.to_string()
+        };
+        let url = format!("{http}/geo");
+        let country: Option<String> = async {
+            let prom = win.fetch_with_str(&url);
+            // Страховка: если релей недоступен, ждать ответа вечно не нужно.
+            let timeout = js_sys::Promise::new(&mut |resolve, _reject| {
+                let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, 4000);
+            });
+            let arr = js_sys::Array::of2(&prom, &timeout);
+            let winner = wasm_bindgen_futures::JsFuture::from(js_sys::Promise::race(&arr))
+                .await
+                .ok()?;
+            let resp: web_sys::Response = winner.dyn_into().ok()?;
+            if !resp.ok() {
+                return None;
+            }
+            let text = wasm_bindgen_futures::JsFuture::from(resp.text().ok()?).await.ok()?;
+            let s = text.as_string()?;
+            geo_country_from_json(&s)
+        }
+        .await;
+        // Пока ждали — игрок мог сам выбрать язык в настройках.
+        if i18n::saved_lang_code().is_some() {
+            return;
+        }
+        let Some(country) = country.as_deref() else {
+            return; // нет связи с релеем — остаётся язык браузера
+        };
+        i18n::set_lang(web_lang_for_country(country));
+    });
+}
+
 #[cfg(target_arch = "wasm32")]
 fn main() {
     use eframe::wasm_bindgen::JsCast as _;
     wasm_bindgen_futures::spawn_local(async {
+        // Язык: сохранённый выбор → язык браузера; дальше страна IP может
+        // уточнить его (start_geo_language), если выбора ещё не было.
+        i18n::init();
+        start_geo_language();
         let window = web_sys::window().expect("no window");
         let document = window.document().expect("no document");
         let canvas = document
@@ -449,6 +536,7 @@ fn main() {
                 Box::new(|cc| {
                     let mut app = App::new(cc, None, None, None);
                     app.apply_saved_settings();
+                    app.web_init_net();
                     Ok(Box::new(app))
                 }),
             )
@@ -2570,6 +2658,10 @@ pub struct App {
     net: Option<net::Net>,
     /// Запрос на поднятие сети из интерфейса (выполняется в update()).
     net_open_requested: bool,
+    /// Автовход в комнату из ссылки `?room=CODE` (только wasm).
+    net_auto_join: Option<String>,
+    /// Нет связи с сервером игры (Cloudflare): показываем спокойное уведомление.
+    net_offline: bool,
     /// Открыто ли окно сети.
     net_window: bool,
     net_rect: Rect,
@@ -2949,6 +3041,8 @@ impl App {
         None
     },
     net_open_requested: false,
+            net_auto_join: None,
+            net_offline: false,
             net_window: demo.as_deref() == Some("net"),
             net_rect: Rect::NOTHING,
             net_addr_input: String::new(),
@@ -4757,6 +4851,25 @@ impl App {
 
     /// Отправить отчёт в форму в фоне: интерфейс не замирает на время сети.
     fn report_submit(&mut self) {
+        // В браузере нет WinINet: прямой POST не отправить, поэтому сразу
+        // открываем форму с заполненными полями (лог — в буфере для вставки).
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(log) = self.report_log_text() {
+                self.report_copy_pending = Some(log);
+            }
+            match self.open_report_form() {
+                Some(_) => {
+                    self.report_status =
+                        i18n::tr("Форма открыта в новой вкладке — отправьте её там").to_string();
+                }
+                None => {
+                    self.report_status =
+                        i18n::tr("Форма не настроена — сохраните отчёт в файл").to_string();
+                }
+            }
+            return;
+        }
         if self.report_send.is_some() {
             return;
         }
@@ -8015,6 +8128,18 @@ impl App {
             }
         }
         y += chip_h + 8.0;
+        #[cfg(target_arch = "wasm32")]
+        if self.net_offline {
+            text_fit(
+                painter,
+                Pos2::new(chips_x, y),
+                &i18n::tr("Онлайн-игра недоступна: нет связи с сервером (Cloudflare)").to_string(),
+                chips_w,
+                10.0,
+                alpha(cur.text_dim, 0.72),
+            );
+            y += 14.0;
+        }
         if self.mode == Mode::Computer {
             text(
                 painter,
@@ -9514,7 +9639,12 @@ hints_done={}
             ui.set_clip_rect(clip_area);
             let painter = &ui.painter().clone();
             let mut ly = top - off;
-group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
+// В web журнала партий нет — заголовок короче, остаются звук и отчёт.
+        #[cfg(target_arch = "wasm32")]
+        let sound_group = i18n::tr("Звук и отчёт");
+        #[cfg(not(target_arch = "wasm32"))]
+        let sound_group = i18n::tr("Звук и журнал");
+        group_title(painter, x, ly, sound_group, pal.accent);
         ly += 21.0;
         let sound_on = sound::enabled();
         let sound_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
@@ -9533,138 +9663,146 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         }
         ly += 34.0;
 
-        text(
-            painter,
-            Pos2::new(x, ly),
-            Align2::LEFT_TOP,
-            i18n::tr("ИСТОЧНИК"),
-            9.0,
-            alpha(pal.text_dim, 0.75),
-        );
-        ly += 15.0;
-        let chip_w = (left_w - 8.0) * 0.5;
-        let builtin = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(chip_w, 28.0));
-        let custom = Rect::from_min_size(Pos2::new(x + chip_w + 8.0, ly), Vec2::new(chip_w, 28.0));
-        if chip(ui, builtin, i18n::tr("Встроенные"), !sound::use_files(), &pal) {
-            sound::set_use_files(false);
-        }
-        if chip(ui, custom, i18n::tr("Из папки sounds"), sound::use_files(), &pal) {
-            sound::set_use_files(true);
-        }
-        ly += 36.0;
-
-        text(
-            painter,
-            Pos2::new(x, ly),
-            Align2::LEFT_TOP,
-            i18n::tr("МУЗЫКА"),
-            9.0,
-            alpha(pal.text_dim, 0.75),
-        );
-        ly += 15.0;
-        let music_avail = music::available();
-        let music_on = music::enabled();
-        let mut music_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
-        let label = if !music_avail {
-            i18n::tr("Музыка: нет music/theme.wav")
-        } else if music_on {
-            i18n::tr("Музыка: включена")
-        } else {
-            i18n::tr("Музыка: выключена")
-        };
-        let next_btn_w = 44.0;
-        let repeat_btn_w = 44.0;
-        let gap = 8.0;
-        let show_next = music_avail && music_on && music::track_count() > 1;
-        let show_repeat = music_avail && music_on;
-        // Справа от кнопки музыки — «следующий трек», ещё правее «повтор».
-        let buttons_w = (if show_next { next_btn_w + gap } else { 0.0 })
-            + if show_repeat { repeat_btn_w + gap } else { 0.0 };
-        if buttons_w > 0.0 {
-            music_btn.max.x = x + left_w - buttons_w;
-        }
-        if button(ui, music_btn, label, music_on && music_avail, &pal,12.0) && music_avail {
-            music::set_enabled(!music_on);
-        }
-        let mut cursor = x + left_w;
-        if show_repeat {
-            cursor -= repeat_btn_w;
-            let repeat_btn = Rect::from_min_size(Pos2::new(cursor, ly), Vec2::new(repeat_btn_w, 28.0));
-            let repeat_active = music::is_repeat_one();
-            if button(ui, repeat_btn, "", repeat_active, &pal, 0.0) {
-                music::set_repeat_one(!repeat_active);
-            }
-            let icon_color = if repeat_active {
-                Color32::from_rgb(22, 18, 26)
-            } else {
-                // Неактивная кнопка приглушена, как в макете: видно, что
-                // повтор выключен, но кнопка доступна.
-                alpha(pal.text, 0.45)
-            };
-            repeat_one_icon(painter, repeat_btn, icon_color);
-            cursor -= gap;
-        }
-        if show_next {
-            cursor -= next_btn_w;
-            let next_btn = Rect::from_min_size(Pos2::new(cursor, ly), Vec2::new(next_btn_w, 28.0));
-            if button(ui, next_btn, "⏭", false, &pal, 14.0) {
-                music::next();
-            }
-        }
-        ly += 32.0;
-        // Плейлист: сколько треков и что играет сейчас.
-        if music_avail {
-            let n = music::track_count();
-            // Счётчик и разделитель стоят на месте — прокручивается только
-            // название трека, чтобы число треков всегда было видно.
-            let mut prefix = i18n::trf("В плейлисте: {n}", &[("n", &n.to_string())]);
-            let name = if music_on { music::current_label() } else { None };
-            if name.is_some() {
-                prefix.push_str(" · ");
-            }
-            let color = alpha(pal.text_dim, 0.9);
-            let prefix_galley = painter.layout_no_wrap(
-                prefix.clone(),
-                FontId::proportional(10.5),
-                color,
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            text(
+                painter,
+                Pos2::new(x, ly),
+                Align2::LEFT_TOP,
+                i18n::tr("ИСТОЧНИК"),
+                9.0,
+                alpha(pal.text_dim, 0.75),
             );
-            let prefix_w = prefix_galley.size().x;
-            painter.galley(Pos2::new(x, ly), prefix_galley, color);
-            if let Some(name) = name {
-                marquee_text(
-                    ui,
-                    painter,
-                    Pos2::new(x + prefix_w, ly),
-                    (left_w - prefix_w).max(1.0),
-                    &name,
-                    10.5,
+            ly += 15.0;
+            let chip_w = (left_w - 8.0) * 0.5;
+            let builtin = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(chip_w, 28.0));
+            let custom = Rect::from_min_size(Pos2::new(x + chip_w + 8.0, ly), Vec2::new(chip_w, 28.0));
+            if chip(ui, builtin, i18n::tr("Встроенные"), !sound::use_files(), &pal) {
+                sound::set_use_files(false);
+            }
+            if chip(ui, custom, i18n::tr("Из папки sounds"), sound::use_files(), &pal) {
+                sound::set_use_files(true);
+            }
+            ly += 36.0;
+
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            text(
+                painter,
+                Pos2::new(x, ly),
+                Align2::LEFT_TOP,
+                i18n::tr("МУЗЫКА"),
+                9.0,
+                alpha(pal.text_dim, 0.75),
+            );
+            ly += 15.0;
+            let music_avail = music::available();
+            let music_on = music::enabled();
+            let mut music_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
+            let label = if !music_avail {
+                i18n::tr("Музыка: нет music/theme.wav")
+            } else if music_on {
+                i18n::tr("Музыка: включена")
+            } else {
+                i18n::tr("Музыка: выключена")
+            };
+            let next_btn_w = 44.0;
+            let repeat_btn_w = 44.0;
+            let gap = 8.0;
+            let show_next = music_avail && music_on && music::track_count() > 1;
+            let show_repeat = music_avail && music_on;
+            // Справа от кнопки музыки — «следующий трек», ещё правее «повтор».
+            let buttons_w = (if show_next { next_btn_w + gap } else { 0.0 })
+                + if show_repeat { repeat_btn_w + gap } else { 0.0 };
+            if buttons_w > 0.0 {
+                music_btn.max.x = x + left_w - buttons_w;
+            }
+            if button(ui, music_btn, label, music_on && music_avail, &pal,12.0) && music_avail {
+                music::set_enabled(!music_on);
+            }
+            let mut cursor = x + left_w;
+            if show_repeat {
+                cursor -= repeat_btn_w;
+                let repeat_btn = Rect::from_min_size(Pos2::new(cursor, ly), Vec2::new(repeat_btn_w, 28.0));
+                let repeat_active = music::is_repeat_one();
+                if button(ui, repeat_btn, "", repeat_active, &pal, 0.0) {
+                    music::set_repeat_one(!repeat_active);
+                }
+                let icon_color = if repeat_active {
+                    Color32::from_rgb(22, 18, 26)
+                } else {
+                    // Неактивная кнопка приглушена, как в макете: видно, что
+                    // повтор выключен, но кнопка доступна.
+                    alpha(pal.text, 0.45)
+                };
+                repeat_one_icon(painter, repeat_btn, icon_color);
+                cursor -= gap;
+            }
+            if show_next {
+                cursor -= next_btn_w;
+                let next_btn = Rect::from_min_size(Pos2::new(cursor, ly), Vec2::new(next_btn_w, 28.0));
+                if button(ui, next_btn, "⏭", false, &pal, 14.0) {
+                    music::next();
+                }
+            }
+            ly += 32.0;
+            // Плейлист: сколько треков и что играет сейчас.
+            if music_avail {
+                let n = music::track_count();
+                // Счётчик и разделитель стоят на месте — прокручивается только
+                // название трека, чтобы число треков всегда было видно.
+                let mut prefix = i18n::trf("В плейлисте: {n}", &[("n", &n.to_string())]);
+                let name = if music_on { music::current_label() } else { None };
+                if name.is_some() {
+                    prefix.push_str(" · ");
+                }
+                let color = alpha(pal.text_dim, 0.9);
+                let prefix_galley = painter.layout_no_wrap(
+                    prefix.clone(),
+                    FontId::proportional(10.5),
                     color,
                 );
+                let prefix_w = prefix_galley.size().x;
+                painter.galley(Pos2::new(x, ly), prefix_galley, color);
+                if let Some(name) = name {
+                    marquee_text(
+                        ui,
+                        painter,
+                        Pos2::new(x + prefix_w, ly),
+                        (left_w - prefix_w).max(1.0),
+                        &name,
+                        10.5,
+                        color,
+                    );
+                }
+                ly += 20.0;
             }
-            ly += 20.0;
+            text(
+                painter,
+                Pos2::new(x, ly),
+                Align2::LEFT_TOP,
+                i18n::tr("ГРОМКОСТЬ МУЗЫКИ"),
+                9.0,
+                alpha(pal.text_dim, 0.75),
+            );
+            ly += 18.0;
+            if let Some(v) = volume_slider(
+                ui,
+                painter,
+                x,
+                ly,
+                left_w,
+                music::volume() as f32,
+                &pal,
+                "music_volume",
+            ) {
+                music::set_volume(v as u32);
+            }
+            ly += 30.0;
+
         }
-        text(
-            painter,
-            Pos2::new(x, ly),
-            Align2::LEFT_TOP,
-            i18n::tr("ГРОМКОСТЬ МУЗЫКИ"),
-            9.0,
-            alpha(pal.text_dim, 0.75),
-        );
-        ly += 18.0;
-        if let Some(v) = volume_slider(
-            ui,
-            painter,
-            x,
-            ly,
-            left_w,
-            music::volume() as f32,
-            &pal,
-            "music_volume",
-        ) {
-            music::set_volume(v as u32);
-        }
-        ly += 30.0;
         text(
             painter,
             Pos2::new(x, ly),
@@ -9769,63 +9907,75 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
 
         
 
-        text(
-            painter,
-            Pos2::new(x, ly),
-            Align2::LEFT_TOP,
-            i18n::tr("ЛОГИ ПАРТИЙ"),
-            9.0,
-            alpha(pal.text_dim, 0.75),
-        );
-        ly += 15.0;
-        // Две кнопки в один ряд: включение логов и список партий.
-        let log_on = self.log_enabled;
-        let log_w = (left_w - 8.0) * 0.5;
-        let log_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(log_w, 28.0));
-        if chip(
-            ui,
-            log_btn,
-            if log_on {
-                i18n::tr("Логи: включены")
-            } else {
-                i18n::tr("Логи: выключены")
-            },
-            log_on,
-            &pal,
-        ) {
-            self.log_enabled = !log_on;
-            if !self.log_enabled {
-                // Запись выключили посреди партии — черновик тоже убираем.
-                if let Some(p) = self.log_autosave.take() {
-                    let _ = std::fs::remove_file(p);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            text(
+                painter,
+                Pos2::new(x, ly),
+                Align2::LEFT_TOP,
+                i18n::tr("ЛОГИ ПАРТИЙ"),
+                9.0,
+                alpha(pal.text_dim, 0.75),
+            );
+            ly += 15.0;
+            // Две кнопки в один ряд: включение логов и список партий.
+            let log_on = self.log_enabled;
+            let log_w = (left_w - 8.0) * 0.5;
+            let log_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(log_w, 28.0));
+            if chip(
+                ui,
+                log_btn,
+                if log_on {
+                    i18n::tr("Логи: включены")
+                } else {
+                    i18n::tr("Логи: выключены")
+                },
+                log_on,
+                &pal,
+            ) {
+                self.log_enabled = !log_on;
+                if !self.log_enabled {
+                    // Запись выключили посреди партии — черновик тоже убираем.
+                    if let Some(p) = self.log_autosave.take() {
+                        let _ = std::fs::remove_file(p);
+                    }
+                    self.log_autosave_ply = None;
                 }
-                self.log_autosave_ply = None;
+                if self.log_enabled && self.logging_allowed && self.game_start.is_none() {
+                    self.game_start = Some(logging::now_string());
+                    self.log_written = false;
+                }
             }
-            if self.log_enabled && self.logging_allowed && self.game_start.is_none() {
-                self.game_start = Some(logging::now_string());
-                self.log_written = false;
+            let open_logs_btn =
+                Rect::from_min_size(Pos2::new(x + log_w + 8.0, ly), Vec2::new(log_w, 28.0));
+            if chip(ui, open_logs_btn, i18n::tr("Открыть логи"), false, &pal) {
+                self.open_logs();
             }
+            ly += 38.0;
         }
-        let open_logs_btn =
-            Rect::from_min_size(Pos2::new(x + log_w + 8.0, ly), Vec2::new(log_w, 28.0));
-        if chip(ui, open_logs_btn, i18n::tr("Открыть логи"), false, &pal) {
-            self.open_logs();
+        #[cfg(target_arch = "wasm32")]
+        {
+            // В браузере блока логов нет — небольшой отступ перед отчётом.
+            ly += 8.0;
         }
-        ly += 38.0;
         let report_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         if chip(ui, report_btn, i18n::tr("Сообщить о проблеме"), false, &pal) {
             self.open_report();
         }
         ly += 36.0;
-        text_fit(
-            painter,
-            Pos2::new(x, ly),
-            i18n::tr("Файлы — в папке logs рядом с игрой."),
-            left_w,
-            11.0,
-            alpha(pal.text_dim, 0.95),
-        );
-        ly += 20.0;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            text_fit(
+                painter,
+                Pos2::new(x, ly),
+                i18n::tr("Файлы — в папке logs рядом с игрой."),
+                left_w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ly += 20.0;
+
+        }
         // Ссылка на сайт игры (в вебе открывается в новой вкладке).
         let site_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 24.0));
         if chip(ui, site_btn, "Сайт игры: aleandr1tester.github.io/shatmat", false, &pal) {
@@ -9855,94 +10005,102 @@ group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
             self.pulse_on = !self.pulse_on;
         }
         ly += 38.0;
-        text(
-            painter,
-            Pos2::new(x, ly),
-            Align2::LEFT_TOP,
-            i18n::tr("ШРИФТ"),
-            9.0,
-            alpha(pal.text_dim, 0.75),
-        );
-        ly += 15.0;
-        let mut font_name = self
-            .font_faces
-            .get(self.font_index)
-            .map(|f| f.name.clone())
-            .unwrap_or_else(|| "Noto Sans".to_string());
-        if font_name.chars().count() > 28 {
-            font_name = font_name.chars().take(27).collect::<String>() + "…";
-        }
-        let font_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
-        let font_label = i18n::trf("Шрифт: {name}", &[("name", &font_name)]);
-        if button(
-            ui,
-            font_btn,
-            &font_label,
-            false,
-            &pal,12.0,
-        ) {
-            if !self.font_faces.is_empty() {
-                self.font_index = (self.font_index + 1) % self.font_faces.len();
-                fonts::apply(ui.ctx(), &self.font_faces, self.font_index);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            text(
+                painter,
+                Pos2::new(x, ly),
+                Align2::LEFT_TOP,
+                i18n::tr("ШРИФТ"),
+                9.0,
+                alpha(pal.text_dim, 0.75),
+            );
+            ly += 15.0;
+            let mut font_name = self
+                .font_faces
+                .get(self.font_index)
+                .map(|f| f.name.clone())
+                .unwrap_or_else(|| "Noto Sans".to_string());
+            if font_name.chars().count() > 28 {
+                font_name = font_name.chars().take(27).collect::<String>() + "…";
             }
+            let font_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
+            let font_label = i18n::trf("Шрифт: {name}", &[("name", &font_name)]);
+            if button(
+                ui,
+                font_btn,
+                &font_label,
+                false,
+                &pal,12.0,
+            ) {
+                if !self.font_faces.is_empty() {
+                    self.font_index = (self.font_index + 1) % self.font_faces.len();
+                    fonts::apply(ui.ctx(), &self.font_faces, self.font_index);
+                }
+            }
+            ly += 34.0;
+            text_fit(
+                painter,
+                Pos2::new(x, ly),
+                i18n::tr("Свои .ttf/.otf — в папке fonts рядом с игрой."),
+                left_w,
+                11.0,
+                alpha(pal.text_dim, 0.92),
+            );
+
         }
-        ly += 34.0;
-        text_fit(
-            painter,
-            Pos2::new(x, ly),
-            i18n::tr("Свои .ttf/.otf — в папке fonts рядом с игрой."),
-            left_w,
-            11.0,
-            alpha(pal.text_dim, 0.92),
-        );
         ly += 20.0;
 
         // код правил: текущий код + ввод чужого кода
         // набор фигур: «Встроенный» (пак standard) + паки и папки-пресеты
-        text(
-            painter,
-            Pos2::new(x, ly),
-            Align2::LEFT_TOP,
-            i18n::tr("НАБОР ФИГУР"),
-            9.0,
-            alpha(pal.text_dim, 0.75),
-        );
-        ly += 15.0;
+        #[cfg(not(target_arch = "wasm32"))]
         {
-            // (папка, подпись): у встроенного папки нет.
-            let names: Vec<(Option<String>, String)> = std::iter::once((
-                None,
-                i18n::tr(i18n::tr("Встроенный")).to_string(),
-            ))
-            .chain(
-                self.piece_presets
-                    .iter()
-                    .map(|(dir, label)| (Some(dir.clone()), label.clone())),
-            )
-            .collect();
-            let chip_w = (left_w - 8.0) * 0.5;
-            for (i, name) in names.iter().enumerate() {
-                let row = (i / 2) as f32;
-                let col = (i % 2) as f32;
-                let r = Rect::from_min_size(
-                    Pos2::new(x + (chip_w + 8.0) * col, ly + 32.0 * row),
-                    Vec2::new(chip_w, 28.0),
-                );
-                let (folder, label) = name;
-                let on = self.piece_preset.as_deref() == folder.as_deref();
-                if chip(ui, r, label, on, &pal) && !on {
-                    save_preset(folder.as_deref());
-                    self.piece_preset = folder.clone();
-                    self.piece_tex = load_piece_textures(
-                        ui.ctx(),
-                        &preset_dir_for(&self.packs, folder.as_deref()),
-                        folder.as_deref().unwrap_or("builtin"),
-                        512,
+            text(
+                painter,
+                Pos2::new(x, ly),
+                Align2::LEFT_TOP,
+                i18n::tr("НАБОР ФИГУР"),
+                9.0,
+                alpha(pal.text_dim, 0.75),
+            );
+            ly += 15.0;
+            {
+                // (папка, подпись): у встроенного папки нет.
+                let names: Vec<(Option<String>, String)> = std::iter::once((
+                    None,
+                    i18n::tr(i18n::tr("Встроенный")).to_string(),
+                ))
+                .chain(
+                    self.piece_presets
+                        .iter()
+                        .map(|(dir, label)| (Some(dir.clone()), label.clone())),
+                )
+                .collect();
+                let chip_w = (left_w - 8.0) * 0.5;
+                for (i, name) in names.iter().enumerate() {
+                    let row = (i / 2) as f32;
+                    let col = (i % 2) as f32;
+                    let r = Rect::from_min_size(
+                        Pos2::new(x + (chip_w + 8.0) * col, ly + 32.0 * row),
+                        Vec2::new(chip_w, 28.0),
                     );
+                    let (folder, label) = name;
+                    let on = self.piece_preset.as_deref() == folder.as_deref();
+                    if chip(ui, r, label, on, &pal) && !on {
+                        save_preset(folder.as_deref());
+                        self.piece_preset = folder.clone();
+                        self.piece_tex = load_piece_textures(
+                            ui.ctx(),
+                            &preset_dir_for(&self.packs, folder.as_deref()),
+                            folder.as_deref().unwrap_or("builtin"),
+                            512,
+                        );
+                    }
                 }
+                let rows = ((names.len() + 1) / 2) as f32;
+                ly += 32.0 * rows + 6.0;
             }
-            let rows = ((names.len() + 1) / 2) as f32;
-            ly += 32.0 * rows + 6.0;
+
         }
         ly += 6.0;
 
@@ -11099,30 +11257,34 @@ group_title(painter, right_x, ry, i18n::tr("Правила партии"), pal.a
         ry += 16.0;
 group_title(painter, right_x, ry, "Сеть", pal.accent);
         ry += 22.0;
-        let net_btn = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
-        let net_label = if self.net_enabled {
-            "Сетевая игра: включена"
-        } else {
-            "Сетевая игра: выключена"
-        };
-        if button(ui, net_btn, net_label, self.net_enabled, &pal,12.0) {
-            self.net_enabled = !self.net_enabled;
-            if self.net_enabled {
-                // Сеть поднимается по требованию — здесь же ОС спросит
-                // разрешение на доступ к частным сетям.
-                if !self.net_ensure() {
-                    self.net_enabled = false;
-                    self.net_status = i18n::tr("Сеть недоступна").to_string();
-                }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let net_btn = Rect::from_min_size(Pos2::new(right_x, ry), Vec2::new(right_w, 28.0));
+            let net_label = if self.net_enabled {
+                "Сетевая игра: включена"
             } else {
-                if self.net_active() {
-                    self.net_close("сетевой режим выключен");
+                "Сетевая игра: выключена"
+            };
+            if button(ui, net_btn, net_label, self.net_enabled, &pal,12.0) {
+                self.net_enabled = !self.net_enabled;
+                if self.net_enabled {
+                    // Сеть поднимается по требованию — здесь же ОС спросит
+                    // разрешение на доступ к частным сетям.
+                    if !self.net_ensure() {
+                        self.net_enabled = false;
+                        self.net_status = i18n::tr("Сеть недоступна").to_string();
+                    }
+                } else {
+                    if self.net_active() {
+                        self.net_close("сетевой режим выключен");
+                    }
+                    if let Some(mut n) = self.net.take() {
+                        n.shutdown();
+                    }
+                    self.mode = Mode::Hotseat;
                 }
-                if let Some(mut n) = self.net.take() {
-                    n.shutdown();
-                }
-                self.mode = Mode::Hotseat;
             }
+
         }
         ry += 34.0;
         if self.net_enabled {
@@ -11296,47 +11458,56 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             w,11.0,
             alpha(pal.text, 0.92),
         );
-        text_fit(
-            painter,
-            Pos2::new(x, summary_y + 26.0),
-            i18n::tr("Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/."),
-            w,
-            11.0,
-            alpha(pal.text_dim, 0.95),
-        );
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            text_fit(
+                painter,
+                Pos2::new(x, summary_y + 26.0),
+                i18n::tr("Свои звуки — sounds (WAV/MP3), музыка — music/theme.wav, фигуры — паки в packs/."),
+                w,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
 
-        // кнопка обновлений: проверка версии на GitHub, при наличии —
-        // открытие страницы релизов (скачивание делает сам пользователь)
+
+        }
         self.update_check_poll();
         self.report_poll();
-        let upd_state = self.update_state.clone();
-        let upd_label: String = match &upd_state {
-            updater::UpdateState::Idle => i18n::tr("Обновления").to_string(),
-            updater::UpdateState::Checking => i18n::tr("Проверка…").to_string(),
-            updater::UpdateState::UpToDate => i18n::tr("Обновлений нет").to_string(),
-            updater::UpdateState::Available(ver) => {
-                i18n::trf("Скачать {ver}", &[("ver", ver)])
-            }
-            updater::UpdateState::Failed => i18n::tr("Сеть недоступна").to_string(),
-        };
-        let upd_btn = Rect::from_min_size(
-            Pos2::new(
-                card.right() - pad - 160.0 - 8.0 - 168.0,
-                card.bottom() - pad - 28.0,
-            ),
-            Vec2::new(168.0, 28.0),
-        );
-        if button(
-            ui,
-            upd_btn,
-            &upd_label,
-            matches!(upd_state, updater::UpdateState::Available(_)),
-            &pal,12.0,
-        ) {
-            match self.update_state {
-                updater::UpdateState::Available(_) => updater::open_downloads(),
-                updater::UpdateState::Checking => {}
-                _ => self.update_check_start(),
+        // Обновления — только у десктопа: в браузере версия всегда свежая
+        // (страница перезагружается с сайта), а проверка идёт через WinINet.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            // кнопка обновлений: проверка версии на GitHub, при наличии —
+            // открытие страницы релизов (скачивание делает сам пользователь)
+            let upd_state = self.update_state.clone();
+            let upd_label: String = match &upd_state {
+                updater::UpdateState::Idle => i18n::tr("Обновления").to_string(),
+                updater::UpdateState::Checking => i18n::tr("Проверка…").to_string(),
+                updater::UpdateState::UpToDate => i18n::tr("Обновлений нет").to_string(),
+                updater::UpdateState::Available(ver) => {
+                    i18n::trf("Скачать {ver}", &[("ver", ver)])
+                }
+                updater::UpdateState::Failed => i18n::tr("Сеть недоступна").to_string(),
+            };
+            let upd_btn = Rect::from_min_size(
+                Pos2::new(
+                    card.right() - pad - 160.0 - 8.0 - 168.0,
+                    card.bottom() - pad - 28.0,
+                ),
+                Vec2::new(168.0, 28.0),
+            );
+            if button(
+                ui,
+                upd_btn,
+                &upd_label,
+                matches!(upd_state, updater::UpdateState::Available(_)),
+                &pal,12.0,
+            ) {
+                match self.update_state {
+                    updater::UpdateState::Available(_) => updater::open_downloads(),
+                    updater::UpdateState::Checking => {}
+                    _ => self.update_check_start(),
+                }
             }
         }
 
@@ -11418,6 +11589,11 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
     }
 
     fn net_route_connect(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.web_join_room();
+            return;
+        }
         let raw = self.net_addr_input.trim().to_string();
         if raw.is_empty() {
             return;
@@ -11499,6 +11675,13 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
 
     /// Окно сетевой игры: свой адрес, список игроков рядом, чат.
     fn paint_net(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if self.net.is_some() {
+                self.paint_net_web(ui, painter, layout);
+                return;
+            }
+        }
         let pal = Palette::for_phase(self.game.phase);
         let next = Palette::for_phase(self.game.phase.other());
         let cur = blend(pal, next, smooth(self.game.trans));
@@ -12056,6 +12239,472 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                 ui.ctx().set_cursor_icon(CursorIcon::Grab);
             }
         }
+    }
+
+    // ------------------------- сеть в браузере (комната по коду) -------------------------
+
+    /// Поднять сеть в wasm и войти в комнату из ссылки `?room=CODE`.
+    #[cfg(target_arch = "wasm32")]
+    fn web_init_net(&mut self) {
+        // В браузере сеть доступна всегда: отдельного разрешения ОС не нужно.
+        self.net_enabled = true;
+        net::relay_probe_start();
+        if let Some(room) = net::query_room() {
+            self.net_addr_input = room.clone();
+            self.net_open_requested = true;
+            self.net_window = true;
+            self.net_auto_join = Some(room);
+            self.mode = Mode::Network;
+        }
+    }
+
+    /// Создать комнату: код генерируется, релей ждёт второго игрока.
+    #[cfg(target_arch = "wasm32")]
+    fn web_host_room(&mut self) {
+        if !self.net_ensure() {
+            return;
+        }
+        self.net_left = false;
+        let flags = self.net_settings_flags();
+        if let Some(net) = self.net.as_mut() {
+            net.set_settings(flags);
+            net.host();
+            let code = net.room_code();
+            self.net_code_view = code.clone();
+            self.net_status = if code.is_empty() {
+                i18n::tr("Создаём комнату…").to_string()
+            } else {
+                i18n::trf("Комната создана: {code} — ждём соперника", &[("code", &code)])
+            };
+        }
+        self.mode = Mode::Network;
+    }
+
+    /// Войти по коду комнаты (код — в поле net_addr_input).
+    #[cfg(target_arch = "wasm32")]
+    fn web_join_room(&mut self) {
+        let raw = self.net_addr_input.trim().to_string();
+        let Some(code) = net::normalize_room(&raw) else {
+            self.net_status = i18n::tr("Неверный код комнаты").to_string();
+            return;
+        };
+        if !self.net_ensure() {
+            return;
+        }
+        self.net_left = false;
+        let flags = self.net_settings_flags();
+        if let Some(net) = self.net.as_mut() {
+            net.set_settings(flags);
+            net.set_room(&code);
+            net.connect(std::net::SocketAddr::from((std::net::Ipv4Addr::UNSPECIFIED, 0)));
+        }
+        self.net_addr_input = code.clone();
+        self.net_status = i18n::trf("Подключение к комнате {code}…", &[("code", &code)]);
+        self.mode = Mode::Network;
+    }
+
+    /// Окно сетевой игры в браузере: комната по коду вместо LAN-адресов.
+    #[cfg(target_arch = "wasm32")]
+    fn paint_net_web(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
+        let pal = Palette::for_phase(self.game.phase);
+        let next = Palette::for_phase(self.game.phase.other());
+        let cur = blend(pal, next, smooth(self.game.trans));
+        painter.rect_filled(layout.full, 0.0, Color32::from_black_alpha(175));
+
+        let pad = 22.0;
+        let title_h = 26.0;
+        let gap = 12.0;
+        let card_w = 560.0;
+        let session = self.net_active();
+        let (code, link, hosting) = match self.net.as_ref() {
+            Some(n) => (n.room_code(), n.room_link(), n.hosting()),
+            None => (String::new(), String::new(), false),
+        };
+        let content_h = if session {
+            26.0 + 28.0 + 20.0 + 160.0 + 42.0 + 38.0
+        } else if hosting {
+            20.0 + 46.0 + 20.0 + 38.0 + 24.0 + 20.0 + 62.0 + 36.0 + 16.0
+        } else {
+            20.0 + 34.0 + 8.0 + 34.0 + 24.0 + 20.0 + 62.0 + 38.0 + 16.0
+        };
+        let card_h = pad + title_h + gap + content_h + pad + 5.0;
+        let half = card_h * 0.5;
+        let mut cy = layout.board.center().y;
+        let lo = layout.full.top() + 20.0 + half;
+        let hi = layout.full.bottom() - 20.0 - half;
+        cy = if lo <= hi {
+            cy.clamp(lo, hi)
+        } else {
+            layout.full.center().y
+        };
+        let card = Rect::from_center_size(Pos2::new(layout.board.center().x, cy), Vec2::new(card_w, card_h));
+        self.net_rect = card;
+        rr(
+            painter,
+            card,
+            22.0,
+            Color32::from_rgb(22, 20, 30),
+            Stroke::new(1.0_f32, alpha(cur.accent, 0.25)),
+        );
+        text(
+            painter,
+            Pos2::new(card.left() + pad, card.top() + pad - 7.0),
+            Align2::LEFT_TOP,
+            "СЕТЕВАЯ ИГРА",
+            15.0,
+            cur.accent,
+        );
+        let close = Rect::from_min_size(
+            Pos2::new(card.right() - pad - 96.0, card.top() + 14.0),
+            Vec2::new(96.0, 28.0),
+        );
+        if button(ui, close, "Закрыть", false, &cur, 12.0) {
+            self.net_window = false;
+        }
+
+        let inner = Rect::from_min_max(
+            Pos2::new(card.left() + pad, card.top() + pad + title_h + gap),
+            Pos2::new(card.right() - pad, card.bottom() - pad),
+        );
+        let w = inner.width();
+        let _ = ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+            ui.set_clip_rect(inner);
+            let cp = &ui.painter().clone();
+            let py = |yy: f32| inner.top() + yy;
+            let mut y = 0.0f32;
+
+            if session {
+                // --- активный сеанс: соперник, чат, закрытие ---
+                let sess = self.net_session().unwrap();
+                let side_label = match self.net_side {
+                    Some(Side::White) => i18n::tr("вы играете белыми").to_string(),
+                    Some(Side::Black) => i18n::tr("вы играете чёрными").to_string(),
+                    None => String::new(),
+                };
+                let peer_label = i18n::trf("Соперник {id}", &[("id", &net::display_id(&sess.peer_id))]);
+                let line = if code.is_empty() {
+                    format!("{} · {}", peer_label, side_label)
+                } else {
+                    format!(
+                        "{} · {} · {}",
+                        peer_label,
+                        side_label,
+                        i18n::trf("комната {code}", &[("code", &code)])
+                    )
+                };
+                text_fit(cp, Pos2::new(inner.left(), py(y)), &line, w, 11.0, cur.text);
+                y += 26.0;
+                text_fit(cp, Pos2::new(inner.left(), py(y)), &self.net_status, w, 11.0, cur.accent);
+                y += 28.0;
+
+                text(
+                    cp,
+                    Pos2::new(inner.left(), py(y)),
+                    Align2::LEFT_TOP,
+                    "ЧАТ",
+                    9.0,
+                    alpha(cur.text_dim, 0.75),
+                );
+                y += 20.0;
+                let chat_top = y;
+                let chat_bottom = y + 150.0;
+                let mut chy = chat_bottom - 16.0;
+                for (msg, mine, _) in self.net_chat.iter().rev() {
+                    if chy < chat_top {
+                        break;
+                    }
+                    let prefix = if *mine {
+                        i18n::tr("вы").to_string()
+                    } else {
+                        i18n::tr("соперник").to_string()
+                    };
+                    let line = format!("{}: {}", prefix, msg);
+                    let color = if *mine { cur.accent } else { cur.text };
+                    text_fit(cp, Pos2::new(inner.left(), py(chy)), &line, w, 11.0, color);
+                    chy -= 17.0;
+                }
+                y = chat_bottom + 10.0;
+                let input_w = w - 100.0;
+                let input_rect =
+                    Rect::from_min_size(Pos2::new(inner.left(), py(y)), Vec2::new(input_w, 28.0));
+                rr(
+                    cp,
+                    input_rect,
+                    8.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
+                );
+                let field = egui::TextEdit::singleline(&mut self.net_chat_input)
+                    .font(FontId::proportional(12.5))
+                    .text_color(cur.text)
+                    .frame(false)
+                    .hint_text(i18n::tr("сообщение…"));
+                ui.put(input_rect.shrink2(Vec2::new(6.0, 0.0)), field);
+                let send = Rect::from_min_size(
+                    Pos2::new(inner.right() - 92.0, py(y) + 1.0),
+                    Vec2::new(92.0, 28.0),
+                );
+                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if button(ui, send, "Отправить", false, &cur, 12.0) || enter {
+                    self.net_chat_send();
+                }
+                y += 42.0;
+                let close_btn =
+                    Rect::from_min_size(Pos2::new(inner.left(), py(y)), Vec2::new(w, 36.0));
+                if button(ui, close_btn, "Закрыть сеанс", true, &cur, 12.0) {
+                    self.net_close("закрыт вами");
+                }
+            } else if hosting {
+                // --- ждём соперника: код комнаты и ссылка ---
+                text(
+                    cp,
+                    Pos2::new(inner.left(), py(y)),
+                    Align2::LEFT_TOP,
+                    "КОД КОМНАТЫ",
+                    9.0,
+                    alpha(cur.text_dim, 0.75),
+                );
+                y += 20.0;
+                let code_box = Rect::from_min_size(Pos2::new(inner.left(), py(y)), Vec2::new(w, 38.0));
+                rr(
+                    cp,
+                    code_box,
+                    8.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::new(1.0_f32, alpha(cur.accent, 0.35)),
+                );
+                text(
+                    cp,
+                    Pos2::new(code_box.left() + 14.0, code_box.center().y - 1.0),
+                    Align2::LEFT_CENTER,
+                    &code,
+                    22.0,
+                    cur.accent,
+                );
+                let copy = Rect::from_min_size(
+                    Pos2::new(code_box.right() - 34.0, code_box.top() + 4.0),
+                    Vec2::new(28.0, 30.0),
+                );
+                let copy_resp = ui.interact(copy, ui.id().with("web_net_copy_code"), Sense::click());
+                draw_copy_icon(ui, copy, &cur, copy_resp.hovered());
+                if copy_resp.hovered() {
+                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                }
+                if copy_resp.clicked() {
+                    ui.ctx().copy_text(code.clone());
+                    self.net_status = i18n::tr("Код скопирован").to_string();
+                }
+                y += 46.0;
+
+                text(
+                    cp,
+                    Pos2::new(inner.left(), py(y)),
+                    Align2::LEFT_TOP,
+                    "ССЫЛКА-ПРИГЛАШЕНИЕ",
+                    9.0,
+                    alpha(cur.text_dim, 0.75),
+                );
+                y += 20.0;
+                let link_box = Rect::from_min_size(Pos2::new(inner.left(), py(y)), Vec2::new(w, 30.0));
+                rr(
+                    cp,
+                    link_box,
+                    8.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
+                );
+                text_fit(
+                    cp,
+                    Pos2::new(link_box.left() + 8.0, link_box.top() + 9.0),
+                    &link,
+                    w - 50.0,
+                    11.0,
+                    cur.text,
+                );
+                let link_copy = Rect::from_min_size(
+                    Pos2::new(link_box.right() - 34.0, link_box.top() + 1.0),
+                    Vec2::new(28.0, 28.0),
+                );
+                let lresp = ui.interact(link_copy, ui.id().with("web_net_copy_link"), Sense::click());
+                draw_copy_icon(ui, link_copy, &cur, lresp.hovered());
+                if lresp.hovered() {
+                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                }
+                if lresp.clicked() {
+                    ui.ctx().copy_text(link.clone());
+                    self.net_status = i18n::tr("Ссылка скопирована").to_string();
+                }
+                y += 38.0;
+
+                y += 7.0;
+                if !self.net_status.is_empty() {
+                    text_fit(cp, Pos2::new(inner.left(), py(y)), &self.net_status, w, 11.0, cur.accent);
+                }
+                y += 17.0;
+
+                text(
+                    cp,
+                    Pos2::new(inner.left(), py(y)),
+                    Align2::LEFT_TOP,
+                    "ПРИВЕТСТВИЕ",
+                    9.0,
+                    alpha(cur.text_dim, 0.75),
+                );
+                y += 20.0;
+                let greet_rect = Rect::from_min_size(Pos2::new(inner.left(), py(y)), Vec2::new(w, 60.0));
+                rr(
+                    cp,
+                    greet_rect,
+                    8.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
+                );
+                let greet = egui::TextEdit::singleline(&mut self.net_greeting)
+                    .font(FontId::proportional(12.5))
+                    .text_color(cur.text)
+                    .frame(false)
+                    .hint_text(i18n::tr("короткое сообщение сопернику"));
+                ui.put(greet_rect.shrink(6.0), greet);
+                y += 62.0;
+                let cancel_btn =
+                    Rect::from_min_size(Pos2::new(inner.left(), py(y)), Vec2::new(w, 36.0));
+                if button(ui, cancel_btn, "Отменить ожидание", true, &cur, 12.0) {
+                    if let Some(n) = self.net.as_mut() {
+                        n.cancel_hosting();
+                    }
+                    self.net_status.clear();
+                    self.mode = Mode::Hotseat;
+                }
+                y += 2.0;
+                let note = if self.net_offline {
+                    i18n::tr("Нет связи с сервером игры (Cloudflare) — онлайн-функции временно недоступны.").to_string()
+                } else {
+                    i18n::tr("Онлайн-игра работает через сервер Cloudflare.").to_string()
+                };
+                text_fit(
+                    cp,
+                    Pos2::new(inner.left(), py(y)),
+                    &note,
+                    w,
+                    10.0,
+                    if self.net_offline {
+                        alpha(cur.accent, 0.78)
+                    } else {
+                        alpha(cur.text_dim, 0.55)
+                    },
+                );
+                y += 14.0;
+            } else {
+                // --- вход: код комнаты или создание новой ---
+                text(
+                    cp,
+                    Pos2::new(inner.left(), py(y)),
+                    Align2::LEFT_TOP,
+                    "КОД КОМНАТЫ",
+                    9.0,
+                    alpha(cur.text_dim, 0.75),
+                );
+                y += 20.0;
+                let input_rect = Rect::from_min_size(Pos2::new(inner.left(), py(y)), Vec2::new(w, 34.0));
+                rr(
+                    cp,
+                    input_rect,
+                    8.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
+                );
+                let field = egui::TextEdit::singleline(&mut self.net_addr_input)
+                    .font(FontId::proportional(15.0))
+                    .text_color(cur.text)
+                    .frame(false)
+                    .hint_text(i18n::tr("например, ABC234"));
+                ui.put(input_rect.shrink2(Vec2::new(8.0, 0.0)), field);
+                y += 34.0 + 8.0;
+                let btn_gap = 8.0;
+                let btn_w = (w - btn_gap) * 0.5;
+                let join_btn = Rect::from_min_size(Pos2::new(inner.left(), py(y) + 1.0), Vec2::new(btn_w, 32.0));
+                if button(ui, join_btn, "Войти по коду", true, &cur, 12.0) {
+                    self.web_join_room();
+                }
+                let host_btn = Rect::from_min_size(
+                    Pos2::new(inner.left() + btn_w + btn_gap, py(y) + 1.0),
+                    Vec2::new(btn_w, 32.0),
+                );
+                if button(ui, host_btn, "Создать комнату", false, &cur, 12.0) {
+                    self.web_host_room();
+                }
+                y += 34.0;
+
+                y += 7.0;
+                if !self.net_status.is_empty() {
+                    text_fit(cp, Pos2::new(inner.left(), py(y)), &self.net_status, w, 11.0, cur.accent);
+                }
+                y += 17.0;
+
+                text(
+                    cp,
+                    Pos2::new(inner.left(), py(y)),
+                    Align2::LEFT_TOP,
+                    "ПРИВЕТСТВИЕ",
+                    9.0,
+                    alpha(cur.text_dim, 0.75),
+                );
+                y += 20.0;
+                let greet_rect = Rect::from_min_size(Pos2::new(inner.left(), py(y)), Vec2::new(w, 60.0));
+                rr(
+                    cp,
+                    greet_rect,
+                    8.0,
+                    alpha(Color32::WHITE, 0.05),
+                    Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)),
+                );
+                let greet = egui::TextEdit::singleline(&mut self.net_greeting)
+                    .font(FontId::proportional(12.5))
+                    .text_color(cur.text)
+                    .frame(false)
+                    .hint_text(i18n::tr("короткое сообщение сопернику"));
+                ui.put(greet_rect.shrink(6.0), greet);
+                y += 62.0;
+
+                text_fit(
+                    cp,
+                    Pos2::new(inner.left(), py(y)),
+                    &i18n::tr("Правила партии задаёт хост — гость получает их при подключении.").to_string(),
+                    w,
+                    11.0,
+                    alpha(cur.text_dim, 0.9),
+                );
+                y += 17.0;
+                text_fit(
+                    cp,
+                    Pos2::new(inner.left(), py(y)),
+                    &i18n::tr("Соперник открывает ту же страницу и вводит код (или сразу ссылку).").to_string(),
+                    w,
+                    11.0,
+                    alpha(cur.text_dim, 0.9),
+                );
+                y += 17.0;
+                y += 2.0;
+                let note = if self.net_offline {
+                    i18n::tr("Нет связи с сервером игры (Cloudflare) — онлайн-функции временно недоступны.").to_string()
+                } else {
+                    i18n::tr("Онлайн-игра работает через сервер Cloudflare.").to_string()
+                };
+                text_fit(
+                    cp,
+                    Pos2::new(inner.left(), py(y)),
+                    &note,
+                    w,
+                    10.0,
+                    if self.net_offline {
+                        alpha(cur.accent, 0.78)
+                    } else {
+                        alpha(cur.text_dim, 0.55)
+                    },
+                );
+                y += 14.0;
+            }
+        });
     }
 
     // ------------------------- превращение пешки -------------------------
@@ -14110,7 +14759,24 @@ impl eframe::App for App {
                 self.net_status = i18n::tr("Сеть недоступна").to_string();
             }
         }
+        // wasm: автовход в комнату по ссылке ?room=CODE
+        #[cfg(target_arch = "wasm32")]
+        if let Some(room) = self.net_auto_join.take() {
+            let flags = self.net_settings_flags();
+            if let Some(net) = self.net.as_mut() {
+                net.set_settings(flags);
+                net.set_room(&room);
+                net.connect(std::net::SocketAddr::from((std::net::Ipv4Addr::UNSPECIFIED, 0)));
+                self.net_status = i18n::trf("Подключение к комнате {code}…", &[("code", &room)]);
+                self.net_left = false;
+                self.mode = Mode::Network;
+            }
+        }
         self.net_poll();
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.net_offline = net::relay_ok() == Some(false);
+        }
         // Сопернику видно, какую фигуру мы взяли в руку (без траектории хода).
         if self.mode == Mode::Network && self.net_active() {
             let cur = self.game.selected;
@@ -16242,5 +16908,33 @@ mod tests {
         assert_eq!(net_side_for(net::Role::Host, true), Side::Black);
         let guest = net_side_for(net::Role::Joiner, true);
         assert_eq!(guest, Side::White, "хост чёрными — первый ход у гостя (белые)");
+    }
+}
+
+#[cfg(test)]
+mod web_lang_tests {
+    use super::*;
+
+    #[test]
+    fn web_language_by_country_is_strict_five_then_english() {
+        use i18n::Lang;
+        assert_eq!(web_lang_for_country("RU"), Lang::Ru);
+        assert_eq!(web_lang_for_country("ES"), Lang::Es);
+        assert_eq!(web_lang_for_country("DE"), Lang::De);
+        assert_eq!(web_lang_for_country("FR"), Lang::Fr);
+        assert_eq!(web_lang_for_country("TR"), Lang::Tr);
+        // «Остальные → en»: включая соседние немецко/франкоязычные страны.
+        for c in ["US", "GB", "IT", "AT", "CH", "BE", "MC", "LU", "BY", "KZ", "JP", "", "XX"] {
+            assert_eq!(web_lang_for_country(c), Lang::En, "страна {c}");
+        }
+    }
+
+    #[test]
+    fn geo_json_country_is_parsed() {
+        assert_eq!(geo_country_from_json(r#"{"country":"ES"}"#).as_deref(), Some("ES"));
+        assert_eq!(geo_country_from_json(r#"{"country":"RU"}"#).as_deref(), Some("RU"));
+        assert_eq!(geo_country_from_json(r#"{"country":""}"#), None);
+        assert_eq!(geo_country_from_json("not json"), None);
+        assert_eq!(geo_country_from_json(r#"{"country":"es"}"#), None);
     }
 }

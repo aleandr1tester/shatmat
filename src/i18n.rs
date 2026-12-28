@@ -159,21 +159,48 @@ pub fn init() {
     // Так на английской Windows игра сразу открывается по-английски, но
     // явный выбор в настройках всегда главнее.
     let saved = saved_lang_code();
+    // В браузере язык браузера, который игра не поддерживает, — английский
+    // (дальше его может уточнить страна IP); на десктопе — русский, как раньше.
+    #[cfg(target_arch = "wasm32")]
+    let fallback = Lang::En;
+    #[cfg(not(target_arch = "wasm32"))]
+    let fallback = Lang::Ru;
+    let had_saved = saved.as_deref().and_then(Lang::from_code).is_some();
     let lang = saved
         .as_deref()
         .and_then(Lang::from_code)
         .or_else(system_lang)
-        .unwrap_or(Lang::Ru);
-    set_lang(lang);
+        .unwrap_or(fallback);
+    // В браузере язык по умолчанию (браузера) не записываем как выбор игрока:
+    // иначе страна IP уже не смогла бы его уточнить (start_geo_language).
+    #[cfg(target_arch = "wasm32")]
+    {
+        if had_saved {
+            set_lang(lang);
+        } else {
+            set_lang_session(lang);
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        set_lang(lang);
+    }
 }
 
 /// Ключ языка в localStorage браузера.
 const WEB_LANG_KEY: &str = "shatmat.lang";
 
 /// Сохранённый код языка: desktop — `lang/current.txt`, wasm — localStorage.
-fn saved_lang_code() -> Option<String> {
+pub fn saved_lang_code() -> Option<String> {
     #[cfg(target_arch = "wasm32")]
     {
+        // Сначала cookie (основное хранилище выбора), потом localStorage —
+        // для тех, у кого выбор сохранился ещё старыми версиями.
+        if let Some(code) = cookie_get(WEB_LANG_KEY) {
+            if Lang::from_code(&code).is_some() {
+                return Some(code);
+            }
+        }
         let ls = web_sys::window()?.local_storage().ok()??;
         ls.get_item(WEB_LANG_KEY).ok()?
     }
@@ -243,6 +270,9 @@ pub fn set_lang(lang: Lang) {
     *catalog().lock().unwrap() = map;
     #[cfg(target_arch = "wasm32")]
     {
+        // Выбор языка — в cookie (живёт год, переживает перезагрузку и
+        // переходы по сайту); localStorage дублируем для старых версий.
+        cookie_set(WEB_LANG_KEY, lang.code());
         if let Some(ls) = web_sys::window().and_then(|w| w.local_storage().ok()).flatten() {
             let _ = ls.set_item(WEB_LANG_KEY, lang.code());
         }
@@ -253,6 +283,50 @@ pub fn set_lang(lang: Lang) {
         let _ = std::fs::write(lang_dir().join("current.txt"), lang.code());
     }
 }
+
+// ---------------------------------------------------------------------------
+// Cookie в браузере (язык и настройки)
+// ---------------------------------------------------------------------------
+
+/// Прочитать cookie по имени (wasm). Значение декодируется из percent-encoding.
+#[cfg(target_arch = "wasm32")]
+pub fn cookie_get(name: &str) -> Option<String> {
+    use wasm_bindgen::JsCast as _;
+    let doc = web_sys::window()?.document()?;
+    let html: web_sys::HtmlDocument = doc.dyn_into().ok()?;
+    let raw = html.cookie().ok()?;
+    for part in raw.split(';') {
+        let part = part.trim();
+        let Some((k, v)) = part.split_once('=') else {
+            continue;
+        };
+        if k == name {
+            let decoded = js_sys::decode_uri_component(v)
+                .ok()
+                .and_then(|s| s.as_string())
+                .unwrap_or_else(|| v.to_string());
+            return Some(decoded);
+        }
+    }
+    None
+}
+
+/// Записать cookie на год (wasm). Значение кодируется percent-encoding.
+#[cfg(target_arch = "wasm32")]
+pub fn cookie_set(name: &str, value: &str) {
+    use wasm_bindgen::JsCast as _;
+    if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+        if let Ok(html) = doc.dyn_into::<web_sys::HtmlDocument>() {
+            let enc = js_sys::encode_uri_component(value)
+                .as_string()
+                .unwrap_or_else(|| value.to_string());
+            let _ = html.set_cookie(&format!(
+                "{name}={enc}; max-age=31536000; path=/; SameSite=Lax"
+            ));
+        }
+    }
+}
+
 
 /// Перевод строки-идентификатора. Для русского возвращает исходную строку.
 ///

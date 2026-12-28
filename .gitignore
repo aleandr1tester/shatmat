@@ -5,3 +5,12 @@
 /logs/game-*.txt
 /lang/current.txt
 /AGENTS.md
+
+# Cloudflare Worker: зависимости и кэш wrangler
+worker/node_modules/
+worker/.wrangler/
+worker/.dev.vars
+
+worker/dist/
+worker/.tmp/
+

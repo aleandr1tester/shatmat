@@ -452,8 +452,16 @@ pub fn open_url(url: &str) {
 }
 
 /// Открыть страницу релизов в браузере — без WinAPI на не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn open_url(_url: &str) {}
+
+/// В браузере — открыть ссылку в новой вкладке.
+#[cfg(target_arch = "wasm32")]
+pub fn open_url(url: &str) {
+    if let Some(w) = web_sys::window() {
+        let _ = w.open_with_url_and_target(url, "_blank");
+    }
+}
 
 /// Открыть страницу релизов в браузере (ShellExecuteW, без cmd).
 ///
@@ -496,8 +504,14 @@ pub fn open_downloads() {
 }
 
 /// Заглушка для не-Windows: открытие ссылки требует ShellExecute.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn open_downloads() {}
+
+/// В браузере — страница релизов в новой вкладке.
+#[cfg(target_arch = "wasm32")]
+pub fn open_downloads() {
+    open_url(RELEASE_URL);
+}
 
 #[cfg(test)]
 mod tests {

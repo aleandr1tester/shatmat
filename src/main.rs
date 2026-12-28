@@ -9627,6 +9627,12 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
             alpha(pal.text_dim, 0.95),
         );
         ly += 20.0;
+        // Ссылка на сайт игры (в вебе открывается в новой вкладке).
+        let site_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 24.0));
+        if chip(ui, site_btn, "Сайт игры: aleandr1tester.github.io/shatmat", false, &pal) {
+            updater::open_url("https://aleandr1tester.github.io/shatmat/");
+        }
+        ly += 30.0;
 
         ly += 6.0;
         divider(painter, x, ly, left_w, pal.text_dim);

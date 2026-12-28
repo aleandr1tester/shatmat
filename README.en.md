@@ -259,16 +259,15 @@ review logs use **"Open logs"** in the settings.
 
 ## What's new
 
-- **0.26.5** — the "Rules of the game" card no longer collapses on its own:
-  once opened, it stays open (in a game and in the lobby demo); collapse it
-  only with the "hide" link.
 - **0.26.4** — a move clock timeout and a turn returned after a phase shift
   are shown by a note under the clock and in the log's "Notes"; after a game
   there is one final panel with the move list and click-to-step browsing, or
   step with the arrow keys and WASD (Home/End, Esc — back to the result), with
   "New game" and "Settings" side by side below; "Rules" and "New game" swapped
   places; captured pieces split into two columns when full; `fix-mesa.bat` for
-  old graphics cards; the computer's colour is written in the log.
+  old graphics cards; the computer's colour is written in the log; the "Rules of
+  the game" card no longer collapses on its own (once opened, it stays open —
+  collapse it only with the "hide" link).
 - **0.26.3** — sidebar buttons are 28 px, as in the settings; a dark window
   title bar; a clarification of the promotion-choice rule; the demo no longer
   gets stuck in twilight.

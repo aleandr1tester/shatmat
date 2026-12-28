@@ -14,4 +14,7 @@ cargo build --target wasm32-unknown-unknown --release --offline
 $wasm = Join-Path $env:CARGO_TARGET_DIR "wasm32-unknown-unknown\release\shatmat.wasm"
 if (-not (Test-Path $wasm)) { $wasm = "target\wasm32-unknown-unknown\release\shatmat.wasm" }
 wasm-bindgen --target web --out-dir docs\web\pkg --out-name shatmat $wasm
-Write-Host "готово: docs/web/ (index.html + pkg/)"
+# Web Worker для ИИ: отдельная wasm-сборка (те же game/ai) — src/bin/ai_worker.rs
+$worker = $wasm -replace 'shatmat\.wasm$', 'ai_worker.wasm'
+wasm-bindgen --target web --out-dir docs\web\pkg --out-name ai_worker $worker
+Write-Host "готово: docs/web/ (index.html + ai_worker.js + pkg/)"

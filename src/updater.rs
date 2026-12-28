@@ -463,6 +463,21 @@ pub fn open_url(url: &str) {
     }
 }
 
+/// Открыть ссылку в этом же окне: в браузере — переход (`location.href`),
+/// на десктопе — как обычно, в системном браузере. Для логотипа «ShatMat».
+#[cfg(target_arch = "wasm32")]
+pub fn open_url_same(url: &str) {
+    if let Some(w) = web_sys::window() {
+        let _ = w.location().set_href(url);
+    }
+}
+
+/// Ссылка в этом же окне (десктоп: открываем браузер).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn open_url_same(url: &str) {
+    open_url(url);
+}
+
 /// Открыть страницу релизов в браузере (ShellExecuteW, без cmd).
 ///
 /// Отдельная функция, а не `open_url(RELEASE_URL)`: адрес релиза —

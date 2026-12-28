@@ -277,6 +277,112 @@ fn style_window_caption() -> bool {
 /// останется в `logs/startup.log` и в окне ошибки. Затем читается язык
 /// и разбираются аргументы: `--replay`, `--arena` и `--screenshot`
 /// завершают работу до создания окна, поэтому не требуют видеокарты.
+/// Web Worker для ИИ (wasm): поиск хода в отдельном потоке-воркере, чтобы
+/// интерфейс не замирал на «Эксперте» и длинных шашечных позициях.
+#[cfg(target_arch = "wasm32")]
+mod web_ai {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    use wasm_bindgen::prelude::*;
+    use wasm_bindgen::JsCast;
+
+    type Done = Box<dyn FnOnce(Option<crate::game::Move>, u64)>;
+
+    thread_local! {
+        static WORKER: RefCell<Option<web_sys::Worker>> = RefCell::new(None);
+        static NEXT_ID: RefCell<u32> = RefCell::new(1);
+        static PENDING: RefCell<HashMap<u32, Done>> = RefCell::new(HashMap::new());
+    }
+
+    fn ensure_worker() -> bool {
+        WORKER.with(|w| {
+            if w.borrow().is_some() {
+                return true;
+            }
+            let opts = web_sys::WorkerOptions::new();
+            opts.set_type(web_sys::WorkerType::Module);
+            match web_sys::Worker::new_with_options("ai_worker.js", &opts) {
+                Ok(worker) => {
+                    let cb = Closure::<dyn FnMut(web_sys::MessageEvent)>::new(on_message);
+                    worker.set_onmessage(Some(cb.as_ref().unchecked_ref()));
+                    cb.forget();
+                    *w.borrow_mut() = Some(worker);
+                    true
+                }
+                Err(_) => false,
+            }
+        })
+    }
+
+    fn on_message(ev: web_sys::MessageEvent) {
+        let Ok(arr) = ev.data().dyn_into::<js_sys::Array>() else {
+            return;
+        };
+        let num = |i: u32| -> i64 { arr.get(i).as_f64().unwrap_or(-1.0) as i64 };
+        let id = num(0) as u32;
+        let Some(done) = PENDING.with(|p| p.borrow_mut().remove(&id)) else {
+            return;
+        };
+        if arr.length() < 9 {
+            // Хода нет или ошибка воркера.
+            done(None, 0);
+            return;
+        }
+        let from = (num(1) as usize, num(2) as usize);
+        let to = (num(3) as usize, num(4) as usize);
+        let (cx, cy) = (num(5), num(6));
+        let captured = if cx >= 0 && cy >= 0 {
+            Some((cx as usize, cy as usize))
+        } else {
+            None
+        };
+        let seed = (((num(8) as u64) & 0xffff_ffff) << 32) | ((num(7) as u64) & 0xffff_ffff);
+        done(
+            Some(crate::game::Move { from, to, captured }),
+            seed,
+        );
+    }
+
+    /// Отправить позицию в воркер. false — воркер не создался (тогда считаем
+    /// ход синхронно, запасной путь).
+    #[allow(clippy::boxed_local)]
+    pub fn dispatch(
+        state: Vec<u8>,
+        difficulty: u8,
+        seed: u64,
+        budget_ms: u32,
+        done: Done,
+    ) -> bool {
+        if !ensure_worker() {
+            return false;
+        }
+        let id = NEXT_ID.with(|n| {
+            let mut v = n.borrow_mut();
+            let id = *v;
+            *v = v.wrapping_add(1);
+            id
+        });
+        PENDING.with(|p| p.borrow_mut().insert(id, done));
+        let arr = js_sys::Array::new();
+        arr.push(&JsValue::from_f64(id as f64));
+        arr.push(&JsValue::from_f64(difficulty as f64));
+        arr.push(&JsValue::from_f64((seed & 0xffff_ffff) as f64));
+        arr.push(&JsValue::from_f64((seed >> 32) as f64));
+        arr.push(&JsValue::from_f64(budget_ms as f64));
+        let bytes = js_sys::Uint8Array::from(state.as_slice());
+        arr.push(&bytes);
+        WORKER.with(|w| {
+            if let Some(worker) = w.borrow().as_ref() {
+                let _ = worker.post_message(&arr);
+                true
+            } else {
+                false
+            }
+        })
+    }
+}
+
 /// Ключ настроек в localStorage браузера.
 const WEB_SETTINGS_KEY: &str = "shatmat.settings";
 
@@ -3604,6 +3710,28 @@ impl App {
             // «сложно» думает дольше (до 2,5 с), «эксперт» — ещё дольше
             // (до 6 с; пауза перед следующим ходом при этом сжимается).
             let difficulty = self.difficulty;
+            #[cfg(target_arch = "wasm32")]
+            {
+                // В браузере ИИ считает Web Worker (docs/web/ai_worker.js):
+                // кадр не замирает. Воркер не поднялся — считаем синхронно.
+                let budget = ai::time_budget(difficulty);
+                let tx_w = tx.clone();
+                let sent = web_ai::dispatch(
+                    g.export_state(),
+                    difficulty as u8,
+                    seed,
+                    budget.as_millis() as u32,
+                    Box::new(move |mv, _seed| {
+                        let _ = tx_w.send(mv);
+                    }),
+                );
+                if !sent {
+                    let mut seed_sync = seed;
+                    let mv = ai::best_move_budgeted(&g, difficulty, &mut seed_sync, budget);
+                    let _ = tx.send(mv);
+                }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
             spawn_bg(move || {
                 // Как в игре: со сроком, чтобы демо-партия не «зависала» на
                 // шашечной фазе с десятками тихих ходов.
@@ -3773,6 +3901,30 @@ impl App {
             let (tx, rx) = std::sync::mpsc::channel();
             let budget = ai::time_budget(difficulty);
             self.ai_started = Some(web_time::Instant::now());
+            #[cfg(target_arch = "wasm32")]
+            {
+                // В браузере — Web Worker (docs/web/ai_worker.js); если он не
+                // поднялся, считаем здесь же (кадр замрёт, но ход будет).
+                let tx_w = tx.clone();
+                let ph = pos_hash.clone();
+                let rc = rules_code.clone();
+                let diff_u8 = difficulty as u8;
+                let sent = web_ai::dispatch(
+                    g.export_state(),
+                    diff_u8,
+                    seed,
+                    budget.as_millis() as u32,
+                    Box::new(move |mv, seed_after| {
+                        let _ = tx_w.send((mv, seed_after, ph, rc, diff_u8));
+                    }),
+                );
+                if !sent {
+                    let mut seed_sync = seed;
+                    let mv = ai::best_move_budgeted(&g, difficulty, &mut seed_sync, budget);
+                    let _ = tx.send((mv, seed_sync, pos_hash, rules_code, diff_u8));
+                }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
             spawn_bg(move || {
                 let mv = ai::best_move_budgeted(&g, difficulty, &mut seed, budget);
                 let _ = tx.send((mv, seed, pos_hash, rules_code, difficulty as u8));
@@ -5182,7 +5334,7 @@ impl App {
                         ui.disable();
                     }
                     self.paint_background(ctx, &painter, layout);
-                    self.paint_header(&painter, layout);
+                    self.paint_header(ui, &painter, layout);
                     self.paint_board(ctx, ui, &painter, layout);
                     self.paint_captured(&painter, layout);
                     self.paint_demo_label(ui, &painter, layout);
@@ -5323,7 +5475,7 @@ impl App {
     // ------------------------- шапка -------------------------
 
     /// Шапка окна: название, версия, режим и кнопки настроек/правил.
-    fn paint_header(&self, painter: &egui::Painter, layout: &Layout) {
+    fn paint_header(&self, ui: &mut egui::Ui, painter: &egui::Painter, layout: &Layout) {
         // В лобби шапка красится по фазе демонстрации, как и вся панель.
         let phase = if self.started || self.review {
             self.game.phase
@@ -5340,32 +5492,21 @@ impl App {
             pal.text,
             3.5,
         );
-        // Название — ссылка на сайт игры: при наведении лёгкая рамка и
-        // курсор-рука, клик открывает сайт (в браузере — в новой вкладке).
-        // Под модальными окнами ссылка молчит.
+        // Название — ссылка на сайт игры: курсор-рука и подсказка «Перейти на
+        // главную страницу», клик открывает сайт в этом же окне. Под
+        // модальными окнами ссылка молчит (ui.disable() их отключает).
         let link = Rect::from_min_size(
             Pos2::new(x - 6.0, layout.header.top() + 14.0),
             Vec2::new(title_w + 12.0, 42.0),
         );
-        let ctx = painter.ctx();
-        let hovered = ctx
-            .input(|i| i.pointer.hover_pos())
-            .map(|p| link.contains(p))
-            .unwrap_or(false);
-        if hovered {
-            // Только курсор-рука, без рамки: название и так читается как логотип.
-            ctx.set_cursor_icon(CursorIcon::PointingHand);
+        let resp = ui.interact(link, ui.id().with("title_link"), Sense::click());
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
         }
-        let modal = self.settings
-            || self.journal
-            || self.guide
-            || self.logs_window
-            || self.report_open
-            || self.net_window
-            || self.review;
-        if !modal && hovered && ctx.input(|i| i.pointer.primary_clicked()) {
-            updater::open_url(SITE_URL);
+        if resp.clicked() {
+            updater::open_url_same(SITE_URL);
         }
+        let _ = resp.on_hover_text("Перейти на главную страницу");
         text(
             painter,
             Pos2::new(x + 1.0, layout.header.top() + 57.0),

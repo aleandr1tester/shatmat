@@ -200,8 +200,8 @@ wasm — их не должно быть в графе зависимостей 
 
 - Ветка `web-wasm`: wasm32-сборка eframe/egui, `docs/web/` (index.html + pkg/shatmat.js + shatmat_bg.wasm ~3.8 МБ).
 - Работает в браузере: лобби/демо, партия с ИИ (4 уровня; ИИ синхронно в кадре), хотсит, настройки, разбор/листание, 6 языков (`.po` вшиты).
-- Сделано: звук через WebAudio (вшитые сэмплы), фигуры standard SVG вшиты, **настройки и язык — в localStorage** (`shatmat.settings`, `shatmat.lang`), ссылка на сайт в настройках.
-- Заглушки: `src/net_stub.rs` (сеть — этап 3), музыка (TODO), логи (TODO), паки/шрифты с диска (используются встроенные), ИИ блокирует кадр (Web Worker — TODO).
+- Сделано: звук через WebAudio (вшитые сэмплы), фигуры standard SVG вшиты, **настройки и язык — в localStorage** (`shatmat.settings`, `shatmat.lang`), ссылка на сайт в настройках, название ShatMat в шапке — ссылка на сайт (в том же окне, с подсказкой), **ИИ — в Web Worker** (`src/bin/ai_worker.rs` + `docs/web/ai_worker.js` + `pkg/ai_worker_bg.wasm`, был синхронный расчёт).
+- Заглушки: `src/net_stub.rs` (сеть — этап 3), музыка (TODO), логи (TODO), паки/шрифты с диска (используются встроенные).
 - Сборка: `tools/build_web.ps1`; локальный сервер: `tools/serve_web.py` → http://127.0.0.1:8123/ ; на GitHub Pages — `/shatmat/web/`.
 - Версия web-сборки — `v0.0.1_0.26.4` (первая часть — web-оболочка `WEB_VERSION`, вторая — ядро desktop); десктоп остаётся `v0.26.4`.
-- Следующее: Web Worker для ИИ (не блокировать кадр), затем этап 3 (Durable Objects).
+- Следующее: этап 3 — сеть (Durable Objects).

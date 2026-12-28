@@ -18,6 +18,13 @@ tools/serve_web.py         # локальный сервер → http://127.0.0.
 Раздаётся как статика: `docs/web/index.html` + `docs/web/pkg/` (js + wasm).
 На GitHub Pages: `https://aleandr1tester.github.io/shatmat/web/`.
 
+## Версия
+
+Версия web-сборки — **`v0.0.1_0.26.4`**: первая часть — версия web-оболочки
+(`WEB_VERSION` в `src/main.rs`), вторая — ядро desktop (`Cargo.toml`).
+Так и на ярлыке в правом верхнем углу панели; на десктопе — просто `v0.26.4`
+(`version_label()` в `src/main.rs`).
+
 ## Что работает
 
 - лобби/attract-демо (ИИ–ИИ), подсказки первого запуска;

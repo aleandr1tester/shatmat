@@ -49,6 +49,22 @@ use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense,
 use game::{Game, Kind, Move, Nature, Phase, Piece, Side, Square};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Версия web-оболочки: на wasm ярлык показывается как `v0.0.1_0.26.4`
+/// (первая часть — web, вторая — ядро desktop).
+#[cfg(target_arch = "wasm32")]
+const WEB_VERSION: &str = "0.0.1";
+
+/// Строка версии для интерфейса: desktop — `v0.26.4`, wasm — `v0.0.1_0.26.4`.
+fn version_label() -> String {
+    #[cfg(target_arch = "wasm32")]
+    {
+        format!("v{}_{}", WEB_VERSION, VERSION)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        version_label()
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Вид плашки паузы — правится здесь.
@@ -4460,7 +4476,7 @@ impl App {
     /// Текст отчёта: шапка с версией, ОС, режимом и правилами плюс сам лог.
     fn report_body(&self) -> String {
         let mut out = String::new();
-        out.push_str(&i18n::trf("Версия игры: {v}", &[("v", VERSION)]));
+        out.push_str(&i18n::trf("Версия игры: {v}", &[("v", &version_label())]));
         out.push('\n');
         out.push_str(&i18n::trf(
             "Система: {os}",
@@ -4509,7 +4525,7 @@ impl App {
     fn report_body_for_form(&self) -> String {
         let meta = format!(
             "{} · {} · {}",
-            VERSION,
+            version_label(),
             rulecode::encode(&rulecode::Rules::from_game(&self.game)),
             i18n::current().code()
         );
@@ -4604,7 +4620,7 @@ impl App {
     fn report_form_url(&self) -> Option<(String, bool)> {
         let meta = format!(
             "{} · {} · {}",
-            VERSION,
+            version_label(),
             rulecode::encode(&rulecode::Rules::from_game(&self.game)),
             i18n::current().code()
         );
@@ -7298,7 +7314,7 @@ impl App {
             painter,
             Pos2::new(p.right(), p.top()),
             Align2::RIGHT_TOP,
-            format!("v{VERSION}"),9.0,
+            version_label(),9.0,
             alpha(cur.text_dim, 0.9),
         );
 
@@ -9208,7 +9224,7 @@ hints_done={}
             painter,
             Pos2::new(card.right() - pad, card.top() + 30.0),
             Align2::RIGHT_TOP,
-            format!("v{VERSION}"),
+            version_label(),
             10.0,
             alpha(pal.text_dim, 0.9),
         );
@@ -13324,7 +13340,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             painter,
             Pos2::new(p.right(), p.top()),
             Align2::RIGHT_TOP,
-            format!("v{VERSION}"),11.0,
+            version_label(),11.0,
             alpha(cur.text_dim, 0.55),
         );
         text_fit(

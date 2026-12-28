@@ -638,7 +638,6 @@ fn main() -> eframe::Result<()> {
             if demo_for_app.as_deref() == Some("settings_rules") {
                 app.settings = true;
                 app.rules_open = true;
-                app.rules_seen_log = app.game.log.len();
             }
             Ok(Box::new(app))
         }),
@@ -2228,10 +2227,9 @@ pub struct App {
     show_checker_icons: bool,
     mate_lines: bool,
     mate_escape: bool,
-    /// Карточка «Правила партии» в панели: сводка раскрыта.
+    /// Карточка «Правила партии» в панели: сводка раскрыта. Сама не
+    /// сворачивается — состояние меняет только игрок ссылкой «показать/скрыть».
     rules_open: bool,
-    /// Сколько строк было в журнале на прошлом кадре: новый ход сворачивает сводку.
-    rules_seen_log: usize,
     /// Заметки-события (тайм-аут, возврат хода после смены фаз): сколько уже
     /// показано и текст плашки под часами с моментом, до которого она видна.
     note_seen: usize,
@@ -2641,7 +2639,6 @@ impl App {
                 Some(_) => true,
                 None => false,
             },
-            rules_seen_log: 0,
             note_seen: 0,
             note_flash: String::new(),
             note_flash_until: 0.0,
@@ -3241,9 +3238,8 @@ impl App {
         // Партия началась — подсказки первого запуска больше не нужны.
         self.hints_done = true;
         self.game.paused = false;
-        // В лобби памятка раскрыта, а в партии по умолчанию свёрнута:
-        // журнал ходов важнее, правила можно раскрыть ссылкой.
-        self.rules_open = false;
+        // Памятку правил не сворачиваем: раскрыл её игрок — она остаётся
+        // раскрытой и после старта партии (свернуть можно ссылкой «скрыть»).
         if self.logging_allowed && self.log_enabled && self.game_start.is_none() {
             self.game_start = Some(logging::now_string());
             self.log_written = false;
@@ -3304,9 +3300,8 @@ impl App {
         self.game.refresh_phase_timer();
         self.game.move_anim_secs = smooth;
         self.ai_wait = 0.6;
-        // Журнал важнее памятки: после «Новой партии» она свёрнута — и в
-        // лобби (там журнал демонстрации), и в партии.
-        self.rules_open = false;
+        // Памятку правил не трогаем: если она раскрыта, пусть остаётся
+        // раскрытой и после «Новой партии».
         self.ai_preview = None;
         self.ai_preview_phase = None;
         self.ai_started = None;
@@ -8543,17 +8538,9 @@ impl App {
             self.rules_open = !self.rules_open;
             self.rules_scroll = 0.0;
         }
-        // Записан новый ход (в партии или в демонстрации лобби) — сводка
-        // снова сворачивается, чтобы не занимать место у журнала. Раскрыть
-        // можно ссылкой.
-        if !self.settings
-            && self.rules_open
-            && g.log.len() > self.rules_seen_log
-        {
-            self.rules_open = false;
-            self.rules_scroll = 0.0;
-        }
-        self.rules_seen_log = g.log.len();
+        // Сводка правил не сворачивается сама: ни по новому ходу, ни по
+        // «Новой партии», ни при старте из лобби (в игре и в attract-режиме).
+        // Раскрыл игрок — остаётся раскрытой, пока не нажмёт «скрыть».
         // --- взаимодействие ---
         // Окна поверх панели не прячут её нижние кнопки: сайдбар выглядит так
         // же, как в игре. Клики по ним перехватывает щит окна — он регистрируется

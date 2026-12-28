@@ -12,7 +12,8 @@
 //! Запускается из `tools/check_net.py` (и `check_all.py`).
 
 use std::net::SocketAddr;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use crate::game::{Game, Kind, Move, Nature, Phase, Side};
 use crate::net::{self, Net, NetEvent, OutMsg};

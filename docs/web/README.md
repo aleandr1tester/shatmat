@@ -1,0 +1,51 @@
+# Web-версия ShatMat (прототип, wasm32)
+
+Собрано на Rust → wasm32 + eframe/egui (WebGL2). Этап 1–2 плана
+(`docs/WEB_PLAN.md`): **браузер + ИИ + хотсит**, без сети.
+
+## Как собрать
+
+Один раз:
+- `rustup target add wasm32-unknown-unknown`
+- `wasm-bindgen` 0.2.130 в PATH (версия как в Cargo.lock; готовый бинарник —
+  [releases wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen/releases))
+
+```
+tools/build_web.ps1        # cargo build --target wasm32 + wasm-bindgen → docs/web/pkg
+tools/serve_web.py         # локальный сервер → http://127.0.0.1:8123/
+```
+
+Раздаётся как статика: `docs/web/index.html` + `docs/web/pkg/` (js + wasm).
+На GitHub Pages: `https://aleandr1tester.github.io/shatmat/web/`.
+
+## Что работает
+
+- лобби/attract-демо (ИИ–ИИ), подсказки первого запуска;
+- партия с компьютером (4 уровня; ИИ считается синхронно в кадре);
+- «Вдвоём» (хотсит), настройки, правила, разбор после партии, листание;
+- 6 языков (`.po` зашиты в wasm), переключение языка в настройках;
+- меню/панель/доска — та же вёрстка, что на десктопе.
+
+## Что пока НЕ работает / отличия от десктопа
+
+- **Звука нет** (`sound.rs`/`music.rs` — заготовки not-windows: молчат; WebAudio — TODO).
+- **Настройки не сохраняются** между запусками (нет записи в localStorage).
+- **Логи не пишутся на диск** (скачивание/хранение — TODO).
+- **Сеть** — заглушка (`src/net_stub.rs`): «Сетевая игра» недоступна (этап 3 — Durable Objects).
+- Паки/шрифты читаются с диска → в wasm недоступны: используются встроенные
+  фигуры и шрифты egui; выбор паков/шрифтов из `packs/`/`fonts/` не действует.
+- ИИ считает синхронно (нет потоков): на «Эксперте» интерфейс замирает на время
+  расчёта (TODO: Web Worker / уменьшить бюджет на вебе).
+- Вёрстка десктопная (1240 px), адаптива/мобильных пока нет.
+
+## Код
+
+- `src/main.rs` — `#[cfg(target_arch = "wasm32")] fn main()` (eframe::WebRunner),
+  `spawn_bg` (на wasm — синхронно), cfg-гейты winapi-частей;
+- `src/net_stub.rs` — заглушка net-модуля для wasm;
+- `src/i18n.rs` — `include_str!` переводов на wasm, `navigator.language`;
+- `src/music.rs` — стаб `set_music_root` для не-Windows;
+- `src/*.rs` — `web_time::Instant/SystemTime` вместо `std::time` (в wasm std
+  время не реализовано);
+- `build.rs` — иконка exe не встраивается для wasm;
+- `Cargo.toml` — зависимости разделены по target (`not(wasm32)` / `wasm32`).

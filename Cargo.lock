@@ -2401,10 +2401,15 @@ version = "0.26.4"
 dependencies = [
  "eframe",
  "image",
+ "js-sys",
  "puremp3",
  "resvg",
  "snow",
  "socket2",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
 ]
 
 [[package]]

@@ -28,7 +28,7 @@
 
 use std::io::Write;
 use std::path::PathBuf;
-use std::time::Instant;
+use web_time::Instant;
 
 use crate::ai::{self, Difficulty};
 use crate::game::{Game, Kind, Nature, Phase, Side, Status, MAX_PHASE, MIN_AUTO_SECS};

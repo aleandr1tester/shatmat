@@ -70,7 +70,8 @@ mod imp {
     use std::os::windows::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
     use std::sync::{Mutex, OnceLock};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
+use web_time::Instant;
 
     #[link(name = "winmm")]
     extern "system" {

@@ -38,6 +38,10 @@ fn find_windres() -> Option<PathBuf> {
 /// → объект, который отдаётся линкеру. Нет windres — собираем без иконки и
 /// пишем предупреждение, сборка не падает.
 fn embed_icon() {
+    // wasm-сборке иконка окна не нужна (и windres-объект ломает линковку).
+    if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32") {
+        return;
+    }
     println!("cargo:rerun-if-changed=assets/icon.ico");
     let icon = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("assets")

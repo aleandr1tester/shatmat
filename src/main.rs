@@ -26,7 +26,12 @@ mod game;
 mod i18n;
 mod logging;
 mod music;
+#[cfg(not(target_arch = "wasm32"))]
 mod net;
+#[cfg(target_arch = "wasm32")]
+#[path = "net_stub.rs"]
+mod net;
+#[cfg(not(target_arch = "wasm32"))]
 mod nettest;
 mod rulecode;
 mod traps;
@@ -253,6 +258,49 @@ fn style_window_caption() -> bool {
 /// останется в `logs/startup.log` и в окне ошибки. Затем читается язык
 /// и разбираются аргументы: `--replay`, `--arena` и `--screenshot`
 /// завершают работу до создания окна, поэтому не требуют видеокарты.
+/// Запуск фоновой задачи: на десктопе — отдельный поток, в wasm — синхронно.
+///
+/// В браузере потоков нет: поиск хода ИИ считается прямо в кадре (интерфейс
+/// на это время замирает). Для MVP приемлемо; позже — Web Worker.
+#[cfg(not(target_arch = "wasm32"))]
+fn spawn_bg<F: FnOnce() + Send + 'static>(f: F) {
+    std::thread::spawn(f);
+}
+
+/// В wasm — синхронный вызов (см. выше).
+#[cfg(target_arch = "wasm32")]
+fn spawn_bg<F: FnOnce() + 'static>(f: F) {
+    f();
+}
+
+#[cfg(target_arch = "wasm32")]
+fn main() {
+    use eframe::wasm_bindgen::JsCast as _;
+    wasm_bindgen_futures::spawn_local(async {
+        let window = web_sys::window().expect("no window");
+        let document = window.document().expect("no document");
+        let canvas = document
+            .get_element_by_id("the_canvas_id")
+            .expect("нет canvas#the_canvas_id")
+            .dyn_into::<web_sys::HtmlCanvasElement>()
+            .expect("the_canvas_id — не canvas");
+        let runner = eframe::WebRunner::new();
+        runner
+            .start(
+                canvas,
+                eframe::WebOptions::default(),
+                Box::new(|cc| {
+                    let mut app = App::new(cc, None, None, None);
+                    app.apply_saved_settings();
+                    Ok(Box::new(app))
+                }),
+            )
+            .await
+            .expect("не удалось запустить eframe в браузере");
+    });
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result<()> {
     logging::startup(&format!("старт, версия {}", env!("CARGO_PKG_VERSION")));
     logging::startup(&format!("машина: {}", machine_label()));
@@ -783,8 +831,8 @@ fn lobby_demo_game(game: &Game) -> Game {
 
 /// Случайное зерно: каждая демонстрация складывается по-своему.
 fn lobby_demo_seed() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
         .unwrap_or(0x9E37_79B9_7F4A_7C15)
 }
@@ -2154,7 +2202,7 @@ pub struct App {
     lite: bool,
     /// Замер частоты кадров: один раз пишем в logs/startup.log, чтобы видеть
     /// скорость на слабых машинах (программный рендер и т.п.).
-    perf_start: std::time::Instant,
+    perf_start: web_time::Instant,
     perf_frames: u32,
     perf_logged: bool,
     /// Выбранный набор фигур (папка в pieces/ или пак) и список доступных.
@@ -2177,7 +2225,7 @@ pub struct App {
     ai_preview_phase: Option<Phase>,
     /// Когда запущен фоновый поиск: по нему видно, сколько он уже занял,
     /// чтобы не ждать «поиск + полную паузу», а уложиться в общий бюджет.
-    ai_started: Option<std::time::Instant>,
+    ai_started: Option<web_time::Instant>,
     /// true — сумерки уже были: компьютер ждёт дольше перед ходом.
     ai_after_twilight: bool,
     /// Канал фонового поиска хода: (ход, зерно, отпечаток позиции, код
@@ -2199,7 +2247,7 @@ pub struct App {
     demo_rx: Option<std::sync::mpsc::Receiver<Option<Move>>>,
     /// Момент запуска поиска хода демо: из паузы вычитается время поиска
     /// (как `ai_started` в игре), чтобы «сложно» думало дольше, а темп не плыл.
-    demo_think_start: Option<std::time::Instant>,
+    demo_think_start: Option<web_time::Instant>,
     demo_end_pause: f32,
     /// Пауза перед стартом демонстрации: даём развернуть окно.
     demo_delay: f32,
@@ -2347,7 +2395,7 @@ pub struct App {
     /// Приветствие — единственное сообщение до начала партии.
     net_greeting: String,
     /// Сообщения чата: (текст, наше, время). Живут 60 секунд, в логи не пишутся.
-    net_chat: Vec<(String, bool, std::time::Instant)>,
+    net_chat: Vec<(String, bool, web_time::Instant)>,
     net_chat_input: String,
     /// Прокрутка содержимого сетевого окна, когда оно не влезает.
     net_scroll: f32,
@@ -2575,7 +2623,7 @@ impl App {
         beacon_code: String::new(),
         net_content_h: 0.0,
             lite,
-            perf_start: std::time::Instant::now(),
+            perf_start: web_time::Instant::now(),
             perf_frames: 0,
             perf_logged: false,
             piece_preset,
@@ -2846,7 +2894,7 @@ impl App {
             app.game.paused = true;
             app.pause_side = Some(Side::Black);
             app.peer_picked = Some((2, 7));
-            let now = std::time::Instant::now();
+            let now = web_time::Instant::now();
             app.net_chat = vec![
                 ("отойду на минуту, поставь паузу".to_string(), false, now),
                 ("ок, поставил".to_string(), true, now),
@@ -3479,7 +3527,7 @@ impl App {
             // «сложно» думает дольше (до 2,5 с), «эксперт» — ещё дольше
             // (до 6 с; пауза перед следующим ходом при этом сжимается).
             let difficulty = self.difficulty;
-            std::thread::spawn(move || {
+            spawn_bg(move || {
                 // Как в игре: со сроком, чтобы демо-партия не «зависала» на
                 // шашечной фазе с десятками тихих ходов.
                 let mv = ai::best_move_budgeted(
@@ -3491,7 +3539,7 @@ impl App {
                 let _ = tx.send(mv);
             });
             self.demo_rx = Some(rx);
-            self.demo_think_start = Some(std::time::Instant::now());
+            self.demo_think_start = Some(web_time::Instant::now());
         }
     }
 
@@ -3647,8 +3695,8 @@ impl App {
             let rules_code = rulecode::encode(&rulecode::Rules::from_game(&self.game));
             let (tx, rx) = std::sync::mpsc::channel();
             let budget = ai::time_budget(difficulty);
-            self.ai_started = Some(std::time::Instant::now());
-            std::thread::spawn(move || {
+            self.ai_started = Some(web_time::Instant::now());
+            spawn_bg(move || {
                 let mv = ai::best_move_budgeted(&g, difficulty, &mut seed, budget);
                 let _ = tx.send((mv, seed, pos_hash, rules_code, difficulty as u8));
             });
@@ -4073,7 +4121,7 @@ impl App {
                     }
                     self.net_clock_t = 0.0;
                     if !text.is_empty() {
-                        self.net_chat.push((text, false, std::time::Instant::now()));
+                        self.net_chat.push((text, false, web_time::Instant::now()));
                     }
                     if role == net::Role::Host {
                         if self.net_resume {
@@ -4259,7 +4307,7 @@ impl App {
                 }
                 net::NetEvent::Chat(text) => {
                     if self.mode == Mode::Network {
-                        self.net_chat.push((text, false, std::time::Instant::now()));
+                        self.net_chat.push((text, false, web_time::Instant::now()));
                     }
                 }
                 net::NetEvent::Bye(reason) => {
@@ -4492,7 +4540,7 @@ impl App {
         self.report_send = Some(rx);
         self.report_sending = true;
         self.report_status = i18n::tr("Отправляю…").to_string();
-        std::thread::spawn(move || {
+        spawn_bg(move || {
             let _ = tx.send(updater::post_form(App::REPORT_FORM_HOST, &action, &body));
         });
     }
@@ -6561,7 +6609,7 @@ impl App {
                     if !text.is_empty() {
                         self.net_chat_input.clear();
                         self.net_chat
-                            .push((text.clone(), true, std::time::Instant::now()));
+                            .push((text.clone(), true, web_time::Instant::now()));
                         self.net_send(net::OutMsg::Chat(text));
                     }
                 }
@@ -9066,7 +9114,7 @@ hints_done={}
         let (tx, rx) = std::sync::mpsc::channel::<updater::CheckResult>();
         self.update_check = Some(rx);
         self.update_state = updater::UpdateState::Checking;
-        std::thread::spawn(move || {
+        spawn_bg(move || {
             let _ = tx.send(updater::check_latest());
         });
     }
@@ -11195,7 +11243,7 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             return;
         }
         self.net_chat_input.clear();
-        self.net_chat.push((text.clone(), true, std::time::Instant::now()));
+        self.net_chat.push((text.clone(), true, web_time::Instant::now()));
         self.net_send(net::OutMsg::Chat(text));
     }
 
@@ -13901,7 +13949,7 @@ impl eframe::App for App {
             }
         }
         // чат живёт в памяти 60 секунд
-        let now = std::time::Instant::now();
+        let now = web_time::Instant::now();
         self.net_chat.retain(|(_, _, at)| {
             now.duration_since(*at).as_secs() < net::CHAT_TTL_SECS
         });
@@ -14656,8 +14704,8 @@ fn carry_rules(from: &Game, to: &mut Game) {
 /// Если часы недоступны, берётся золотое сечение: главное — не ноль,
 /// потому что нулевое состояние xorshift вырождается.
 fn random_seed() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
         .unwrap_or(0x9E37_79B9_7F4A_7C15)
 }

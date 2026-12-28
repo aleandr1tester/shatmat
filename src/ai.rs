@@ -21,7 +21,8 @@
 //! в negamax такой ход не уменьшает глубину и не переворачивает знак.
 
 use crate::game::{Board, Game, Kind, Move, Phase, Side, Square, Status};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 /// Уровни сложности ИИ.
 ///
@@ -3147,7 +3148,7 @@ mod tests {
         let mut results: Vec<(String, Difficulty, u128)> = Vec::new();
         for (label, g, diff) in &cases {
             let mut seed = 0x9E37_79B9u64;
-            let start = std::time::Instant::now();
+            let start = web_time::Instant::now();
             let _ = best_move(g, *diff, &mut seed);
             let ms = start.elapsed().as_millis();
             println!("traps {label}: {ms} ms");
@@ -3175,7 +3176,7 @@ mod tests {
             g.set_phase_len(Phase::Chess, 6);
     g.set_phase_len(Phase::Checkers, 6);
             let mut seed = 0x9E37_79B9u64;
-            let start = std::time::Instant::now();
+            let start = web_time::Instant::now();
             let _ = best_move(&g, diff, &mut seed);
             let ms = start.elapsed().as_millis();
             println!("{name}: {ms} ms");
@@ -3193,7 +3194,7 @@ mod tests {
 #[test]
 #[ignore]
 fn bench_ai_speed() {
-    use std::time::Instant;
+    use web_time::Instant;
     fn setup(traps: bool, mc: bool) -> Game {
         let mut g = Game::new(25.0);
         g.nature = crate::game::Nature::Hybrid;
@@ -3381,7 +3382,7 @@ fn traps_are_not_searched_until_stones_exist() {
 /// именно там полный перебор глубины 5 занимал секунды.
 #[test]
 fn budgeted_search_respects_budget_and_returns_legal_move() {
-    use std::time::Instant;
+    use web_time::Instant;
     let mut g = Game::new(25.0);
     g.nature = crate::game::Nature::Hybrid;
     g.set_phase_len(Phase::Chess, 6);

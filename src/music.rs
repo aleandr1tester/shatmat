@@ -25,7 +25,8 @@ mod imp {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::mpsc::{channel, Sender};
     use std::sync::{Mutex, OnceLock};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
+use web_time::Instant;
 
     #[link(name = "winmm")]
     extern "system" {
@@ -295,7 +296,7 @@ static REPEAT_ONE: std::sync::atomic::AtomicBool =
         path.hash(&mut h);
         meta.len().hash(&mut h);
         if let Ok(modified) = meta.modified() {
-            if let Ok(d) = modified.duration_since(std::time::UNIX_EPOCH) {
+            if let Ok(d) = modified.duration_since(web_time::UNIX_EPOCH) {
                 d.as_secs().hash(&mut h);
             }
         }
@@ -613,6 +614,10 @@ pub use imp::{
     set_repeat_one, set_volume,
     tick, track_count, volume,
 };
+
+/// Корень музыки на не-Windows не используется.
+#[cfg(not(windows))]
+pub fn set_music_root(_dir: Option<std::path::PathBuf>) {}
 
 /// Музыки нет: на не-Windows MCI недоступен.
 #[cfg(not(windows))]

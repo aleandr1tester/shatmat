@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShatMat — фигуры меняют природу</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #08080d; }
+  #the_canvas_id { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+             color: #cdb98a; font: 16px system-ui, sans-serif; pointer-events: none; white-space: pre-wrap;
+             text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<div id="loading">Загрузка ShatMat…</div>
+<canvas id="the_canvas_id"></canvas>
+<script type="module">
+  import init from "./pkg/shatmat.js";
+  init()
+    .then(() => { const el = document.getElementById("loading"); if (el) el.remove(); })
+    .catch((e) => {
+      console.error(e);
+      const el = document.getElementById("loading");
+      if (el) el.textContent = "Ошибка запуска: " + e;
+    });
+</script>
+</body>
+</html>

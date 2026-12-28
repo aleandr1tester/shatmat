@@ -189,7 +189,15 @@ pub fn system_lang() -> Option<Lang> {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_arch = "wasm32")]
+pub fn system_lang() -> Option<Lang> {
+    // Язык браузера: navigator.language, первые два символа.
+    let lang = web_sys::window()?.navigator().language()?;
+    let code = lang.get(0..2)?;
+    Lang::from_code(code)
+}
+
+#[cfg(not(any(target_os = "windows", target_arch = "wasm32")))]
 pub fn system_lang() -> Option<Lang> {
     let value = std::env::var("LANG").ok()?;
     let code = value.get(0..2)?;
@@ -353,20 +361,36 @@ fn load_catalog(lang: Lang) -> HashMap<String, String> {
     if lang == Lang::Ru {
         return HashMap::new();
     }
-    let dir = lang_dir();
-    let po = dir.join(format!("{}.po", lang.code()));
-    let mo = dir.join(format!("{}.mo", lang.code()));
-    if po.is_file() {
-        if let Ok(text) = std::fs::read_to_string(&po) {
-            return parse_po(&text);
-        }
+    // В браузере файловой системы нет — переводы зашиты в wasm-сборку.
+    #[cfg(target_arch = "wasm32")]
+    {
+        let text: &'static str = match lang {
+            Lang::En => include_str!("../lang/en.po"),
+            Lang::Es => include_str!("../lang/es.po"),
+            Lang::De => include_str!("../lang/de.po"),
+            Lang::Fr => include_str!("../lang/fr.po"),
+            Lang::Tr => include_str!("../lang/tr.po"),
+            _ => "",
+        };
+        parse_po(text)
     }
-    if mo.is_file() {
-        if let Ok(bytes) = std::fs::read(&mo) {
-            return parse_mo(&bytes);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let dir = lang_dir();
+        let po = dir.join(format!("{}.po", lang.code()));
+        let mo = dir.join(format!("{}.mo", lang.code()));
+        if po.is_file() {
+            if let Ok(text) = std::fs::read_to_string(&po) {
+                return parse_po(&text);
+            }
         }
+        if mo.is_file() {
+            if let Ok(bytes) = std::fs::read(&mo) {
+                return parse_mo(&bytes);
+            }
+        }
+        HashMap::new()
     }
-    HashMap::new()
 }
 
 /// Раскрывает escape-последовательности из `.po`: `\n`, `\t`, `\r`, `\"`, `\\`.

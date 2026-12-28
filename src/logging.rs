@@ -67,8 +67,8 @@ pub fn now_string() -> String {
     }
     #[cfg(not(windows))]
     {
-        let secs = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        let secs = web_time::SystemTime::now()
+            .duration_since(web_time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
         format!("unix-{secs}")

@@ -11,12 +11,19 @@
              color: #cdb98a; font: 16px system-ui, sans-serif; pointer-events: none; white-space: pre-wrap;
              text-align: center; padding: 20px; }
 </style>
+<!-- Google Tag Manager: аналитика сайта (GTM-WS7DR3HX) -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WS7DR3HX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
 </head>
 <body>
 <div id="loading">Загрузка ShatMat…</div>
 <canvas id="the_canvas_id"></canvas>
 <script type="module">
-  import init from "./pkg/shatmat.js";
+  import init from "./pkg/shatmat.js?v=61b0e9f8";
   init()
     .then(() => { const el = document.getElementById("loading"); if (el) el.remove(); })
     .catch((e) => {

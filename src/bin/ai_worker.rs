@@ -19,7 +19,7 @@ mod i18n;
 #[path = "../logging.rs"]
 mod logging;
 #[cfg(target_arch = "wasm32")]
-#[path = "../net_stub.rs"]
+#[path = "../net_min.rs"]
 mod net;
 #[cfg(target_arch = "wasm32")]
 #[path = "../traps.rs"]

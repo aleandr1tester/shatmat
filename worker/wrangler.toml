@@ -1,6 +1,8 @@
 # Релей ShatMat: Worker + Durable Object «комната по коду».
-# Деплой: cd worker && npx wrangler deploy
-# Адрес получится https://shatmat-relay.<сабдомен>.workers.dev
+# Деплой: powershell -File tools\deploy_worker.ps1 (сборка wrangler + заливка curl).
+# Свой домен: shatmat.ohyena.ru — Custom Domain воркера в зоне ohyena.ru
+# (привязывается через API в deploy_worker.ps1 или в dashboard → Domains & Routes;
+# в routes его дублировать не нужно). Запасной адрес — *.workers.dev.
 name = "shatmat-relay"
 main = "src/index.js"
 compatibility_date = "2026-12-27"

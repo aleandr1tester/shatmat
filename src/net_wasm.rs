@@ -37,8 +37,13 @@ pub const UDP_PORT: u16 = 47772;
 pub const CHAT_TTL_SECS: u64 = 60;
 pub const MAX_TEXT: usize = 300;
 
-/// Базовый адрес релея (Cloudflare Worker + Durable Object).
-pub const RELAY_URL: &str = "wss://shatmat-relay.ahiless88.workers.dev";
+/// Основной адрес релея — свой домен (Cloudflare Worker custom domain
+/// `shatmat.ohyena.ru`, см. `worker/`).
+pub const RELAY_URL: &str = "wss://shatmat.ohyena.ru";
+/// Запасной адрес — `workers.dev`: используется, если свой домен недоступен
+/// (зона ещё не активирована, домен лёг и т.п.). Запросы чередуются:
+/// 1-я попытка — свой домен, 2-я — запасной, и так далее.
+pub const RELAY_URL_FALLBACK: &str = "wss://shatmat-relay.ahiless88.workers.dev";
 
 const MAX_FRAME: usize = 16384;
 const GREETING_VERSION: u8 = 2;
@@ -205,6 +210,7 @@ struct State {
     closing: bool,
     my_id: String,
     relay: String,
+    relay_fallback: Option<String>,
 }
 
 fn random_chars(n: usize) -> String {
@@ -257,9 +263,13 @@ fn load_or_make_id() -> String {
 
 impl State {
     fn new() -> Self {
-        let relay = query_param("relay")
-            .filter(|s| s.starts_with("ws://") || s.starts_with("wss://"))
-            .unwrap_or_else(|| RELAY_URL.to_string());
+        // ?relay=... (локальный wrangler dev) — единственный адрес, без запасного.
+        let custom = query_param("relay")
+            .filter(|s| s.starts_with("ws://") || s.starts_with("wss://"));
+        let (relay, relay_fallback) = match custom {
+            Some(r) => (r, None),
+            None => (RELAY_URL.to_string(), Some(RELAY_URL_FALLBACK.to_string())),
+        };
         State {
             ws: None,
             seq: 0,
@@ -281,6 +291,7 @@ impl State {
             closing: false,
             my_id: load_or_make_id(),
             relay,
+            relay_fallback,
         }
     }
 }
@@ -315,36 +326,57 @@ pub fn relay_probe_start() {
     relay_probe();
 }
 
+/// `wss://host` → `https://host` (для health-check через fetch).
+fn relay_base_to_http(base: &str) -> String {
+    let base = base.trim_end_matches('/');
+    if let Some(rest) = base.strip_prefix("wss://") {
+        format!("https://{rest}")
+    } else if let Some(rest) = base.strip_prefix("ws://") {
+        format!("http://{rest}")
+    } else {
+        base.to_string()
+    }
+}
+
+/// Один health-check с таймаутом 4 с (иначе при недоступном домене ждать вечно).
+async fn fetch_health(url: String) -> Option<bool> {
+    let win = web_sys::window()?;
+    let prom = win.fetch_with_str(&url);
+    let timeout = js_sys::Promise::new(&mut |resolve, _reject| {
+        let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, 4000);
+    });
+    let arr = js_sys::Array::of2(&prom, &timeout);
+    let winner = wasm_bindgen_futures::JsFuture::from(js_sys::Promise::race(&arr))
+        .await
+        .ok()?;
+    let resp: web_sys::Response = winner.dyn_into().ok()?;
+    Some(resp.ok())
+}
+
+/// Доступен ли релей: проверяем основной адрес, при неудаче — запасной.
 fn relay_probe() {
     if PROBING.with(|p| p.get()) {
         return;
     }
-    let url = ST.with(|st| {
+    let urls: Vec<String> = ST.with(|st| {
         let s = st.borrow();
-        let base = s.relay.trim_end_matches('/');
-        let http = if let Some(rest) = base.strip_prefix("wss://") {
-            format!("https://{rest}")
-        } else if let Some(rest) = base.strip_prefix("ws://") {
-            format!("http://{rest}")
-        } else {
-            base.to_string()
-        };
-        format!("{http}/")
+        let mut out = vec![format!("{}/", relay_base_to_http(&s.relay))];
+        if let Some(f) = &s.relay_fallback {
+            out.push(format!("{}/", relay_base_to_http(f)));
+        }
+        out
     });
     PROBING.with(|p| p.set(true));
     LAST_PROBE.with(|c| c.set(Some(Instant::now())));
     wasm_bindgen_futures::spawn_local(async move {
-        let ok: Option<bool> = async {
-            let win = web_sys::window()?;
-            let val = wasm_bindgen_futures::JsFuture::from(win.fetch_with_str(&url))
-                .await
-                .ok()?;
-            let resp: web_sys::Response = val.dyn_into().ok()?;
-            Some(resp.ok())
+        let mut reachable = false;
+        for url in urls {
+            if fetch_health(url).await == Some(true) {
+                reachable = true;
+                break;
+            }
         }
-        .await;
         PROBING.with(|p| p.set(false));
-        let reachable = ok == Some(true);
         // Если сеанс уже открыт, неудача health-check не делает релей «недоступным».
         if reachable || !WS_UP.with(|u| u.get()) {
             relay_set(reachable);
@@ -999,9 +1031,18 @@ fn start_connect(s: &mut State, host: bool) {
     s.closing = false;
     s.seq = s.seq.wrapping_add(1);
     let seq = s.seq;
+    // Первая попытка — свой домен; если не вышло, все автоповторы идут на
+    // запасной workers.dev (пока домен не активен или лёг). После успешного
+    // входа счётчик попыток сбрасывается, и следующее соединение снова
+    // начинается со своего домена.
+    let base = if s.attempts == 0 {
+        s.relay.clone()
+    } else {
+        s.relay_fallback.clone().unwrap_or_else(|| s.relay.clone())
+    };
     let url = format!(
         "{}/ws?room={}&id={}",
-        s.relay.trim_end_matches('/'),
+        base.trim_end_matches('/'),
         room,
         s.my_id
     );

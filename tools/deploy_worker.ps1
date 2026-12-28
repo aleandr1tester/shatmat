@@ -85,3 +85,31 @@ $domain = & curl.exe -s --max-time 30 -H "Authorization: Bearer $tok" `
     "https://api.cloudflare.com/client/v4/accounts/$AccountId/workers/subdomain" | ConvertFrom-Json
 $hostName = "$ScriptName.$($domain.result.subdomain).workers.dev"
 Write-Host "Адрес: https://$hostName"
+
+# Свой домен (Custom Domain) — если зона уже есть в аккаунте. Привязка
+# идемпотентна: повторный запуск ничего не меняет.
+$RelayHost = "shatmat.ohyena.ru"
+$ZoneName = "ohyena.ru"
+$z = & curl.exe -s --max-time 30 -H "Authorization: Bearer $tok" `
+    "https://api.cloudflare.com/client/v4/zones?name=$ZoneName" | ConvertFrom-Json
+if ($z.success -and $z.result.Count -ge 1) {
+    $zid = $z.result[0].id
+    $doms = & curl.exe -s --max-time 30 -H "Authorization: Bearer $tok" `
+        "https://api.cloudflare.com/client/v4/accounts/$AccountId/workers/domains" | ConvertFrom-Json
+    $has = $false
+    if ($doms.success) {
+        foreach ($d in $doms.result) { if ($d.hostname -eq $RelayHost) { $has = $true } }
+    }
+    if (-not $has) {
+        $dbody = @{ environment = "production"; hostname = $RelayHost; service = $ScriptName; zone_id = $zid } | ConvertTo-Json -Compress
+        Set-Content "dist\domain.json" $dbody -Encoding ASCII -NoNewline
+        $r = & curl.exe -s --max-time 40 -X PUT -H "Authorization: Bearer $tok" -H "Content-Type: application/json" `
+            -d "@dist/domain.json" "https://api.cloudflare.com/client/v4/accounts/$AccountId/workers/domains"
+        Write-Host "Custom domain привязан: $RelayHost"
+    } else {
+        Write-Host "Custom domain уже привязан: $RelayHost"
+    }
+    Write-Host "Свой адрес: https://$RelayHost (зона $ZoneName: $($z.result[0].status))"
+} else {
+    Write-Host "Зона $ZoneName не найдена в аккаунте — свой домен пропущен"
+}

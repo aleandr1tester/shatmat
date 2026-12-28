@@ -473,33 +473,50 @@ fn start_geo_language() {
         let Some(win) = web_sys::window() else {
             return;
         };
-        let relay = net::query_relay().unwrap_or_else(|| net::RELAY_URL.to_string());
-        let base = relay.trim_end_matches('/');
-        let http = if let Some(r) = base.strip_prefix("wss://") {
-            format!("https://{r}")
-        } else if let Some(r) = base.strip_prefix("ws://") {
-            format!("http://{r}")
-        } else {
-            base.to_string()
+        // Свой домен — основной, workers.dev — запасной.
+        let urls: Vec<String> = match net::query_relay() {
+            Some(r) => vec![r],
+            None => vec![net::RELAY_URL.to_string(), net::RELAY_URL_FALLBACK.to_string()],
         };
-        let url = format!("{http}/geo");
         let country: Option<String> = async {
-            let prom = win.fetch_with_str(&url);
-            // Страховка: если релей недоступен, ждать ответа вечно не нужно.
-            let timeout = js_sys::Promise::new(&mut |resolve, _reject| {
-                let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, 4000);
-            });
-            let arr = js_sys::Array::of2(&prom, &timeout);
-            let winner = wasm_bindgen_futures::JsFuture::from(js_sys::Promise::race(&arr))
-                .await
-                .ok()?;
-            let resp: web_sys::Response = winner.dyn_into().ok()?;
-            if !resp.ok() {
-                return None;
+            for relay in urls {
+                let base = relay.trim_end_matches('/');
+                let http = if let Some(r) = base.strip_prefix("wss://") {
+                    format!("https://{r}")
+                } else if let Some(r) = base.strip_prefix("ws://") {
+                    format!("http://{r}")
+                } else {
+                    base.to_string()
+                };
+                let url = format!("{http}/geo");
+                let res: Option<String> = async {
+                    let prom = win.fetch_with_str(&url);
+                    // Страховка: если релей недоступен, ждать ответа вечно не нужно.
+                    let timeout = js_sys::Promise::new(&mut |resolve, _reject| {
+                        let _ =
+                            win.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, 4000);
+                    });
+                    let arr = js_sys::Array::of2(&prom, &timeout);
+                    let winner =
+                        wasm_bindgen_futures::JsFuture::from(js_sys::Promise::race(&arr))
+                            .await
+                            .ok()?;
+                    let resp: web_sys::Response = winner.dyn_into().ok()?;
+                    if !resp.ok() {
+                        return None;
+                    }
+                    let text = wasm_bindgen_futures::JsFuture::from(resp.text().ok()?)
+                        .await
+                        .ok()?;
+                    let s = text.as_string()?;
+                    geo_country_from_json(&s)
+                }
+                .await;
+                if res.is_some() {
+                    return res;
+                }
             }
-            let text = wasm_bindgen_futures::JsFuture::from(resp.text().ok()?).await.ok()?;
-            let s = text.as_string()?;
-            geo_country_from_json(&s)
+            None
         }
         .await;
         // Пока ждали — игрок мог сам выбрать язык в настройках.

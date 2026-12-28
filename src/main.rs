@@ -49,6 +49,9 @@ use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense,
 use game::{Game, Kind, Move, Nature, Phase, Piece, Side, Square};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Сайт игры (ссылка из названия и из настроек).
+const SITE_URL: &str = "https://aleandr1tester.github.io/shatmat/";
 /// Версия web-оболочки: на wasm ярлык показывается как `v0.0.1_0.26.4`
 /// (первая часть — web, вторая — ядро desktop).
 #[cfg(target_arch = "wasm32")]
@@ -5329,7 +5332,7 @@ impl App {
         };
         let pal = Palette::for_phase(phase);
         let x = layout.header.left();
-        spaced_text(
+        let title_w = spaced_text(
             painter,
             Pos2::new(x, layout.header.top() + 22.0),
             "ShatMat",
@@ -5337,6 +5340,37 @@ impl App {
             pal.text,
             3.5,
         );
+        // Название — ссылка на сайт игры: при наведении лёгкая рамка и
+        // курсор-рука, клик открывает сайт (в браузере — в новой вкладке).
+        // Под модальными окнами ссылка молчит.
+        let link = Rect::from_min_size(
+            Pos2::new(x - 6.0, layout.header.top() + 14.0),
+            Vec2::new(title_w + 12.0, 42.0),
+        );
+        let ctx = painter.ctx();
+        let hovered = ctx
+            .input(|i| i.pointer.hover_pos())
+            .map(|p| link.contains(p))
+            .unwrap_or(false);
+        if hovered {
+            ctx.set_cursor_icon(CursorIcon::PointingHand);
+            painter.rect_stroke(
+                link,
+                8.0,
+                Stroke::new(1.0_f32, alpha(pal.accent, 0.55)),
+                egui::StrokeKind::Inside,
+            );
+        }
+        let modal = self.settings
+            || self.journal
+            || self.guide
+            || self.logs_window
+            || self.report_open
+            || self.net_window
+            || self.review;
+        if !modal && hovered && ctx.input(|i| i.pointer.primary_clicked()) {
+            updater::open_url(SITE_URL);
+        }
         text(
             painter,
             Pos2::new(x + 1.0, layout.header.top() + 57.0),
@@ -9659,7 +9693,7 @@ group_title(painter, x, ly, i18n::tr("Звук и журнал"), pal.accent);
         // Ссылка на сайт игры (в вебе открывается в новой вкладке).
         let site_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 24.0));
         if chip(ui, site_btn, "Сайт игры: aleandr1tester.github.io/shatmat", false, &pal) {
-            updater::open_url("https://aleandr1tester.github.io/shatmat/");
+            updater::open_url(SITE_URL);
         }
         ly += 30.0;
 

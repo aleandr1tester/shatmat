@@ -5353,13 +5353,8 @@ impl App {
             .map(|p| link.contains(p))
             .unwrap_or(false);
         if hovered {
+            // Только курсор-рука, без рамки: название и так читается как логотип.
             ctx.set_cursor_icon(CursorIcon::PointingHand);
-            painter.rect_stroke(
-                link,
-                8.0,
-                Stroke::new(1.0_f32, alpha(pal.accent, 0.55)),
-                egui::StrokeKind::Inside,
-            );
         }
         let modal = self.settings
             || self.journal

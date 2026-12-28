@@ -1073,12 +1073,41 @@ fn rasterize_svg(data: &[u8], target: u32) -> Option<(Vec<u8>, usize, usize)> {
     Some((rgba, pw as usize, ph as usize))
 }
 
+/// Встроенный набор фигур «standard» (SVG): в wasm файловой системы нет,
+/// поэтому 12 картинок зашиты в сборку. Те же файлы лежат в
+/// `packs/standard/pieces/` для десктопа.
+#[cfg(target_arch = "wasm32")]
+fn embedded_piece_svg(name: &str) -> Option<&'static [u8]> {
+    Some(match name {
+        "white_king" => include_bytes!("../packs/standard/pieces/white_king.svg").as_slice(),
+        "white_queen" => include_bytes!("../packs/standard/pieces/white_queen.svg").as_slice(),
+        "white_rook" => include_bytes!("../packs/standard/pieces/white_rook.svg").as_slice(),
+        "white_bishop" => include_bytes!("../packs/standard/pieces/white_bishop.svg").as_slice(),
+        "white_knight" => include_bytes!("../packs/standard/pieces/white_knight.svg").as_slice(),
+        "white_pawn" => include_bytes!("../packs/standard/pieces/white_pawn.svg").as_slice(),
+        "black_king" => include_bytes!("../packs/standard/pieces/black_king.svg").as_slice(),
+        "black_queen" => include_bytes!("../packs/standard/pieces/black_queen.svg").as_slice(),
+        "black_rook" => include_bytes!("../packs/standard/pieces/black_rook.svg").as_slice(),
+        "black_bishop" => include_bytes!("../packs/standard/pieces/black_bishop.svg").as_slice(),
+        "black_knight" => include_bytes!("../packs/standard/pieces/black_knight.svg").as_slice(),
+        "black_pawn" => include_bytes!("../packs/standard/pieces/black_pawn.svg").as_slice(),
+        _ => return None,
+    })
+}
+
 /// Читает картинку фигуры в RGBA: сначала SVG (вектор), затем PNG.
 fn read_piece_rgba(
     dir: &std::path::Path,
     name: &str,
     target: u32,
 ) -> Option<(Vec<u8>, usize, usize)> {
+    // В браузере файлов нет: берём зашитый набор «standard».
+    #[cfg(target_arch = "wasm32")]
+    if let Some(bytes) = embedded_piece_svg(name) {
+        if let Some(out) = rasterize_svg(bytes, target) {
+            return Some(out);
+        }
+    }
     let svg_path = dir.join(format!("{name}.svg"));
     if svg_path.is_file() {
         if let Ok(bytes) = std::fs::read(&svg_path) {

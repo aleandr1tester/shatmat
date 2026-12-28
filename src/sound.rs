@@ -62,6 +62,8 @@ pub fn use_files() -> bool {
 fn stop() {
     #[cfg(windows)]
     imp::stop();
+    #[cfg(target_arch = "wasm32")]
+    imp_wasm::stop();
 }
 
 #[cfg(windows)]
@@ -795,32 +797,167 @@ use web_time::Instant;
     }
 }
 
+// ---------------------------------------------------------------------------
+// wasm: звук через WebAudio (браузер)
+// ---------------------------------------------------------------------------
+
+/// Звуки в wasm проигрываются через WebAudio API.
+///
+/// Встроенные файлы (те же, что лежат в `sounds/`) зашиты в сборку и
+/// декодируются один раз при старте (`prepare`); при первом ходе, взятии,
+/// смене фаз или победе буфер играет через GainNode с громкостью из настроек.
+/// Браузер разрешает звук только после первого действия игрока — `AudioContext`
+/// создаётся лениво и будится `resume()` при каждом воспроизведении.
+#[cfg(target_arch = "wasm32")]
+mod imp_wasm {
+    use std::cell::RefCell;
+
+    use wasm_bindgen::JsCast;
+    use wasm_bindgen_futures::JsFuture;
+
+    // 0 — ход, 1 — взятие, 2 — сумерки, 3 — победа.
+    const SOUNDS: [&[u8]; 4] = [
+        include_bytes!("../sounds/move.wav"),
+        include_bytes!("../sounds/capture.wav"),
+        include_bytes!("../sounds/twilight.mp3"),
+        include_bytes!("../sounds/win.wav"),
+    ];
+    const MOVE: usize = 0;
+    const CAPTURE: usize = 1;
+    const TWILIGHT: usize = 2;
+    const WIN: usize = 3;
+
+    thread_local! {
+        static CTX: RefCell<Option<web_sys::AudioContext>> = RefCell::new(None);
+        static BUFS: RefCell<[Option<web_sys::AudioBuffer>; 4]> =
+            RefCell::new([None, None, None, None]);
+        static ACTIVE: RefCell<Vec<web_sys::AudioBufferSourceNode>> = RefCell::new(Vec::new());
+    }
+
+    fn ctx() -> Option<web_sys::AudioContext> {
+        CTX.with(|c| {
+            if c.borrow().is_none() {
+                if let Ok(cx) = web_sys::AudioContext::new() {
+                    *c.borrow_mut() = Some(cx);
+                }
+            }
+            c.borrow().clone()
+        })
+    }
+
+    fn decode_all(cx: &web_sys::AudioContext) {
+        for (i, bytes) in SOUNDS.iter().enumerate() {
+            if BUFS.with(|b| b.borrow()[i].is_some()) {
+                continue;
+            }
+            let arr = js_sys::Uint8Array::from(*bytes);
+            let ab = arr.buffer();
+            if let Ok(promise) = cx.decode_audio_data(&ab) {
+                wasm_bindgen_futures::spawn_local(async move {
+                    if let Ok(v) = JsFuture::from(promise).await {
+                        if let Ok(buf) = v.dyn_into::<web_sys::AudioBuffer>() {
+                            BUFS.with(|b| b.borrow_mut()[i] = Some(buf));
+                        }
+                    }
+                });
+            }
+        }
+    }
+
+    pub fn prepare() {
+        if let Some(cx) = ctx() {
+            let _ = cx.resume();
+            decode_all(&cx);
+        }
+    }
+
+    fn play(i: usize) {
+        if !super::enabled() {
+            return;
+        }
+        let Some(cx) = ctx() else { return };
+        let _ = cx.resume();
+        let buf = BUFS.with(|b| b.borrow()[i].clone());
+        let Some(buf) = buf else {
+            // Ещё не декодировано (первый вызов до prepare) — запускаем загрузку.
+            decode_all(&cx);
+            return;
+        };
+        let Ok(src) = cx.create_buffer_source() else {
+            return;
+        };
+        src.set_buffer(Some(&buf));
+        let vol = (super::volume() as f32 / 100.0).clamp(0.0, 1.0);
+        if let Ok(gain) = cx.create_gain() {
+            gain.gain().set_value(vol);
+            let _ = src.connect_with_audio_node(gain.as_ref());
+            let _ = gain.connect_with_audio_node(cx.destination().as_ref());
+        } else {
+            let _ = src.connect_with_audio_node(cx.destination().as_ref());
+        }
+        let _ = src.start();
+        ACTIVE.with(|a| {
+            let mut v = a.borrow_mut();
+            if v.len() > 16 {
+                v.clear();
+            }
+            v.push(src);
+        });
+    }
+
+    pub fn piece_move() {
+        play(MOVE);
+    }
+    pub fn capture() {
+        play(CAPTURE);
+    }
+    pub fn twilight() {
+        play(TWILIGHT);
+    }
+    pub fn win() {
+        play(WIN);
+    }
+    pub fn set_sounds_root(_dir: Option<std::path::PathBuf>) {}
+    pub fn write_defaults(_dir: &std::path::Path) {}
+    pub fn stop() {
+        ACTIVE.with(|a| {
+            for s in a.borrow().iter() {
+                let _ = s.stop();
+            }
+            a.borrow_mut().clear();
+        });
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub use imp_wasm::{capture, piece_move, prepare, set_sounds_root, twilight, win, write_defaults};
+
 #[cfg(windows)]
 pub use imp::{capture, piece_move, prepare, set_sounds_root, twilight, win, write_defaults};
 
 /// Заглушки для не-Windows: звук требует WinMM, поэтому все вызовы пустые.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn piece_move() {}
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn capture() {}
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn twilight() {}
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn win() {}
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn set_sounds_root(_dir: Option<std::path::PathBuf>) {}
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn prepare() {}
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn write_defaults(_dir: &std::path::Path) {}

@@ -19,7 +19,8 @@
 
 | Файл | Что это | Лицензия |
 |---|---|---|
-| `sounds/` (move, capture, twilight) | синтезируются кодом при первом запуске (`src/sound.rs`), не являются чужими файлами | лицензия проекта |
+| `sounds/move.wav`, `sounds/capture.wav` | ход и взятие по умолчанию: фрагменты записи [«Chess Pieces Move (Close)»](https://freesound.org/people/JJTaynos/sounds/733927/) (JJTaynos, Freesound), 48 кГц/16 бит моно, 0.32 с | **CC0 1.0** (public domain dedication) — атрибуция не обязательна, указана для прослеживаемости |
+| `sounds/twilight.mp3`, `sounds/win.wav` | переход в сумерки и победа — синтезированы кодом (`src/sound.rs`) | лицензия проекта |
 | `music/-theme.wav` | фоновая музыка, синтезирована для проекта | лицензия проекта |
 
 **Примечание по `music/-theme.wav`:** трек написан для проекта — это

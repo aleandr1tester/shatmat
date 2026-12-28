@@ -18,3 +18,6 @@ If a file is missing, the built-in variant plays.
 
 The sound is read and played from memory without looping; service WAV
 loop metadata is removed. After replacing a file, restart the game.
+
+By default move.wav and capture.wav are excerpts of “Chess Pieces Move (Close)”
+by JJTaynos (Freesound), CC0 1.0 (see THIRD-PARTY.md).

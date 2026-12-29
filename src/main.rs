@@ -9260,10 +9260,11 @@ impl App {
             Nature::Chess => "chess",
             Nature::Checkers => "checkers",
         };
-        // Версия 2 (web): музыка появилась — старые cookies с music_volume=0
-        // (заглушка) больше не глушат её по умолчанию.
+        // Версия 3 (web): музыка появилась и по умолчанию ВЫКЛЮЧЕНА; старые
+        // cookies с music_volume=0 (заглушка) больше не глушат её (12%), а
+        // случайно сохранённое music=1 при обновлении сбрасывается в «выкл».
         #[cfg(target_arch = "wasm32")]
-        let ver = 2;
+        let ver = 3;
         #[cfg(not(target_arch = "wasm32"))]
         let ver = 1;
         format!(
@@ -9468,9 +9469,10 @@ hints_done={}
         rules.hide_switch_hint = flag("hide_switch_hint", rules.hide_switch_hint);
         // web: в прежних версиях музыка была заглушкой и music_volume=0
         // сохранялся как «0%»; для старых настроек (version<2) ставим 12%.
+        let saved_ver = num("version", 1.0) as u32;
         let music_vol = num("music_volume", music::volume() as f32) as u32;
         #[cfg(target_arch = "wasm32")]
-        let music_vol = if (num("version", 1.0) as u32) < 2 { 12 } else { music_vol };
+        let music_vol = if saved_ver < 2 { 12 } else { music_vol };
         music::set_volume(music_vol);
         rules.apply(&mut self.game);
         // 0.26.3: «Ловушки» убраны из игры — старые settings.cfg с go_traps=1
@@ -9535,7 +9537,12 @@ hints_done={}
         self.net_host_black = flag("net_host_black", self.net_host_black);
         self.hints_done = flag("hints_done", self.hints_done);
         sound::set_enabled(flag("sound", sound::enabled()));
-        music::set_enabled(flag("music", music::enabled()));
+        // web: музыка по умолчанию выключена. При обновлении старых настроек
+        // (version<3) сбрасываем в «выкл» — включить можно только вручную.
+        let music_on = flag("music", music::enabled());
+        #[cfg(target_arch = "wasm32")]
+        let music_on = music_on && saved_ver >= 3;
+        music::set_enabled(music_on);
         let fi = num("font_index", self.font_index as f32) as usize;
         if fi < self.font_faces.len() && fi != self.font_index {
             self.font_index = fi;

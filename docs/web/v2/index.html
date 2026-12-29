@@ -33,8 +33,40 @@
   <!-- ======================= ЛОББИ ======================= -->
   <section id="lobby" class="screen lobby">
     <div class="lobby-grid">
-      <div class="card lobby-card">
-        <h2 data-i18n="Новая партия"></h2>
+      <!-- Аттракт-режим: доска с демо-партией ИИ–ИИ (как в canvas-версии) -->
+      <div class="lobby-board-col">
+        <div class="demo-badge"><span class="dot"></span><span data-i18n="Демонстрация: компьютер играет сам с собой"></span></div>
+        <div class="board-frame demo-frame">
+          <div id="demoBoard" class="board" role="grid" aria-label="Доска"></div>
+          <div id="hints" class="hints-veil" hidden>
+            <div class="hints-card">
+              <div class="hints-title" data-i18n="Первые шаги"></div>
+              <ol class="hints-list">
+                <li data-i18n="Нажмите «Играть» или кликните по доске — начнётся ваша партия."></li>
+                <li data-i18n="Фигуры меняют природу: шахматы и шашки сменяются по ходу партии."></li>
+                <li data-i18n="Счётчик «смена через N х.» показывает, когда сменится природа."></li>
+              </ol>
+              <button id="hintsOk" class="btn primary" data-i18n="Понятно"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="card side lobby-side-panel">
+        <div class="side-head">
+          <span id="demoPhase" class="phase-badge"></span>
+          <span class="status-line" data-i18n="ДЕМОНСТРАЦИЯ"></span>
+        </div>
+        <div class="clocks">
+          <div class="clock-main" id="demoClock">0:00</div>
+          <div class="clock-sub" id="demoSub"></div>
+        </div>
+        <div class="bar"><div class="bar-fill" id="demoBar"></div></div>
+        <div class="turn-line"><span class="dot" id="demoDot"></span><span id="demoTurn"></span></div>
+        <p class="hint demo-note" data-i18n="На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию"></p>
+
+        <div class="divider"></div>
+        <div class="label" data-i18n="Новая партия"></div>
 
         <div class="row">
           <span class="label" data-i18n="СОПЕРНИК"></span>
@@ -93,17 +125,15 @@
           <button id="settingsBtn" class="btn" data-i18n="Настройки"></button>
         </div>
         <p id="lobbyHint" class="hint"></p>
-      </div>
 
-      <div class="card lobby-side">
-        <h2 data-i18n="Правила партии"></h2>
+        <div class="divider"></div>
+        <div class="label" data-i18n="Правила партии"></div>
         <p id="rulesSummary" class="rules-summary"></p>
         <div class="code-row">
           <code id="rulesCode" class="rules-code"></code>
           <button id="copyRulesCode" class="icon-btn" title="Копировать">⧉</button>
           <button id="rulesBtn" class="btn small" data-i18n="Правила"></button>
         </div>
-        <div class="divider"></div>
         <button id="lobbyLogBtn" class="btn small" data-i18n="Скачать лог" hidden></button>
         <div class="label" data-i18n="ЯЗЫК" style="margin-top:12px"></div>
         <div class="chips langs" id="langChips">
@@ -116,7 +146,7 @@
         </div>
         <p class="hint" data-i18n="Сетевая игра использует наш сервер Cloudflare; если он недоступен — остаются партии вдвоём и с компьютером."></p>
         <p class="hint small"><span data-i18n="DOM-оболочка"></span> · <a href="../" data-i18n="canvas-версия"></a> · <a href="../../" data-i18n="на главную"></a></p>
-      </div>
+      </aside>
     </div>
   </section>
 

@@ -56,7 +56,6 @@ const EXTRA = {
     'В игре с компьютером вы играете выбранной стороной.': 'Against the computer you play the chosen side.',
     'Правила, часы и сторона хоста передаются гостю при подключении.':
       'Host rules, clocks and side are passed to the guest on connect.',
-    'Ловушки и мины в DOM-версии пока не поддерживаются.': 'Traps and mines are not supported in the DOM version yet.',
     'Логи хранятся в памяти до конца сессии; журнал можно скачать .txt.': 'Logs live in memory for the session; you can download a .txt.',
     'Скачать .txt': 'Download .txt', 'Журнал': 'Log', 'Открыть журнал': 'Open log',
     'Пешка → выбор фигуры': 'Pawn → choose piece', 'Пешка → всегда ферзь': 'Pawn → always queen',
@@ -87,6 +86,10 @@ const EXTRA = {
     'шахматы': 'chess', 'шашки': 'checkers', 'белые': 'white', 'чёрные': 'black',
     'Правила': 'Rules', 'Закрыть': 'Close', 'Копировать': 'Copy',
     'Поменяться цветами': 'Swap colors',
+    'Ждём хоста…': 'Waiting for host…',
+    'Подключение…': 'Connecting…',
+    'Смена фаз': 'Phase switching',
+    'Цепочка: максимальная': 'Chain: longest',
   },
   es: {
     'компьютер': 'computadora', 'Ход белых': 'Juegan las blancas', 'Ход чёрных': 'Juegan las negras', 'DOM-оболочка': 'Interfaz DOM', 'вы': 'tú', 'соперник': 'rival', 'прервана': 'interrumpida',
@@ -102,6 +105,62 @@ const EXTRA = {
     'Партия началась': 'Partida iniciada', 'Партия окончена': 'Partida terminada', 'Чат': 'Chat',
     'Сумерки': 'Crepúsculo', 'Шах!': '¡Jaque!', 'срублено': 'capturadas',
     'Поменяться цветами': 'Cambiar colores', 'Вы сдались': 'Te has rendido', 'Соперник сдался': 'El rival se rindió',
+    'Авто': 'Auto',
+    'Бить только вперёд': 'Capturar solo hacia adelante',
+    'Вы отклонили ничью': 'Rechazaste las tablas',
+    'Вы отклонили реванш': 'Rechazaste la revancha',
+    'Вы поставили паузу': 'Has puesto pausa',
+    'Вы предложили ничью': 'Ofreciste tablas',
+    'Вы предложили реванш': 'Ofreciste la revancha',
+    'Вы сняли паузу': 'Has quitado la pausa',
+    'ДЛИНА ФАЗЫ · СЕКУНДЫ': 'DURACIÓN DE LA FASE · SEGUNDOS',
+    'Дамки: все фигуры': 'Damas: todas las piezas',
+    'Дамки: только пешки': 'Damas: solo peones',
+    'Ждём начала реванша…': 'Esperando el inicio de la revancha…',
+    'Ждём хоста…': 'Esperando al anfitrión…',
+    'ЗВУК И МУЗЫКА': 'SONIDO Y MÚSICA',
+    'ИНТЕРФЕЙС': 'INTERFAZ',
+    'Комната занята — попросите новый код': 'Sala ocupada — pida un código nuevo',
+    'Компьютер играет за соперника; силу выберите выше.': 'El ordenador juega por el rival; elija la fuerza arriba.',
+    'Лог пуст': 'El registro está vacío',
+    'Лог скачан': 'Registro descargado',
+    'Логи хранятся в памяти до конца сессии; журнал можно скачать .txt.': 'Los registros se guardan en memoria hasta el final de la sesión; el diario se puede descargar en .txt.',
+    'МАКСИМУМ АВТОСМЕНЫ': 'MÁXIMO DE AUTOCAMBIO',
+    'Нажмите «Продолжить» или пробел': 'Pulse «Continuar» o la barra espaciadora',
+    'Не удалось подключиться к серверу игры': 'No se pudo conectar al servidor del juego',
+    'Неверный код комнаты': 'Código de sala incorrecto',
+    'Нет хода — ничья': 'Sin movimientos — tablas',
+    'Нет хода — поражение': 'Sin movimientos — derrota',
+    'Ничья по согласию': 'Tablas por acuerdo',
+    'Оба игрока ходят на этом устройстве.': 'Ambos jugadores juegan en este dispositivo.',
+    'Партия на паузе — нажмите «Продолжить»': 'Partida en pausa — pulse «Continuar»',
+    'Партия начинается…': 'La partida comienza…',
+    'Пешка → всегда ферзь': 'Peón → siempre reina',
+    'Пешка → выбор фигуры': 'Peón → elegir pieza',
+    'Подключение к комнате {code}…': 'Conectando a la sala {code}…',
+    'Подключение…': 'Conectando…',
+    'Превращение в бою завершает ход': 'La promoción en captura termina el movimiento',
+    'Сетевая игра использует наш сервер Cloudflare; если он недоступен — остаются партии вдвоём и с компьютером.': 'El juego en línea usa nuestro servidor Cloudflare; si no está disponible, quedan las partidas para dos y contra el ordenador.',
+    'Смена фаз': 'Cambio de fases',
+    'Создайте комнату или войдите по коду — ссылкой удобнее поделиться.': 'Cree una sala o entre con un código — es más fácil compartir un enlace.',
+    'Создание комнаты…': 'Creando sala…',
+    'Соперник вернулся…': 'El rival ha vuelto…',
+    'Соперник не вернулся — партия завершена': 'El rival no volvió — partida terminada',
+    'Соперник отклонил реванш': 'El rival rechazó la revancha',
+    'Соперник отключился': 'El rival se desconectó',
+    'Соперник поставил паузу': 'El rival ha puesto pausa',
+    'Соперник снял паузу': 'El rival ha quitado la pausa',
+    'Ссылка скопирована': 'Enlace copiado',
+    'Таймер хода в классике': 'Temporizador de jugada en clásico',
+    'Цепочка: максимальная': 'Cadena: máxima',
+    'Язык': 'Idioma',
+    'автосмена': 'autocambio',
+    'без таймера': 'sin temporizador',
+    'ваш ход': 'su turno',
+    'время хода': 'tiempo de jugada',
+    'комната {code}': 'sala {code}',
+    'смена по времени': 'cambio por tiempo',
+    'ход соперника': 'turno del rival',
   },
   de: {
     'компьютер': 'Computer', 'Ход белых': 'Weiß am Zug', 'Ход чёрных': 'Schwarz am Zug', 'DOM-оболочка': 'DOM-Oberfläche', 'вы': 'Sie', 'соперник': 'Gegner', 'прервана': 'abgebrochen',
@@ -117,6 +176,62 @@ const EXTRA = {
     'Партия началась': 'Partie begonnen', 'Партия окончена': 'Partie beendet', 'Сумерки': 'Dämmerung',
     'Шах!': 'Schach!', 'срублено': 'geschlagen',
     'Поменяться цветами': 'Farben tauschen', 'Вы сдались': 'Du hast aufgegeben', 'Соперник сдался': 'Gegner hat aufgegeben',
+    'Авто': 'Auto',
+    'Бить только вперёд': 'Nur vorwärts schlagen',
+    'Вы отклонили ничью': 'Du hast Remis abgelehnt',
+    'Вы отклонили реванш': 'Du hast die Revanche abgelehnt',
+    'Вы поставили паузу': 'Du hast pausiert',
+    'Вы предложили ничью': 'Du hast Remis angeboten',
+    'Вы предложили реванш': 'Du hast eine Revanche angeboten',
+    'Вы сняли паузу': 'Du hast die Pause beendet',
+    'ДЛИНА ФАЗЫ · СЕКУНДЫ': 'PHASENLÄNGE · SEKUNDEN',
+    'Дамки: все фигуры': 'Damen: alle Figuren',
+    'Дамки: только пешки': 'Damen: nur Bauern',
+    'Ждём начала реванша…': 'Warte auf den Start der Revanche…',
+    'Ждём хоста…': 'Warte auf den Host…',
+    'ЗВУК И МУЗЫКА': 'TON UND MUSIK',
+    'ИНТЕРФЕЙС': 'OBERFLÄCHE',
+    'Комната занята — попросите новый код': 'Raum besetzt — bitte neuen Code erfragen',
+    'Компьютер играет за соперника; силу выберите выше.': 'Der Computer spielt den Gegner; wählen Sie die Stärke oben.',
+    'Лог пуст': 'Protokoll ist leer',
+    'Лог скачан': 'Protokoll heruntergeladen',
+    'Логи хранятся в памяти до конца сессии; журнал можно скачать .txt.': 'Protokolle bleiben bis Sitzungsende im Speicher; das Journal lässt sich als .txt herunterladen.',
+    'МАКСИМУМ АВТОСМЕНЫ': 'AUTOWECHSEL MAXIMUM',
+    'Нажмите «Продолжить» или пробел': '„Weiter“ oder Leertaste drücken',
+    'Не удалось подключиться к серверу игры': 'Verbindung zum Spielserver fehlgeschlagen',
+    'Неверный код комнаты': 'Falscher Raumcode',
+    'Нет хода — ничья': 'Kein Zug — Remis',
+    'Нет хода — поражение': 'Kein Zug — Niederlage',
+    'Ничья по согласию': 'Remis vereinbart',
+    'Оба игрока ходят на этом устройстве.': 'Beide Spieler ziehen auf diesem Gerät.',
+    'Партия на паузе — нажмите «Продолжить»': 'Partie pausiert — „Weiter“ drücken',
+    'Партия начинается…': 'Partie beginnt…',
+    'Пешка → всегда ферзь': 'Bauer → immer Dame',
+    'Пешка → выбор фигуры': 'Bauer → Figur wählen',
+    'Подключение к комнате {code}…': 'Verbinde mit Raum {code}…',
+    'Подключение…': 'Verbinde…',
+    'Превращение в бою завершает ход': 'Umwandlung beim Schlagen beendet den Zug',
+    'Сетевая игра использует наш сервер Cloudflare; если он недоступен — остаются партии вдвоём и с компьютером.': 'Das Online-Spiel nutzt unseren Cloudflare-Server; ist er nicht erreichbar, bleiben Partien zu zweit und gegen den Computer.',
+    'Смена фаз': 'Phasenwechsel',
+    'Создайте комнату или войдите по коду — ссылкой удобнее поделиться.': 'Erstellen Sie einen Raum oder treten Sie mit Code bei — ein Link ist leichter zu teilen.',
+    'Создание комнаты…': 'Raum wird erstellt…',
+    'Соперник вернулся…': 'Gegner ist zurück…',
+    'Соперник не вернулся — партия завершена': 'Gegner ist nicht zurückgekehrt — Partie beendet',
+    'Соперник отклонил реванш': 'Gegner hat die Revanche abgelehnt',
+    'Соперник отключился': 'Gegner hat die Verbindung getrennt',
+    'Соперник поставил паузу': 'Gegner hat pausiert',
+    'Соперник снял паузу': 'Gegner hat die Pause beendet',
+    'Ссылка скопирована': 'Link kopiert',
+    'Таймер хода в классике': 'Zug-Timer im Klassik-Modus',
+    'Цепочка: максимальная': 'Kette: längste',
+    'Язык': 'Sprache',
+    'автосмена': 'Autowechsel',
+    'без таймера': 'ohne Timer',
+    'ваш ход': 'Ihr Zug',
+    'время хода': 'Zugzeit',
+    'комната {code}': 'Raum {code}',
+    'смена по времени': 'Wechsel nach Zeit',
+    'ход соперника': 'Gegner ist am Zug',
   },
   fr: {
     'компьютер': 'ordinateur', 'Ход белых': 'Aux blancs de jouer', 'Ход чёрных': 'Aux noirs de jouer', 'DOM-оболочка': 'Interface DOM', 'вы': 'vous', 'соперник': 'adversaire', 'прервана': 'interrompue',
@@ -132,6 +247,63 @@ const EXTRA = {
     'Партия началась': 'Partie commencée', 'Партия окончена': 'Partie terminée', 'Сумерки': 'Crépuscule',
     'Шах!': 'Échec !', 'срублено': 'capturées',
     'Поменяться цветами': 'Échanger les couleurs', 'Вы сдались': 'Vous avez abandonné', 'Соперник сдался': "L'adversaire a abandonné",
+    'Авто': 'Auto',
+    'Бить только вперёд': 'Prise en avant uniquement',
+    'Вы отклонили ничью': 'Vous avez refusé la nulle',
+    'Вы отклонили реванш': 'Vous avez refusé la revanche',
+    'Вы поставили паузу': 'Vous avez mis en pause',
+    'Вы предложили ничью': 'Vous avez proposé la nulle',
+    'Вы предложили реванш': 'Vous avez proposé une revanche',
+    'Вы сняли паузу': 'Vous avez repris',
+    'ДЛИНА ФАЗЫ · СЕКУНДЫ': 'DURÉE DE LA PHASE · SECONDES',
+    'Дамки: все фигуры': 'Dames : toutes les pièces',
+    'Дамки: только пешки': 'Dames : pions uniquement',
+    'Ждём начала реванша…': 'En attente du début de la revanche…',
+    'Ждём хоста…': 'En attente de l’hôte…',
+    'ЗВУК И МУЗЫКА': 'SON ET MUSIQUE',
+    'ИНТЕРФЕЙС': 'INTERFACE',
+    'Комната занята — попросите новый код': 'Salle occupée — demandez un nouveau code',
+    'Компьютер думает…': 'L’ordinateur réfléchit…',
+    'Компьютер играет за соперника; силу выберите выше.': 'L’ordinateur joue le rival ; choisissez la force ci-dessus.',
+    'Лог пуст': 'Le journal est vide',
+    'Лог скачан': 'Journal téléchargé',
+    'Логи хранятся в памяти до конца сессии; журнал можно скачать .txt.': 'Les journaux restent en mémoire jusqu’à la fin de la session ; le journal peut être téléchargé en .txt.',
+    'МАКСИМУМ АВТОСМЕНЫ': 'MAXIMUM D’AUTOCHANGEMENT',
+    'Нажмите «Продолжить» или пробел': 'Appuyez sur « Reprendre » ou sur Espace',
+    'Не удалось подключиться к серверу игры': 'Impossible de se connecter au serveur du jeu',
+    'Неверный код комнаты': 'Code de salle incorrect',
+    'Нет хода — ничья': 'Aucun coup — nulle',
+    'Нет хода — поражение': 'Aucun coup — défaite',
+    'Ничья по согласию': 'Nulle par accord',
+    'Оба игрока ходят на этом устройстве.': 'Les deux joueurs jouent sur cet appareil.',
+    'Партия на паузе — нажмите «Продолжить»': 'Partie en pause — appuyez sur « Reprendre »',
+    'Партия начинается…': 'La partie commence…',
+    'Пешка → всегда ферзь': 'Pion → toujours dame',
+    'Пешка → выбор фигуры': 'Pion → choisir la pièce',
+    'Подключение к комнате {code}…': 'Connexion à la salle {code}…',
+    'Подключение…': 'Connexion…',
+    'Превращение в бою завершает ход': 'La promotion en prise termine le coup',
+    'Сетевая игра использует наш сервер Cloudflare; если он недоступен — остаются партии вдвоём и с компьютером.': 'Le jeu en ligne utilise notre serveur Cloudflare ; s’il est indisponible, les parties à deux et contre l’ordinateur restent possibles.',
+    'Смена фаз': 'Changement de phase',
+    'Создайте комнату или войдите по коду — ссылкой удобнее поделиться.': 'Créez une salle ou entrez un code — un lien est plus facile à partager.',
+    'Создание комнаты…': 'Création de la salle…',
+    'Соперник вернулся…': 'Le rival est revenu…',
+    'Соперник не вернулся — партия завершена': 'Le rival n’est pas revenu — partie terminée',
+    'Соперник отклонил реванш': 'Le rival a refusé la revanche',
+    'Соперник отключился': 'Le rival s’est déconnecté',
+    'Соперник поставил паузу': 'Le rival a mis en pause',
+    'Соперник снял паузу': 'Le rival a repris',
+    'Ссылка скопирована': 'Lien copié',
+    'Таймер хода в классике': 'Minuteur de coup en classique',
+    'Цепочка: максимальная': 'Chaîne : maximale',
+    'Язык': 'Langue',
+    'автосмена': 'autochangement',
+    'без таймера': 'sans minuteur',
+    'ваш ход': 'à vous de jouer',
+    'время хода': 'temps par coup',
+    'комната {code}': 'salle {code}',
+    'смена по времени': 'changement par temps',
+    'ход соперника': 'au rival de jouer',
   },
   tr: {
     'компьютер': 'bilgisayar', 'Ход белых': 'Sıra beyazlarda', 'Ход чёрных': 'Sıra siyahlarda', 'DOM-оболочка': 'DOM arayüzü', 'вы': 'siz', 'соперник': 'rakip', 'прервана': 'yarıda kaldı',
@@ -147,6 +319,62 @@ const EXTRA = {
     'Партия началась': 'Parti başladı', 'Партия окончена': 'Parti bitti', 'Сумерки': 'Alacakaranlık',
     'Шах!': 'Şah!', 'срублено': 'alınanlar',
     'Поменяться цветами': 'Renkleri değiştir', 'Вы сдались': 'Teslim oldunuz', 'Соперник сдался': 'Rakip teslim oldu',
+    'Авто': 'Otomatik',
+    'Бить только вперёд': 'Yalnızca ileri vur',
+    'Вы отклонили ничью': 'Beraberliği reddettiniz',
+    'Вы отклонили реванш': 'Rövanşı reddettiniz',
+    'Вы поставили паузу': 'Duraklattınız',
+    'Вы предложили ничью': 'Beraberlik teklif ettiniz',
+    'Вы предложили реванш': 'Rövanş teklif ettiniz',
+    'Вы сняли паузу': 'Duraklatmayı kaldırdınız',
+    'ДЛИНА ФАЗЫ · СЕКУНДЫ': 'FAZ SÜRESİ · SANİYE',
+    'Дамки: все фигуры': 'Dama: tüm taşlar',
+    'Дамки: только пешки': 'Dama: yalnızca piyonlar',
+    'Ждём начала реванша…': 'Rövanşın başlaması bekleniyor…',
+    'Ждём хоста…': 'Ev sahibi bekleniyor…',
+    'ЗВУК И МУЗЫКА': 'SES VE MÜZİK',
+    'ИНТЕРФЕЙС': 'ARAYÜZ',
+    'Комната занята — попросите новый код': 'Oda dolu — yeni kod isteyin',
+    'Компьютер играет за соперника; силу выберите выше.': 'Bilgisayar rakibin yerine oynar; gücü yukarıdan seçin.',
+    'Лог пуст': 'Günlük boş',
+    'Лог скачан': 'Günlük indirildi',
+    'Логи хранятся в памяти до конца сессии; журнал можно скачать .txt.': 'Günlükler oturum sonuna kadar bellekte tutulur; günlük .txt olarak indirilebilir.',
+    'МАКСИМУМ АВТОСМЕНЫ': 'OTO DEĞİŞİM ÜST SINIRI',
+    'Нажмите «Продолжить» или пробел': '«Devam et» veya boşluk tuşuna basın',
+    'Не удалось подключиться к серверу игры': 'Oyun sunucusuna bağlanılamadı',
+    'Неверный код комнаты': 'Oda kodu hatalı',
+    'Нет хода — ничья': 'Hamle yok — beraberlik',
+    'Нет хода — поражение': 'Hamle yok — yenilgi',
+    'Ничья по согласию': 'Anlaşmayla beraberlik',
+    'Оба игрока ходят на этом устройстве.': 'İki oyuncu da bu cihazda oynar.',
+    'Партия на паузе — нажмите «Продолжить»': 'Parti duraklatıldı — «Devam et»e basın',
+    'Партия начинается…': 'Parti başlıyor…',
+    'Пешка → всегда ферзь': 'Piyon → her zaman vezir',
+    'Пешка → выбор фигуры': 'Piyon → taş seç',
+    'Подключение к комнате {code}…': '{code} odasına bağlanılıyor…',
+    'Подключение…': 'Bağlanılıyor…',
+    'Превращение в бою завершает ход': 'Vuruşta terfi hamleyi bitirir',
+    'Сетевая игра использует наш сервер Cloudflare; если он недоступен — остаются партии вдвоём и с компьютером.': 'Çevrimiçi oyun Cloudflare sunucumuzu kullanır; sunucuya ulaşılamazsa iki kişilik ve bilgisayara karşı partiler kalır.',
+    'Смена фаз': 'Faz değişimi',
+    'Создайте комнату или войдите по коду — ссылкой удобнее поделиться.': 'Oda oluşturun veya kodla katılın — bağlantı paylaşmak daha kolay.',
+    'Создание комнаты…': 'Oda oluşturuluyor…',
+    'Соперник вернулся…': 'Rakip geri döndü…',
+    'Соперник не вернулся — партия завершена': 'Rakip dönmedi — parti bitti',
+    'Соперник отклонил реванш': 'Rakip rövanşı reddetti',
+    'Соперник отключился': 'Rakip bağlantıyı kesti',
+    'Соперник поставил паузу': 'Rakip duraklattı',
+    'Соперник снял паузу': 'Rakip duraklatmayı kaldırdı',
+    'Ссылка скопирована': 'Bağlantı kopyalandı',
+    'Таймер хода в классике': 'Klasikte hamle zamanlayıcısı',
+    'Цепочка: максимальная': 'Zincir: en uzun',
+    'Язык': 'Dil',
+    'автосмена': 'oto değişim',
+    'без таймера': 'zamanlayıcı yok',
+    'ваш ход': 'sıra sizde',
+    'время хода': 'hamle süresi',
+    'комната {code}': 'oda {code}',
+    'смена по времени': 'zamana göre değişim',
+    'ход соперника': 'rakip oynuyor',
   },
 };
 
@@ -159,11 +387,14 @@ const DEFAULT_RULES = {
 const DEFAULT_SETTINGS = {
   mode: 'computer', difficulty: 'medium', humanSide: 'w', rules: { ...DEFAULT_RULES },
   sound: true, soundVol: 21, music: false, musicVol: 12,
-  hostBlack: false, chatInPause: true, greet: '',
+  hostBlack: false, chatInPause: true, greet: '', hints: 0,
 };
 const SETTINGS_COOKIE = 'shatmat.v2';
 
 let core = null;
+// Второе ядро — для демо-партии ИИ–ИИ в лобби (аттракт-режим, как в canvas).
+let demoCore = null;
+const demo = { active: false, gen: 0, wanted: false, result: null, start: 0, snap: null, finishedAt: 0 };
 let trCache = new Map();
 let settings = { ...DEFAULT_SETTINGS, rules: { ...DEFAULT_RULES } };
 let game = {
@@ -244,6 +475,7 @@ function loadSettings() {
   settings.music = !!settings.music;
   settings.hostBlack = !!settings.hostBlack;
   settings.chatInPause = settings.chatInPause !== false;
+  settings.hints = settings.hints ? 1 : 0;
 }
 function clampInt(v, lo, hi, def) {
   const n = Number(v);
@@ -319,8 +551,11 @@ function currentSideList(snap) {
 
 // ------------------------- доска -------------------------
 const squares = [];
-function buildBoard() {
-  el.board.innerHTML = '';
+const demoSquares = [];
+function buildBoardInto(container, target) {
+  if (!container) return;
+  container.innerHTML = '';
+  target.length = 0;
   const frag = document.createDocumentFragment();
   for (let row = 0; row < 8; row++) {
     const rank = 7 - row;
@@ -355,10 +590,14 @@ function buildBoard() {
       sq.append(img, badge);
       sq._img = img; sq._badge = badge; sq._key = '';
       frag.appendChild(sq);
-      squares[file * 8 + rank] = sq;
+      target[file * 8 + rank] = sq;
     }
   }
-  el.board.appendChild(frag);
+  container.appendChild(frag);
+}
+function buildBoard() {
+  buildBoardInto(el.board, squares);
+  buildBoardInto(el.demoBoard, demoSquares);
 }
 const PIECE_SRC = {};
 function pieceSrc(side, kind) {
@@ -376,8 +615,15 @@ function selectedOrLegal(snap) {
   }
   return legalTo;
 }
-function renderBoard(snap) {
-  const legalTo = selectedOrLegal(snap);
+function checkerSrc(side, kind, damka) {
+  const s = side === 'w' ? 'white' : 'black';
+  const k = KIND_FILE[kind] || 'pawn';
+  // Король в шашечной фазе — с красным кольцом (без короны дамки).
+  const crown = damka && kind !== 'k' ? '_damka' : '';
+  return `pieces/checker_${s}_${k}${crown}.svg`;
+}
+function paintBoard(list, snap, interactive) {
+  const legalTo = interactive ? selectedOrLegal(snap) : new Map();
   const lastSet = new Set();
   if (snap.lastMove) {
     lastSet.add(snap.lastMove[0] * 8 + snap.lastMove[1]);
@@ -385,33 +631,36 @@ function renderBoard(snap) {
   }
   const capIdx = snap.lastCapture ? snap.lastCapture[0] * 8 + snap.lastCapture[1] : -1;
   const checkIdx = snap.checkSq ? snap.checkSq[0] * 8 + snap.checkSq[1] : -1;
-  const peerIdx = game.mode === 'network' && game.net && game.net.active && game.peerPicked
+  const peerIdx = interactive && game.mode === 'network' && game.net && game.net.active && game.peerPicked
     ? game.peerPicked[0] * 8 + game.peerPicked[1] : -1;
+  const checkers = snap.phase === 'checkers';
   for (let f = 0; f < 8; f++) {
     for (let r = 0; r < 8; r++) {
       const idx = f * 8 + r;
-      const sq = squares[idx];
+      const sq = list[idx];
       let cls = 'sq ' + (((f + r) % 2 !== 0) ? 'light' : 'dark');
       if (lastSet.has(idx)) cls += ' last';
       if (idx === capIdx) cls += ' cap';
-      if (snap.selected && snap.selected[0] === f && snap.selected[1] === r) cls += ' sel';
+      if (interactive && snap.selected && snap.selected[0] === f && snap.selected[1] === r) cls += ' sel';
       if (idx === checkIdx) cls += ' check';
       if (idx === peerIdx && idx !== capIdx) cls += ' peer';
-      const lv = legalTo.get(idx);
+      const lv = interactive ? legalTo.get(idx) : 0;
       if (lv) cls += lv === 2 ? ' legal legal-cap' : ' legal';
       const p = snap.board[idx];
-      const key = cls + '|' + (p ? p.s + p.k + (p.damka ? 'D' : '') : '-');
+      const key = cls + '|' + (p ? p.s + p.k + (p.damka ? 'D' : '') : '-') + '|' + (checkers ? 'c' : 'x');
       if (sq._key !== key) {
         sq._key = key;
         sq.className = cls;
         if (p) {
-          const src = pieceSrc(p.s, p.k);
+          const src = checkers ? checkerSrc(p.s, p.k, p.damka) : pieceSrc(p.s, p.k);
           if (sq._img._base !== src) {
             sq._img._base = src; sq._img._tries = 0;
             sq._img.src = src;
           }
           sq._img.hidden = false;
-          sq._badge.hidden = !p.damka;
+          // В шашечной фазе корона/кольцо уже нарисованы на самой шашке —
+          // текстовый бейдж ♛ не нужен.
+          sq._badge.hidden = !p.damka || checkers;
         } else {
           sq._img.hidden = true;
           sq._badge.hidden = true;
@@ -421,6 +670,8 @@ function renderBoard(snap) {
   }
   setClass(document.body, 'phase-' + snap.phase);
 }
+function renderBoard(snap) { paintBoard(squares, snap, true); }
+function renderDemoBoard(snap) { paintBoard(demoSquares, snap, false); }
 
 // ------------------------- промоушен / оверлеи -------------------------
 let promoKey = '';
@@ -470,34 +721,17 @@ function modeLabel() {
   return `${T('с компьютером')} (${T(DIFF_LABEL[game.difficulty] || 'средне')}) · ${T('компьютер')}: ${side}`;
 }
 function diffLabel() { return DIFF_LABEL[game.difficulty] || 'средне'; }
-
-function renderSide(snap) {
-  const finished = !!snap.finished;
-  const over = finished || !!game.interrupted;
-  const netActive = game.mode === 'network' && game.net && game.net.active;
-
-  setText(el.phaseBadge, T(snap.phase === 'chess' ? 'ШАХМАТЫ' : 'ШАШКИ'));
-
-  // Часы
+function clockParts(snap, over) {
   const byMoves = snap.nature === 'hybrid' && snap.twilightByMoves;
   const useMove = byMoves || snap.moveTimer;
-  let mainVal, sub;
-  if (useMove) mainVal = snap.moveLeft;
-  else mainVal = snap.phaseLeft != null ? snap.phaseLeft : snap.phaseTotal;
-  if (over) sub = '';
-  else if (snap.paused) sub = T('пауза');
-  else if (byMoves) {
-    sub = snap.hideSwitchHint ? '' : T('смена через {n} х.').replace('{n}', String(snap.switchIn));
-  } else if (snap.nature === 'hybrid') {
-    sub = snap.autoPhase ? T('автосмена') : T('смена по времени');
-  } else {
-    sub = snap.moveTimer ? T('время хода') : T('без таймера');
+  const val = useMove ? snap.moveLeft : (snap.phaseLeft != null ? snap.phaseLeft : snap.phaseTotal);
+  let sub = '';
+  if (!over) {
+    if (snap.paused) sub = T('пауза');
+    else if (byMoves) sub = snap.hideSwitchHint ? '' : T('смена через {n} х.').replace('{n}', String(snap.switchIn));
+    else if (snap.nature === 'hybrid') sub = snap.autoPhase ? T('автосмена') : T('смена по времени');
+    else sub = snap.moveTimer ? T('время хода') : T('без таймера');
   }
-  setText(el.phaseClock, fmtTime(mainVal));
-  el.phaseClock.classList.toggle('low', !over && mainVal <= 10 && (useMove || snap.nature === 'hybrid'));
-  setText(el.phaseSub, sub);
-
-  // Полоса: остаток фазы/хода
   let ratio = 1;
   if (byMoves) {
     const len = Math.max(1, snap.phase === 'chess' ? snap.chessMoves : snap.checkersMoves);
@@ -508,7 +742,22 @@ function renderSide(snap) {
   } else {
     ratio = snap.phaseTotal ? Math.max(0, Math.min(1, snap.phaseLeft / snap.phaseTotal)) : 1;
   }
-  el.phaseBar.style.width = (ratio * 100).toFixed(1) + '%';
+  return { val, sub, ratio, useMove };
+}
+
+function renderSide(snap) {
+  const finished = !!snap.finished;
+  const over = finished || !!game.interrupted;
+  const netActive = game.mode === 'network' && game.net && game.net.active;
+
+  setText(el.phaseBadge, T(snap.phase === 'chess' ? 'ШАХМАТЫ' : 'ШАШКИ'));
+
+  // Часы и полоса
+  const ck = clockParts(snap, over);
+  setText(el.phaseClock, fmtTime(ck.val));
+  el.phaseClock.classList.toggle('low', !over && ck.val <= 10 && (ck.useMove || snap.nature === 'hybrid'));
+  setText(el.phaseSub, ck.sub);
+  el.phaseBar.style.width = (ck.ratio * 100).toFixed(1) + '%';
 
   // Ход
   const thinking = game.mode === 'computer' && snap.turn === game.aiSide && !over && !snap.paused;
@@ -635,6 +884,17 @@ function renderSide(snap) {
   setHidden(el.menuBtn, false);
 }
 
+function renderDemoSide(snap) {
+  setText(el.demoPhase, T(snap.phase === 'chess' ? 'ШАХМАТЫ' : 'ШАШКИ'));
+  const ck = clockParts(snap, !!snap.finished);
+  setText(el.demoClock, fmtTime(ck.val));
+  el.demoClock.classList.toggle('low', !snap.finished && ck.val <= 10 && (ck.useMove || snap.nature === 'hybrid'));
+  setText(el.demoSub, ck.sub);
+  el.demoBar.style.width = (ck.ratio * 100).toFixed(1) + '%';
+  setClass(el.demoDot, 'dot ' + (snap.turn === 'w' ? 'w' : 'b'));
+  setText(el.demoTurn, snap.finished ? T('Партия окончена') : T(snap.turn === 'w' ? 'Ход белых' : 'Ход чёрных'));
+}
+
 function renderChat() {
   const key = game.chat.map((m) => (m.mine ? '1' : '0') + m.text).join('\u0001');
   if (key === game.lastChatKey) return;
@@ -690,8 +950,16 @@ function renderLobby() {
   if (settings.mode === 'network') renderLobbyNet();
   updateLobbyNetStatus();
   setHidden(el.lobbyLogBtn, !(game.lastLog || game.active));
+  // «Первые шаги» — один раз, поверх демо-доски (как в canvas-версии).
+  setHidden(el.hints, !(!settings.hints && !game.active));
   // адаптив: подсказка про сторону
   if (game.active) return;
+}
+function dismissHints() {
+  if (settings.hints) return;
+  settings.hints = 1;
+  saveSettings();
+  if (el.hints) setHidden(el.hints, true);
 }
 function lobbyNetPhase() {
   const net = game.net;
@@ -723,6 +991,8 @@ function renderLobbyNet() {
 function showGame() { showScreen('game'); }
 function startLocalGame() {
   sound.unlock();
+  dismissHints();
+  stopDemo();
   const seed = randomSeed();
   core.set_rules(settings.rules);
   const [lo, hi] = seedParts(seed);
@@ -748,6 +1018,8 @@ function startLocalGame() {
   refresh();
 }
 function startNetworkGame(seed, { mySide, hostBlack, mode = 'network' }) {
+  dismissHints();
+  stopDemo();
   core.start_game(...seedParts(seed));
   game.active = true;
   game.mode = mode;
@@ -824,6 +1096,7 @@ function goMenu() {
   showScreen('lobby');
   renderLobby();
   renderLobbyNet();
+  startDemo();
 }
 
 // ------------------------- ИИ -------------------------
@@ -855,15 +1128,16 @@ function ensureAI() {
   }
   return aiWorker;
 }
-function requestAI(stateBytes, diffIdx, seed) {
+function requestAI(stateBytes, diffIdx, seed, budgetMs) {
   return new Promise((resolve) => {
     const w = ensureAI();
     if (!w) { resolve(null); return; }
     const id = ++aiSeq;
     aiPending.set(id, { resolve });
     const [lo, hi] = seedParts(seed || randomSeed());
+    const budget = budgetMs != null ? budgetMs : (AI_BUDGET[game.difficulty] ?? 750);
     try {
-      w.postMessage([id, diffIdx, lo, hi, AI_BUDGET[game.difficulty] ?? 750, Array.from(stateBytes)]);
+      w.postMessage([id, diffIdx, lo, hi, budget, Array.from(stateBytes)]);
     } catch (_) {
       aiPending.delete(id);
       resolve(null);
@@ -910,6 +1184,85 @@ function applyAiResult(res) {
     core.auto_move(...seedParts(seed));
   }
   refresh();
+}
+
+// ------------------------- аттракт-режим в лобби -------------------------
+// Демо-партия ИИ–ИИ на отдельном ядре: стартовая страница сразу показывает
+// игровое поле (как canvas-версия), а чипы в сайдбаре настраивают вашу партию.
+const DEMO_DIFF = 1; // «средне»
+const DEMO_BUDGET = 450;
+function startDemo() {
+  if (!demoCore || game.active) return;
+  try {
+    demoCore.set_rules(settings.rules);
+    demoCore.start_game(...seedParts(randomSeed()));
+  } catch (_) { demo.active = false; return; }
+  demo.active = true;
+  demo.wanted = false; demo.result = null; demo.gen++; demo.start = 0;
+  demo.snap = null; demo.finishedAt = 0;
+  refreshDemo();
+}
+function stopDemo() {
+  demo.active = false; demo.gen++; demo.wanted = false; demo.result = null;
+  demo.snap = null; demo.finishedAt = 0;
+}
+function refreshDemo() {
+  if (!demoCore || !demo.active) return;
+  let snap;
+  try { snap = JSON.parse(demoCore.state_json()); } catch (_) { return; }
+  demo.snap = snap;
+  renderDemoBoard(snap);
+  renderDemoSide(snap);
+}
+function demoLoop(dt) {
+  if (!demoCore || game.active || !el.lobby || el.lobby.hidden) return;
+  if (!demo.active) { startDemo(); return; }
+  try { demoCore.tick(dt); } catch (_) {}
+  let snap;
+  try { snap = JSON.parse(demoCore.state_json()); } catch (_) { return; }
+  demo.snap = snap;
+  renderDemoBoard(snap);
+  renderDemoSide(snap);
+  if (snap.finished) {
+    // Итог показываем пару секунд — потом начинаем новую демо-партию.
+    if (!demo.finishedAt) demo.finishedAt = performance.now();
+    if (performance.now() - demo.finishedAt > 2600) startDemo();
+    return;
+  }
+  demo.finishedAt = 0;
+  if (snap.paused || snap.locked || snap.trans > 0) return;
+  // Свободный выбор фигуры после смены фаз (если случится в демо) — ферзь.
+  if (snap.pendingPromotion) {
+    if (snap.promotionFree) {
+      try { demoCore.choose_promotion('q'); } catch (_) {}
+      refreshDemo();
+    }
+    return;
+  }
+  // Ход делает «компьютер» через тот же Web Worker, что и в партии с ИИ.
+  if (demo.wanted) {
+    if (demo.result && performance.now() - demo.start >= 550) {
+      demo.wanted = false;
+      const res = demo.result;
+      demo.result = null;
+      let ok = false;
+      if (res && res.from && res.to) ok = demoCore.force_move(res.from[0], res.from[1], res.to[0], res.to[1], '');
+      if (!ok) demoCore.auto_move(...seedParts(randomSeed()));
+      demo.snap = JSON.parse(demoCore.state_json());
+      renderDemoBoard(demo.snap);
+      renderDemoSide(demo.snap);
+    }
+    return;
+  }
+  demo.wanted = true;
+  demo.start = performance.now();
+  demo.result = null;
+  const gen = ++demo.gen;
+  let st;
+  try { st = demoCore.export_state(); } catch (_) { demo.wanted = false; return; }
+  requestAI(st, DEMO_DIFF, randomSeed(), DEMO_BUDGET).then((res) => {
+    if (gen === demo.gen) demo.result = res || { fallback: true };
+  });
 }
 
 // ------------------------- сеть: отправка -------------------------
@@ -1029,6 +1382,7 @@ function bindRelay(room, host) {
 }
 function createRoom() {
   sound.unlock();
+  dismissHints();
   closeRelay();
   const room = Net.randomCode(6);
   game.net = {
@@ -1044,6 +1398,7 @@ function joinRoom(raw) {
   const code = Net.normalizeCode(raw);
   if (!code) { showToast(T('Неверный код комнаты')); return; }
   sound.unlock();
+  dismissHints();
   closeRelay();
   game.net = {
     relay: null, room: code, id: Net.loadId(), role: null, host: false, hostBlack: false,
@@ -1545,7 +1900,6 @@ function rulesHtml() {
       + chipHtml('noMoveLoss', '0', T('Нет хода — ничья'), !r.noMoveLoss)
       + `</div></div>`);
   }
-  parts.push(`<p class="hint">${T('Ловушки и мины в DOM-версии пока не поддерживаются.')}</p>`);
   return parts.join('');
 }
 function sliderHtml(key, min, max, val, suffix) {
@@ -1597,7 +1951,8 @@ function openSettings() {
     const sum = document.getElementById('setSummary');
     if (sum) sum.textContent = core.rules_code() + ' · ' + core.rules_summary();
     // Если идёт партия — код правил обновился; доска/панель обновятся в цикле.
-    if (!game.active) renderLobby();
+    // В лобби демо-партия перезапускается уже по новым правилам.
+    if (!game.active) { renderLobby(); startDemo(); }
   };
   body.querySelectorAll('.chip[data-group]').forEach((b) => {
     b.addEventListener('click', () => {
@@ -1751,7 +2106,16 @@ function bindEvents() {
   });
   el.playBtn.addEventListener('click', () => {
     sound.unlock();
+    dismissHints();
     if (settings.mode === 'network') { createRoom(); return; }
+    startLocalGame();
+  });
+  el.hintsOk.addEventListener('click', dismissHints);
+  // Как в canvas-версии: клик по демо-доске тоже начинает вашу партию.
+  el.demoBoard.addEventListener('click', () => {
+    if (game.active || el.lobby.hidden || settings.mode === 'network') return;
+    sound.unlock();
+    dismissHints();
     startLocalGame();
   });
   el.settingsBtn.addEventListener('click', openSettings);
@@ -1845,6 +2209,7 @@ function loop(ts) {
     try { core.tick(dt); } catch (_) {}
     refresh();
     aiStep();
+    demoLoop(dt);
     // Хост шлёт часы гостю дважды в секунду.
     if (game.active && game.mode === 'network' && game.net && game.net.active && game.net.role === 'host' && game.snap && !game.snap.finished) {
       clockT -= dt;
@@ -1873,7 +2238,8 @@ function buildDomRefs() {
     'netPanel', 'netRoomLabel', 'netStatusLine', 'chatLog', 'chatForm', 'chatInput', 'pauseBtn', 'drawBtn',
     'resignBtn', 'acceptDrawBtn', 'declineDrawBtn', 'rematchBtn', 'acceptRematchBtn', 'declineRematchBtn', 'swapBtn',
     'newBtn', 'menuBtn', 'settingsBtn2', 'rulesBtn2', 'logBtn', 'modal', 'modalTitle', 'modalBody',
-    'modalClose', 'toast'];
+    'modalClose', 'toast', 'demoBoard', 'demoPhase', 'demoClock', 'demoSub', 'demoBar', 'demoDot',
+    'demoTurn', 'hints', 'hintsOk'];
   for (const id of ids) el[id] = $(id);
   el.modalCard = el.modal.querySelector('.modal-card');
 }
@@ -1881,6 +2247,8 @@ async function boot() {
   buildDomRefs();
   await init();
   core = new Core();
+  // Второе ядро — для демо-партии в лобби (аттракт-режим).
+  try { demoCore = new Core(); } catch (_) { demoCore = null; }
   loadSettings();
   // Язык: сохранённый — оставляем; иначе определяем по стране IP (не блокируя старт).
   const sl = savedLang();

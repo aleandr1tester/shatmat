@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <!-- Шашечная форма фигуры (как в canvas-версии): диск, эмблема фигуры, корона дамки / кольцо короля. -->
+  <circle cx="50" cy="50" r="35.5" fill="#8A9DBB"/>
+  <circle cx="50" cy="49.2" r="33.2" fill="#252D3F"/>
+  <circle cx="50" cy="47.8" r="27.8" fill="#364056"/>
+  <circle cx="50" cy="50" r="31.2" fill="none" stroke="#8A9DBB" stroke-opacity=".55" stroke-width="1.2"/>
+</svg>

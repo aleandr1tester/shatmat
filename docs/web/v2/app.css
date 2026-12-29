@@ -154,9 +154,25 @@ main { flex: 1; display: flex; justify-content: center; padding: 4px 24px 34px; 
 .input:focus { outline: none; border-color: var(--accent); }
 
 /* ------------------------- лобби ------------------------- */
-.lobby-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 22px; align-items: start; }
-.lobby-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-.lobby-side .rules-summary { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: #ded7cc; }
+.lobby-grid { display: grid; grid-template-columns: minmax(0, 1fr) 352px; gap: 22px; align-items: start; }
+.lobby-board-col { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.lobby-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.lobby-side-panel .rules-summary { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: #ded7cc; }
+.lobby-side-panel #lobbyLogBtn { margin-top: 8px; }
+.lobby-side-panel .hint { margin-top: 12px; }
+.lobby-side-panel .hint.demo-note { margin: 0; }
+
+/* аттракт-режим в лобби: доска с демо-партией ИИ–ИИ + «Первые шаги» */
+.demo-badge { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(20, 17, 28, .8); color: var(--dim); font-size: 12px; line-height: 1.35; text-align: center; }
+.demo-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); border: none; box-shadow: 0 0 9px var(--accent); flex: 0 0 7px; }
+.demo-frame { width: min(100%, calc(100vh - 190px), 680px); }
+.hints-veil { position: absolute; inset: 14px; z-index: 5; border-radius: 10px; background: rgba(8, 7, 12, .66); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.hints-card { width: min(100%, 470px); background: rgb(22, 22, 34); border: 1px solid rgba(240, 205, 144, .5); border-radius: 18px; padding: 20px 24px 18px; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
+.hints-title { text-align: center; font-size: 21px; font-weight: 600; color: var(--text); margin-bottom: 12px; }
+.hints-list { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: hint; display: flex; flex-direction: column; gap: 9px; }
+.hints-list li { counter-increment: hint; position: relative; padding-left: 34px; font-size: 13.5px; line-height: 1.45; color: #ded7cc; }
+.hints-list li::before { content: counter(hint); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; background: rgba(240, 205, 144, .22); color: var(--accent); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.hints-card .btn { display: block; margin: 0 auto; min-width: 150px; }
 .code-row { display: flex; align-items: center; gap: 8px; }
 .rules-code { font-size: 16px; letter-spacing: .08em; color: var(--accent); background: rgba(255, 255, 255, .05); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 11px; flex: 1; text-align: center; font-family: ui-monospace, Consolas, monospace; }
 .lobby-side .hint { margin-top: 12px; }
@@ -435,6 +451,9 @@ body.no-anim .sq { transition: none; }
   main { padding: 4px 12px 26px; }
   .lobby-grid { grid-template-columns: 1fr; gap: 14px; }
   .game { grid-template-columns: 1fr; gap: 12px; }
+  /* На узком экране доска уходит вниз под сайдбар (и в партии, и в лобби). */
+  .game .side, .lobby-side-panel { order: 1; }
+  .game .board-col, .lobby-board-col { order: 2; }
   .board-frame { width: min(100%, 560px); margin: 0 auto; }
   .side { position: static; max-height: none; overflow: visible; padding: 14px 14px 16px; }
   .moves { max-height: 132px; }
@@ -467,6 +486,12 @@ body.no-anim .sq { transition: none; }
   .modal { padding: 6px; }
   .modal-card { padding: 14px 13px 16px; border-radius: 14px; }
   .toast { bottom: 12px; font-size: 12px; padding: 8px 12px; }
+  .hints-veil { inset: 8px; padding: 8px; border-radius: 8px; }
+  .hints-card { padding: 14px 14px 12px; border-radius: 14px; }
+  .hints-title { font-size: 18px; margin-bottom: 8px; }
+  .hints-list { gap: 7px; margin-bottom: 12px; }
+  .hints-list li { font-size: 12.5px; padding-left: 30px; }
+  .hints-list li::before { width: 20px; height: 20px; font-size: 11px; }
 }
 
 @media (max-height: 640px) and (min-width: 981px) {

@@ -587,7 +587,14 @@ function buildBoardInto(container, target) {
       badge.className = 'badge';
       badge.hidden = true;
       badge.textContent = '♛';
-      sq.append(img, badge);
+      // координаты, как в canvas: цифры — в левом столбце, буквы — в нижнем ряду.
+      const cr = document.createElement('span');
+      cr.className = 'coord r';
+      cr.textContent = file === 0 ? String(rank + 1) : '';
+      const cf = document.createElement('span');
+      cf.className = 'coord f';
+      cf.textContent = rank === 0 ? 'abcdefgh'[file] : '';
+      sq.append(cr, cf, img, badge);
       sq._img = img; sq._badge = badge; sq._key = '';
       frag.appendChild(sq);
       target[file * 8 + rank] = sq;
@@ -633,7 +640,13 @@ function paintBoard(list, snap, interactive) {
   const checkIdx = snap.checkSq ? snap.checkSq[0] * 8 + snap.checkSq[1] : -1;
   const peerIdx = interactive && game.mode === 'network' && game.net && game.net.active && game.peerPicked
     ? game.peerPicked[0] * 8 + game.peerPicked[1] : -1;
-  const checkers = snap.phase === 'checkers';
+  // Смена природы: пока идёт переход (trans 0→1), фигуры «переворачиваются»
+  // вокруг вертикальной оси, а на середине (t=0.5) картинка меняется на другую
+  // форму (шахматы ↔ шашки) — как в canvas-версии.
+  const flip = snap.trans > 0.0005 && snap.trans < 1 ? snap.trans : 0;
+  const flipNew = flip >= 0.5;
+  const formPhase = flip ? (flipNew ? (snap.phase === 'chess' ? 'checkers' : 'chess') : snap.phase) : snap.phase;
+  const checkers = formPhase === 'checkers';
   for (let f = 0; f < 8; f++) {
     for (let r = 0; r < 8; r++) {
       const idx = f * 8 + r;
@@ -666,12 +679,81 @@ function paintBoard(list, snap, interactive) {
           sq._badge.hidden = true;
         }
       }
+      // Масштаб по X каждый кадр перехода (ключ не меняется — ставим отдельно).
+      if (sq._img) {
+        if (p && flip) {
+          sq._img.style.transform = `scaleX(${Math.max(0.03, Math.abs(Math.cos(Math.PI * flip))).toFixed(3)})`;
+        } else if (sq._img.style.transform) {
+          sq._img.style.transform = '';
+        }
+      }
     }
   }
   setClass(document.body, 'phase-' + snap.phase);
 }
 function renderBoard(snap) { paintBoard(squares, snap, true); }
 function renderDemoBoard(snap) { paintBoard(demoSquares, snap, false); }
+
+// ------------------------- анимации ходов (как в canvas) -------------------------
+// Фигура «едет» из клетки в клетку ~0.5 с (canvas: MOVE_ANIM_SECS = 0.50),
+// взятая — растворяется на своей клетке. Делаем DOM-призраками поверх доски:
+// настоящая фигура на клетке назначения скрыта до конца перелёта.
+function animateMove(list, boardEl, snap, rec) {
+  if (!rec || !rec.from || !rec.to) return;
+  const ff = rec.from[0], fr = rec.from[1], tf = rec.to[0], tr = rec.to[1];
+  if (ff === tf && fr === tr) return;
+  const br = boardEl.getBoundingClientRect();
+  if (!br.width) return;
+  const cell = br.width / 8;
+  const size = cell * 0.84;
+  const dest = list[tf * 8 + tr];
+  // Вид фигуры берём из нового снимка: к моменту вызова paintBoard ещё не
+  // перерисовал клетку назначения (там могла быть пустота или чужая фигура).
+  const dp = snap.board[tf * 8 + tr];
+  const src = dp ? (snap.phase === 'checkers' ? checkerSrc(dp.s, dp.k, dp.damka) : pieceSrc(dp.s, dp.k)) : null;
+  if (src) {
+    const g = document.createElement('img');
+    g.className = 'anim-ghost';
+    g.alt = ''; g.draggable = false;
+    g.src = src;
+    g.style.width = size + 'px';
+    g.style.height = size + 'px';
+    g.style.left = (ff * cell + cell * 0.08) + 'px';
+    g.style.top = ((7 - fr) * cell + cell * 0.08) + 'px';
+    boardEl.appendChild(g);
+    dest._img.style.visibility = 'hidden';
+    const dx = (tf - ff) * cell, dy = (fr - tr) * cell;
+    // Фиксируем стартовое состояние (чтение offsetWidth запускает расчёт
+    // стилей) и только потом ставим transition — иначе, если призрак создан
+    // в том же кадре, transition не запускается и фигура «прыгает».
+    void g.offsetWidth;
+    g.style.transition = 'transform .5s cubic-bezier(.2, .72, .28, 1)';
+    g.style.transform = `translate(${dx}px, ${dy}px)`;
+    setTimeout(() => {
+      g.remove();
+      if (dest._img) dest._img.style.visibility = '';
+    }, 560);
+  }
+  // Взятая фигура: призрак на клетке взятия плавно растворяется.
+  const cap = snap.lastCapture;
+  if (cap && rec.captured) {
+    const p = rec.captured;
+    const csrc = rec.phase === 'checkers' ? checkerSrc(p.s, p.k, false) : pieceSrc(p.s, p.k);
+    const cg = document.createElement('img');
+    cg.className = 'anim-cap';
+    cg.alt = ''; cg.draggable = false;
+    cg.src = csrc;
+    cg.style.width = size + 'px';
+    cg.style.height = size + 'px';
+    cg.style.left = (cap[0] * cell + cell * 0.08) + 'px';
+    cg.style.top = ((7 - cap[1]) * cell + cell * 0.08) + 'px';
+    boardEl.appendChild(cg);
+    void cg.offsetWidth; // см. комментарий к перелёту фигуры
+    cg.style.opacity = '0';
+    cg.style.transform = 'scale(.72)';
+    setTimeout(() => cg.remove(), 520);
+  }
+}
 
 // ------------------------- промоушен / оверлеи -------------------------
 let promoKey = '';
@@ -935,6 +1017,7 @@ function appendChat(mine, text) {
 function showScreen(which) {
   setHidden(el.lobby, which !== 'lobby');
   setHidden(el.game, which !== 'game');
+  setHidden(el.topDemo, which !== 'lobby');
 }
 function updateLobbyNetStatus() {
   const net = game.net;
@@ -1261,9 +1344,13 @@ function demoLoop(dt) {
       let ok = false;
       if (res && res.from && res.to) ok = demoCore.force_move(res.from[0], res.from[1], res.to[0], res.to[1], '');
       if (!ok) demoCore.auto_move(...seedParts(randomSeed()));
-      demo.snap = JSON.parse(demoCore.state_json());
-      renderDemoBoard(demo.snap);
-      renderDemoSide(demo.snap);
+      const ns = JSON.parse(demoCore.state_json());
+      if (ns.history.length > snap.history.length) {
+        animateMove(demoSquares, el.demoBoard, ns, ns.history[ns.history.length - 1]);
+      }
+      demo.snap = ns;
+      renderDemoBoard(ns);
+      renderDemoSide(ns);
     }
     return;
   }
@@ -1798,7 +1885,12 @@ function refresh() {
   try { snap = snapshot(); } catch (_) { return; }
   if (game.active) {
     const prev = game.snap;
-    if (prev) afterSnap(prev, snap);
+    if (prev) {
+      afterSnap(prev, snap);
+      if (snap.history.length > prev.history.length) {
+        animateMove(squares, el.board, snap, snap.history[snap.history.length - 1]);
+      }
+    }
     renderBoard(snap);
     renderSide(snap);
     renderOverlays(snap);
@@ -2251,7 +2343,7 @@ function buildDomRefs() {
     'resignBtn', 'acceptDrawBtn', 'declineDrawBtn', 'rematchBtn', 'acceptRematchBtn', 'declineRematchBtn', 'swapBtn',
     'newBtn', 'menuBtn', 'settingsBtn2', 'rulesBtn2', 'logBtn', 'modal', 'modalTitle', 'modalBody',
     'modalClose', 'toast', 'demoBoard', 'demoPhase', 'demoClock', 'demoSub', 'demoBar', 'demoDot',
-    'demoTurn', 'hints', 'hintsOk', 'verLabel'];
+    'demoTurn', 'hints', 'hintsOk', 'verLabel', 'topDemo'];
   for (const id of ids) el[id] = $(id);
   el.modalCard = el.modal.querySelector('.modal-card');
 }

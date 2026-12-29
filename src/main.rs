@@ -3278,6 +3278,10 @@ impl App {
         if self.report_open {
             return;
         }
+        // Идёт набор текста (чат на паузе, поля окон): игровые горячие клавиши
+        // молчат — иначе пробел снимал бы паузу, «R» начинал партию, «H» открывал
+        // гид прямо во время набора.
+        let typing = self.pause_chat_focused || ctx.wants_keyboard_input();
         // После партии стрелки и WASD листают её прямо в панели итога:
         // влево/вверх (A, W) — назад, вправо/вниз (D, S) — вперёд,
         // Home/End — к началу/концу, Esc — выйти из листания к итогу.
@@ -3407,7 +3411,7 @@ impl App {
                     self.settings = false;
                 }
             }
-            if !self.settings && !self.journal {
+            if !self.settings && !self.journal && !self.net_window && !typing {
                 if space || enter {
                     self.start_game();
                     return;
@@ -3447,7 +3451,7 @@ impl App {
             || self.net_window
             || self.logs_window
             || self.report_open;
-        if h && !dialog_open {
+        if h && !dialog_open && !typing {
             if self.guide {
                 self.guide = false;
             } else {
@@ -3462,10 +3466,10 @@ impl App {
             && self.mode == Mode::Network
             && self.net_chat_in_pause
             && self.pause_chat_focused;
-        if space && !typing_chat && !self.settings && !self.journal && !self.net_window {
+        if space && !typing_chat && !typing && !self.settings && !self.journal && !self.net_window {
             self.net_set_pause(!self.game.paused);
         }
-        if r && !dialog_open {
+        if r && !dialog_open && !typing {
             self.new_game();
         }
     }
@@ -5427,7 +5431,18 @@ impl App {
                 },
             );
             if pill.contains(pos) {
-                self.net_set_pause(false);
+                // При чате в окне паузы клики по полю ввода и кнопке
+                // «Отправить» не должны снимать паузу: иначе окно чата
+                // исчезает в момент, когда в него собираются писать.
+                let chat_controls = chat_here
+                    && Rect::from_min_max(
+                        Pos2::new(pill.left() + 16.0, pill.bottom() - 40.0),
+                        Pos2::new(pill.right() - 16.0, pill.bottom() - 12.0),
+                    )
+                    .contains(pos);
+                if !chat_controls {
+                    self.net_set_pause(false);
+                }
             }
             return;
         }
@@ -10120,7 +10135,13 @@ group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
         ) {
             self.pulse_on = !self.pulse_on;
         }
-        ly += 38.0;
+        // В web после «Пульсации» сразу разделитель и «Вид» (шрифт и наборы
+        // фигур скрыты): отступ как у других разделов перед divider (30+6).
+        #[cfg(target_arch = "wasm32")]
+        let pulse_gap = 30.0;
+        #[cfg(not(target_arch = "wasm32"))]
+        let pulse_gap = 38.0;
+        ly += pulse_gap;
         #[cfg(not(target_arch = "wasm32"))]
         {
             text(
@@ -10163,9 +10184,8 @@ group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
                 11.0,
                 alpha(pal.text_dim, 0.92),
             );
-
+            ly += 20.0;
         }
-        ly += 20.0;
 
         // код правил: текущий код + ввод чужого кода
         // набор фигур: «Встроенный» (пак standard) + паки и папки-пресеты
@@ -10216,9 +10236,8 @@ group_title(painter, x, ly, i18n::tr("Оформление"), pal.accent);
                 let rows = ((names.len() + 1) / 2) as f32;
                 ly += 32.0 * rows + 6.0;
             }
-
+            ly += 6.0;
         }
-        ly += 6.0;
 
         {
         ly += 6.0;
@@ -11400,9 +11419,8 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
                     self.mode = Mode::Hotseat;
                 }
             }
-
+            ry += 34.0;
         }
-        ry += 34.0;
         if self.net_enabled {
             // Две настройки в один ряд: по половине ширины колонки.
             let half_chip = (right_w - 8.0) * 0.5;

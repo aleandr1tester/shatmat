@@ -46,6 +46,10 @@ if (Test-Path $f) {
 $f = "docs\web\index.html"
 $t = [IO.File]::ReadAllText((Join-Path (Get-Location) $f), [Text.Encoding]::UTF8)
 $t = $t -replace '(\./pkg/shatmat\.js\?v=)[0-9a-f]{8}', ('${1}' + $hashS)
+$t = $t -replace '(shatmat_bg\.wasm\?v=)[0-9a-f]{8}', ('${1}' + $hashS)
+# Точный размер wasm — для прогресса загрузки (в index.html: const WASM_SIZE = N;)
+$wasmBytes = (Get-Item "docs\web\pkg\shatmat_bg.wasm").Length
+$t = $t -replace 'const WASM_SIZE = \d+;', "const WASM_SIZE = $wasmBytes;"
 Set-TextFile $f $t
 $f = "docs\web\ai_worker.js"
 $t = [IO.File]::ReadAllText((Join-Path (Get-Location) $f), [Text.Encoding]::UTF8)

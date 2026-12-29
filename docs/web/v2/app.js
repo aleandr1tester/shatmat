@@ -2,7 +2,7 @@
 // (`pkg/core.js`). Правила, ходы, часы, код правил и лог — в Rust (web_core);
 // ИИ — в Web Worker (../ai_worker.js); сеть — net.js (тот же релей).
 
-import init, { Core } from './pkg/core.js?v=a9d7921d';
+import init, { Core } from './pkg/core.js?v=ee35c130';
 import { Sound } from './audio.js';
 import * as Net from './net.js';
 
@@ -394,7 +394,8 @@ const SETTINGS_COOKIE = 'shatmat.v2';
 let core = null;
 // Второе ядро — для демо-партии ИИ–ИИ в лобби (аттракт-режим, как в canvas).
 let demoCore = null;
-const demo = { active: false, gen: 0, wanted: false, result: null, start: 0, snap: null, finishedAt: 0 };
+const demo = { active: false, gen: 0, wanted: false, result: null, start: 0, snap: null, finishedAt: 0, movesKey: '' };
+let rulesOpen = false; // карточка «Правила партии» в сайдбаре лобби (как в canvas)
 let trCache = new Map();
 let settings = { ...DEFAULT_SETTINGS, rules: { ...DEFAULT_RULES } };
 let game = {
@@ -533,7 +534,6 @@ function applyAllI18n() {
   document.querySelectorAll('[data-i18n]').forEach((e) => { e.textContent = T(e.dataset.i18n); });
   document.querySelectorAll('[data-i18n-ph]').forEach((e) => { e.placeholder = T(e.dataset.i18nPh); });
   document.documentElement.lang = core.lang();
-  document.querySelectorAll('#langChips .chip').forEach((b) => b.classList.toggle('on', b.dataset.lang === core.lang()));
   if (modalKind) closeModal();
   renderLobby();
   if (game.active) { game.lastMoveKey = ''; game.lastCapKey = ''; game.lastChatKey = ''; }
@@ -721,6 +721,16 @@ function modeLabel() {
   return `${T('с компьютером')} (${T(DIFF_LABEL[game.difficulty] || 'средне')}) · ${T('компьютер')}: ${side}`;
 }
 function diffLabel() { return DIFF_LABEL[game.difficulty] || 'средне'; }
+function movesHtml(hist) {
+  return hist.map((r, i) => {
+    const n = Math.floor(i / 2) + 1;
+    const num = i % 2 === 0 ? `${n}.` : `${n}…`;
+    const cap = r.captured ? '<span class="cap">×</span>' : '';
+    const promo = r.promo ? `=${String(r.promo).toUpperCase()}` : '';
+    return `<div class="mv"><b>${num}</b><span>${r.fromName}–${r.toName}${cap}${promo}</span>`
+      + `<span class="ph">${T(PHASE_FILE_LABEL[r.phase] || r.phase)}</span></div>`;
+  }).join('');
+}
 function clockParts(snap, over) {
   const byMoves = snap.nature === 'hybrid' && snap.twilightByMoves;
   const useMove = byMoves || snap.moveTimer;
@@ -822,14 +832,7 @@ function renderSide(snap) {
     if (!hist.length) {
       el.moves.innerHTML = `<div class="mv-empty">${T('пока тихо — сделайте первый ход')}</div>`;
     } else {
-      el.moves.innerHTML = hist.map((r, i) => {
-        const n = Math.floor(i / 2) + 1;
-        const num = i % 2 === 0 ? `${n}.` : `${n}…`;
-        const cap = r.captured ? '<span class="cap">×</span>' : '';
-        const promo = r.promo ? `=${String(r.promo).toUpperCase()}` : '';
-        return `<div class="mv"><b>${num}</b><span>${r.fromName}–${r.toName}${cap}${promo}</span>`
-          + `<span class="ph">${T(PHASE_FILE_LABEL[r.phase] || r.phase)}</span></div>`;
-      }).join('');
+      el.moves.innerHTML = movesHtml(hist);
       el.moves.scrollTop = el.moves.scrollHeight;
     }
   }
@@ -893,6 +896,20 @@ function renderDemoSide(snap) {
   el.demoBar.style.width = (ck.ratio * 100).toFixed(1) + '%';
   setClass(el.demoDot, 'dot ' + (snap.turn === 'w' ? 'w' : 'b'));
   setText(el.demoTurn, snap.finished ? T('Партия окончена') : T(snap.turn === 'w' ? 'Ход белых' : 'Ход чёрных'));
+  // Журнал демо-партии: как в canvas — пока ходов нет, подсказка и совет;
+  // дальше — список ходов (это демо, не ваша партия).
+  const hist = snap.history || [];
+  const key = hist.length + '|' + core.lang();
+  if (demo.movesKey !== key) {
+    demo.movesKey = key;
+    if (!hist.length) {
+      el.demoMoves.innerHTML = `<div class="mv-empty">${T('Демонстрация: компьютер играет сам с собой')}</div>`;
+    } else {
+      el.demoMoves.innerHTML = movesHtml(hist);
+      el.demoMoves.scrollTop = el.demoMoves.scrollHeight;
+    }
+  }
+  setHidden(el.demoTip, hist.length > 0);
 }
 
 function renderChat() {
@@ -935,21 +952,17 @@ function renderLobby() {
   setHidden(el.sideRow, settings.mode !== 'computer');
   setHidden(el.playBtn, settings.mode === 'network');
   el.playBtn.disabled = false;
-  el.lobbyHint.textContent = settings.mode === 'network'
-    ? T('Создайте комнату или войдите по коду — ссылкой удобнее поделиться.')
-    : settings.mode === 'computer'
-      ? T('Компьютер играет за соперника; силу выберите выше.')
-      : T('Оба игрока ходят на этом устройстве.');
-  // правила
+  // правила (свёрнутая карточка «показать/скрыть», как в canvas)
   try {
     setText(el.rulesSummary, core.rules_summary());
     setText(el.rulesCode, core.rules_code());
   } catch (_) {}
+  setHidden(el.rulesBody, !rulesOpen);
+  setText(el.rulesToggle, T(rulesOpen ? 'скрыть' : 'показать'));
   // сеть в лобби
   setHidden(el.netLobby, settings.mode !== 'network');
   if (settings.mode === 'network') renderLobbyNet();
   updateLobbyNetStatus();
-  setHidden(el.lobbyLogBtn, !(game.lastLog || game.active));
   // «Первые шаги» — один раз, поверх демо-доски (как в canvas-версии).
   setHidden(el.hints, !(!settings.hints && !game.active));
   // адаптив: подсказка про сторону
@@ -1199,7 +1212,7 @@ function startDemo() {
   } catch (_) { demo.active = false; return; }
   demo.active = true;
   demo.wanted = false; demo.result = null; demo.gen++; demo.start = 0;
-  demo.snap = null; demo.finishedAt = 0;
+  demo.snap = null; demo.finishedAt = 0; demo.movesKey = '';
   refreshDemo();
 }
 function stopDemo() {
@@ -2100,10 +2113,6 @@ function bindEvents() {
     saveSettings();
     renderLobby();
   });
-  el.langChips.addEventListener('click', (e) => {
-    const b = e.target.closest('.chip[data-lang]');
-    if (b) setLang(b.dataset.lang);
-  });
   el.playBtn.addEventListener('click', () => {
     sound.unlock();
     dismissHints();
@@ -2119,6 +2128,9 @@ function bindEvents() {
     startLocalGame();
   });
   el.settingsBtn.addEventListener('click', openSettings);
+  // «Новая партия» в лобби перезапускает демонстрацию (как в canvas; new_game → fresh_demo).
+  el.lobbyNewBtn.addEventListener('click', () => { sound.unlock(); startDemo(); });
+  el.rulesToggle.addEventListener('click', () => { rulesOpen = !rulesOpen; renderLobby(); });
   el.settingsBtn2.addEventListener('click', openSettings);
   el.rulesBtn.addEventListener('click', openRules);
   el.rulesBtn2.addEventListener('click', openRules);
@@ -2132,7 +2144,6 @@ function bindEvents() {
   el.copyRoomCode.addEventListener('click', () => copyText(game.net?.room || '', T('Код скопирован')));
   el.copyInvite.addEventListener('click', () => copyText(Net.inviteLink(game.net?.room || ''), T('Ссылка скопирована')));
   el.copyRulesCode.addEventListener('click', () => copyText(core.rules_code(), T('Код скопирован')));
-  if (el.lobbyLogBtn) el.lobbyLogBtn.addEventListener('click', downloadLog);
 
   el.board.addEventListener('click', (e) => {
     const sq = e.target.closest('.sq');
@@ -2231,7 +2242,8 @@ function buildDomRefs() {
   const ids = ['lobby', 'game', 'modeChips', 'difficultyRow', 'sideRow', 'difficultyChips', 'sideChips',
     'netLobby', 'netLobbyIdle', 'createRoomBtn', 'joinCode', 'joinRoomBtn', 'netLobbyRoom', 'lobbyRoomCode',
     'copyRoomCode', 'lobbyInviteLink', 'copyInvite', 'cancelRoomBtn', 'lobbyNetStatus', 'playBtn',
-    'settingsBtn', 'lobbyHint', 'rulesSummary', 'rulesCode', 'copyRulesCode', 'rulesBtn', 'langChips', 'lobbyLogBtn',
+    'settingsBtn', 'lobbyNewBtn', 'rulesSummary', 'rulesCode', 'copyRulesCode', 'rulesBtn', 'rulesToggle', 'rulesBody',
+    'demoMoves', 'demoTip',
     'board', 'promo', 'promoPieces', 'pauseVeil', 'pauseSub', 'resumeBtn', 'twilightVeil', 'twilightText',
     'capMobile', 'phaseBadge', 'sideStatus', 'phaseClock', 'phaseSub', 'phaseBar', 'turnDot', 'turnText',
     'playersLine', 'resultLine', 'moves', 'capturedRow', 'capWLabel', 'capBLabel', 'capW', 'capB', 'notes',
@@ -2239,7 +2251,7 @@ function buildDomRefs() {
     'resignBtn', 'acceptDrawBtn', 'declineDrawBtn', 'rematchBtn', 'acceptRematchBtn', 'declineRematchBtn', 'swapBtn',
     'newBtn', 'menuBtn', 'settingsBtn2', 'rulesBtn2', 'logBtn', 'modal', 'modalTitle', 'modalBody',
     'modalClose', 'toast', 'demoBoard', 'demoPhase', 'demoClock', 'demoSub', 'demoBar', 'demoDot',
-    'demoTurn', 'hints', 'hintsOk'];
+    'demoTurn', 'hints', 'hintsOk', 'verLabel'];
   for (const id of ids) el[id] = $(id);
   el.modalCard = el.modal.querySelector('.modal-card');
 }
@@ -2247,6 +2259,8 @@ async function boot() {
   buildDomRefs();
   await init();
   core = new Core();
+  // Версия DOM-оболочки: v0.0.1d_<ядро> (вторая часть — из Cargo.toml, через ядро).
+  try { el.verLabel.textContent = core.version_label(); } catch (_) {}
   // Второе ядро — для демо-партии в лобби (аттракт-режим).
   try { demoCore = new Core(); } catch (_) { demoCore = null; }
   loadSettings();

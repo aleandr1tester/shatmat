@@ -30,6 +30,7 @@ export const core_start_game: (a: number, b: number, c: number) => void;
 export const core_state_json: (a: number) => [number, number];
 export const core_tick: (a: number, b: number) => void;
 export const core_tr: (a: number, b: number, c: number) => [number, number];
+export const core_version_label: (a: number) => [number, number];
 export const main: (a: number, b: number) => number;
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

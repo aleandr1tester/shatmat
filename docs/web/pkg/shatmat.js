@@ -1939,7 +1939,7 @@ async function __wbg_init_once(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = new URL('shatmat_bg.wasm?v=9f5da306', import.meta.url);
+        module_or_path = new URL('shatmat_bg.wasm?v=30f8e393', import.meta.url);
     }
     const imports = __wbg_get_imports();
 

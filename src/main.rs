@@ -52,12 +52,13 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Сайт игры (ссылка из названия и из настроек).
 const SITE_URL: &str = "https://aleandr1tester.github.io/shatmat/";
-/// Версия web-оболочки: на wasm ярлык показывается как `v0.0.1_0.26.4`
-/// (первая часть — web, вторая — ядро desktop).
+/// Версия canvas-оболочки: на wasm ярлык показывается как `v0.0.1c_0.26.4`
+/// (первая часть — web, вторая — ядро desktop). DOM-оболочка (docs/web/v2) —
+/// отдельная версия `v0.0.1d_<ядро>` (её отдаёт `web_core::version_label`).
 #[cfg(target_arch = "wasm32")]
-const WEB_VERSION: &str = "0.0.1";
+const WEB_VERSION: &str = "0.0.1c";
 
-/// Строка версии для интерфейса: desktop — `v0.26.4`, wasm — `v0.0.1_0.26.4`.
+/// Строка версии для интерфейса: desktop — `v0.26.4`, wasm — `v0.0.1c_0.26.4`.
 fn version_label() -> String {
     #[cfg(target_arch = "wasm32")]
     {

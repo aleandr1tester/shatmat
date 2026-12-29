@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b0910">
 <link rel="icon" type="image/x-icon" href="../favicon.ico">
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
-<link rel="stylesheet" href="./app.css?v=a9d7921d">
+<link rel="stylesheet" href="./app.css?v=ee35c130">
 <!-- Google Tag Manager: аналитика сайта (GTM-WS7DR3HX) -->
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WS7DR3HX"></script>
 <script>
@@ -25,7 +25,7 @@
   </a>
   <div class="top-right">
     <a class="top-link" href="../" data-i18n="canvas-версия"></a>
-    <span class="ver">v0.1 · DOM · <span data-i18n="бета"></span></span>
+    <span class="ver" id="verLabel">v0.0.1d_0.26.4</span>
   </div>
 </header>
 
@@ -62,11 +62,7 @@
           <div class="clock-sub" id="demoSub"></div>
         </div>
         <div class="bar"><div class="bar-fill" id="demoBar"></div></div>
-        <div class="turn-line"><span class="dot" id="demoDot"></span><span id="demoTurn"></span></div>
         <p class="hint demo-note" data-i18n="На экране — демо ИИ–ИИ; чипы ниже настроят вашу партию"></p>
-
-        <div class="divider"></div>
-        <div class="label" data-i18n="Новая партия"></div>
 
         <div class="row">
           <span class="label" data-i18n="СОПЕРНИК"></span>
@@ -118,34 +114,37 @@
             <button id="cancelRoomBtn" class="btn" data-i18n="Отменить ожидание"></button>
           </div>
           <div id="lobbyNetStatus" class="net-status"></div>
+          <p class="hint" data-i18n="Сетевая игра использует наш сервер Cloudflare; если он недоступен — остаются партии вдвоём и с компьютером."></p>
         </div>
 
-        <div class="lobby-actions">
-          <button id="playBtn" class="btn primary big" data-i18n="Играть"></button>
+        <div class="turn-line"><span class="dot" id="demoDot"></span><span id="demoTurn"></span></div>
+
+        <div class="moves-block lobby-moves">
+          <div class="label" data-i18n="ХОДЫ"></div>
+          <div id="demoMoves" class="moves"></div>
+          <p id="demoTip" class="hint small demo-tip" data-i18n="Совет: в шашечной фазе король превращается в дамку — съешьте его и победите."></p>
+        </div>
+
+        <div class="rules-collapse">
+          <div class="rules-head">
+            <span class="label" data-i18n="ПРАВИЛА ПАРТИИ"></span>
+            <button id="rulesToggle" class="link-btn" type="button" data-i18n="показать"></button>
+          </div>
+          <div id="rulesBody" class="rules-body" hidden>
+            <p id="rulesSummary" class="rules-summary"></p>
+            <div class="code-row">
+              <code id="rulesCode" class="rules-code"></code>
+              <button id="copyRulesCode" class="icon-btn" title="Копировать">⧉</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lobby-buttons">
+          <button id="lobbyNewBtn" class="btn" data-i18n="Новая партия"></button>
           <button id="settingsBtn" class="btn" data-i18n="Настройки"></button>
+          <button id="playBtn" class="btn primary" data-i18n="Играть"></button>
+          <button id="rulesBtn" class="btn" data-i18n="Правила"></button>
         </div>
-        <p id="lobbyHint" class="hint"></p>
-
-        <div class="divider"></div>
-        <div class="label" data-i18n="Правила партии"></div>
-        <p id="rulesSummary" class="rules-summary"></p>
-        <div class="code-row">
-          <code id="rulesCode" class="rules-code"></code>
-          <button id="copyRulesCode" class="icon-btn" title="Копировать">⧉</button>
-          <button id="rulesBtn" class="btn small" data-i18n="Правила"></button>
-        </div>
-        <button id="lobbyLogBtn" class="btn small" data-i18n="Скачать лог" hidden></button>
-        <div class="label" data-i18n="ЯЗЫК" style="margin-top:12px"></div>
-        <div class="chips langs" id="langChips">
-          <button class="chip" data-lang="ru">RU</button>
-          <button class="chip" data-lang="en">EN</button>
-          <button class="chip" data-lang="es">ES</button>
-          <button class="chip" data-lang="de">DE</button>
-          <button class="chip" data-lang="fr">FR</button>
-          <button class="chip" data-lang="tr">TR</button>
-        </div>
-        <p class="hint" data-i18n="Сетевая игра использует наш сервер Cloudflare; если он недоступен — остаются партии вдвоём и с компьютером."></p>
-        <p class="hint small"><span data-i18n="DOM-оболочка"></span> · <a href="../" data-i18n="canvas-версия"></a> · <a href="../../" data-i18n="на главную"></a></p>
       </aside>
     </div>
   </section>
@@ -244,6 +243,6 @@
 <div id="toast" class="toast" hidden></div>
 
 <noscript><p style="color:#efe9e1;padding:24px">Для игры нужен JavaScript.</p></noscript>
-<script type="module" src="./app.js?v=a9d7921d"></script>
+<script type="module" src="./app.js?v=ee35c130"></script>
 </body>
 </html>

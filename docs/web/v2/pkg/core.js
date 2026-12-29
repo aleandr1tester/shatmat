@@ -343,6 +343,22 @@ export class Core {
             wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
         }
     }
+    /**
+     * Версия DOM-оболочки: `v0.0.1d_<версия ядра>` (вторая часть — из Cargo.toml).
+     * @returns {string}
+     */
+    version_label() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.core_version_label(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
 }
 if (Symbol.dispose) Core.prototype[Symbol.dispose] = Core.prototype.free;
 function __wbg_get_imports() {
@@ -722,7 +738,7 @@ async function __wbg_init_once(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = new URL('core_bg.wasm?v=a9d7921d', import.meta.url);
+        module_or_path = new URL('core_bg.wasm?v=ee35c130', import.meta.url);
     }
     const imports = __wbg_get_imports();
 

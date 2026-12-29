@@ -117,6 +117,10 @@ export class Core {
      * Перевод строки-идентификатора (как в canvas-версии; неизвестные — как есть).
      */
     tr(s: string): string;
+    /**
+     * Версия DOM-оболочки: `v0.0.1d_<версия ядра>` (вторая часть — из Cargo.toml).
+     */
+    version_label(): string;
 }
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
@@ -152,6 +156,7 @@ export interface InitOutput {
     readonly core_state_json: (a: number) => [number, number];
     readonly core_tick: (a: number, b: number) => void;
     readonly core_tr: (a: number, b: number, c: number) => [number, number];
+    readonly core_version_label: (a: number) => [number, number];
     readonly main: (a: number, b: number) => number;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

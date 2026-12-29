@@ -530,6 +530,37 @@ fn start_geo_language() {
     });
 }
 
+/// Скачать текст как файл в браузере (wasm): ссылка `data:` с атрибутом `download`.
+/// Нужна для логов партии — на диск web-версия не пишет.
+#[cfg(target_arch = "wasm32")]
+fn download_text_file(name: &str, text: &str) {
+    use wasm_bindgen::JsCast;
+    let Some(win) = web_sys::window() else {
+        return;
+    };
+    let Some(doc) = win.document() else {
+        return;
+    };
+    let Ok(el) = doc.create_element("a") else {
+        return;
+    };
+    let Ok(a) = el.dyn_into::<web_sys::HtmlAnchorElement>() else {
+        return;
+    };
+    let enc = js_sys::encode_uri_component(text)
+        .as_string()
+        .unwrap_or_else(|| text.to_string());
+    a.set_href(&format!("data:text/plain;charset=utf-8,{enc}"));
+    a.set_download(name);
+    if let Some(body) = doc.body() {
+        let _ = body.append_child(&a);
+        a.click();
+        let _ = body.remove_child(&a);
+    } else {
+        a.click();
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 fn main() {
     use eframe::wasm_bindgen::JsCast as _;
@@ -3531,6 +3562,24 @@ impl App {
             }
             Mode::Network => i18n::log("по сети").to_string(),
         }
+    }
+
+    /// Имя файла для скачиваемого журнала (web).
+    #[cfg(target_arch = "wasm32")]
+    fn log_download_name(&self) -> String {
+        if let Some(p) = &self.last_log {
+            if let Some(n) = p.file_name() {
+                return n.to_string_lossy().to_string();
+            }
+        }
+        let stamp = logging::now_string().replace(' ', "-").replace(':', "-");
+        format!("game-{stamp}.txt")
+    }
+
+    /// Скачать журнал партии в браузере (web).
+    #[cfg(target_arch = "wasm32")]
+    fn download_log(&mut self, text: &str) {
+        download_text_file(&self.log_download_name(), text);
     }
 
     /// Текст журнала для окна «Логи партий».
@@ -9972,8 +10021,43 @@ hints_done={}
         }
         #[cfg(target_arch = "wasm32")]
         {
-            // В браузере блока логов нет — небольшой отступ перед отчётом.
-            ly += 8.0;
+            // Логи в браузере: файлы на диск не пишутся (нет ФС), журнал
+            // собирается из памяти. Можно посмотреть, скопировать и скачать .txt.
+            text(
+                painter,
+                Pos2::new(x, ly),
+                Align2::LEFT_TOP,
+                i18n::tr("ЛОГИ ПАРТИЙ"),
+                9.0,
+                alpha(pal.text_dim, 0.75),
+            );
+            ly += 15.0;
+            let log_w = (left_w - 8.0) * 0.5;
+            let view_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(log_w, 28.0));
+            if chip(ui, view_btn, i18n::tr("Показать журнал"), false, &pal) {
+                self.journal_text = self.build_journal_text();
+                self.journal_msg.clear();
+                self.journal = true;
+            }
+            let dl_btn =
+                Rect::from_min_size(Pos2::new(x + log_w + 8.0, ly), Vec2::new(log_w, 28.0));
+            if chip(ui, dl_btn, i18n::tr("Скачать .txt"), false, &pal) {
+                let text = self.build_journal_text();
+                self.download_log(&text);
+            }
+            ly += 36.0;
+            let hint = i18n::tr_owned(
+                "Журнал хранится в памяти до конца сессии: его можно посмотреть, скопировать или скачать .txt.".to_string(),
+            );
+            let h = wrapped_text(
+                painter,
+                Pos2::new(x, ly),
+                left_w,
+                &hint,
+                11.0,
+                alpha(pal.text_dim, 0.95),
+            );
+            ly += h + 8.0;
         }
         let report_btn = Rect::from_min_size(Pos2::new(x, ly), Vec2::new(left_w, 28.0));
         if chip(ui, report_btn, i18n::tr("Сообщить о проблеме"), false, &pal) {
@@ -12863,6 +12947,10 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             20.0,
             pal.text,
         );
+        #[cfg(target_arch = "wasm32")]
+        let saved =
+            i18n::tr("Журнал собран в памяти — можно скопировать или скачать .txt.").to_string();
+        #[cfg(not(target_arch = "wasm32"))]
         let saved = if let Some(path) = &self.last_log {
             i18n::trf("Файл: {path}", &[("path", &path.display().to_string())])
         } else {
@@ -12922,17 +13010,27 @@ group_title(painter, right_x, ry, "Сеть", pal.accent);
             self.journal_msg = i18n::tr("Журнал скопирован").to_string();
             self.journal_msg_until = self.time + 2.5;
         }
-        if button(ui, copy_path, "Копировать путь", false, &pal,12.0) {
-            let has_path = self.last_log.is_some();
-            if let Some(path) = &self.last_log {
-                ui.ctx().copy_text(path.display().to_string());
+        #[cfg(target_arch = "wasm32")]
+        {
+            if button(ui, copy_path, "Скачать .txt", false, &pal, 12.0) {
+                let text = self.journal_text.clone();
+                self.download_log(&text);
             }
-            self.journal_msg = if has_path {
-                i18n::tr("Путь к логу скопирован").to_string()
-            } else {
-                i18n::tr("Файл не сохранён").to_string()
-            };
-            self.journal_msg_until = self.time + 2.5;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if button(ui, copy_path, "Копировать путь", false, &pal, 12.0) {
+                let has_path = self.last_log.is_some();
+                if let Some(path) = &self.last_log {
+                    ui.ctx().copy_text(path.display().to_string());
+                }
+                self.journal_msg = if has_path {
+                    i18n::tr("Путь к логу скопирован").to_string()
+                } else {
+                    i18n::tr("Файл не сохранён").to_string()
+                };
+                self.journal_msg_until = self.time + 2.5;
+            }
         }
         // Подтверждение — между кнопками и «Закрыть», чтобы не искать глазами.
         if !self.journal_msg.is_empty() && self.time < self.journal_msg_until {

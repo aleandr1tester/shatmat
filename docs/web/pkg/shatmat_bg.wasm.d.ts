@@ -7,8 +7,8 @@ export const wasm_bindgen_bd661a4b172fc529___convert__closures_____invoke___wasm
 export const wasm_bindgen_bd661a4b172fc529___convert__closures_____invoke___core_d941ad8722425d2e___result__Result_____wasm_bindgen_bd661a4b172fc529___JsValue___true_: (a: number, b: number) => [number, number];
 export const wasm_bindgen_bd661a4b172fc529___convert__closures_____invoke___js_sys_9066da89b89ccecc___Array______true_: (a: number, b: number, c: any) => void;
 export const wasm_bindgen_bd661a4b172fc529___convert__closures_____invoke___js_sys_9066da89b89ccecc___Array______true__4: (a: number, b: number, c: any) => void;
-export const wasm_bindgen_bd661a4b172fc529___convert__closures_____invoke___web_sys_3d79177a73a6b42d___features__gen_CloseEvent__CloseEvent______true_: (a: number, b: number, c: any) => void;
-export const wasm_bindgen_bd661a4b172fc529___convert__closures_____invoke___web_sys_3d79177a73a6b42d___features__gen_CloseEvent__CloseEvent______true__5: (a: number, b: number, c: any) => void;
+export const wasm_bindgen_bd661a4b172fc529___convert__closures_____invoke___web_sys_633111d4a6962891___features__gen_CloseEvent__CloseEvent______true_: (a: number, b: number, c: any) => void;
+export const wasm_bindgen_bd661a4b172fc529___convert__closures_____invoke___web_sys_633111d4a6962891___features__gen_CloseEvent__CloseEvent______true__5: (a: number, b: number, c: any) => void;
 export const wasm_bindgen_bd661a4b172fc529___convert__closures_____invoke_______true_: (a: number, b: number) => void;
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

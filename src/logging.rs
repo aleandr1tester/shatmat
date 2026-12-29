@@ -24,9 +24,9 @@ use crate::game::{sq_name, Game, Kind, MoveRecord, Phase, Side};
 /// функции тянуть `chrono` незачем, а лишняя зависимость в игре, которую
 /// носят на флешке, только увеличивает бинарник.
 ///
-/// На других платформах формат другой (`unix-<секунды>`): игра всё равно
-/// рассчитана на Windows, а лог не должен падать из-за отсутствия
-/// соответствующего API.
+/// В браузере (wasm) локальное время даёт JS `Date`; на остальных не-Windows
+/// платформах формат другой (`unix-<секунды>`): лог не должен падать из-за
+/// отсутствия соответствующего API.
 pub fn now_string() -> String {
     #[cfg(windows)]
     {
@@ -65,7 +65,21 @@ pub fn now_string() -> String {
             st.year, st.month, st.day, st.hour, st.minute, st.second
         )
     }
-    #[cfg(not(windows))]
+    #[cfg(target_arch = "wasm32")]
+    {
+        // В браузере локальное время даёт JS Date (без chrono).
+        let d = js_sys::Date::new_0();
+        format!(
+            "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+            d.get_full_year() as i32,
+            d.get_month() as u32 + 1,
+            d.get_date(),
+            d.get_hours(),
+            d.get_minutes(),
+            d.get_seconds()
+        )
+    }
+    #[cfg(all(not(windows), not(target_arch = "wasm32")))]
     {
         let secs = web_time::SystemTime::now()
             .duration_since(web_time::UNIX_EPOCH)

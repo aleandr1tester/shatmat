@@ -207,6 +207,25 @@ def check_web_sync():
             "web-сборка старше ядра (%s) — пересоберите tools/build_web.ps1 и проверьте web"
             % ", ".join(stale)
         )
+    # DOM-версия (docs/web/v2): своё лёгкое ядро web_core, но те же правила/ИИ/код
+    # правил/i18n/лог — оно тоже не должно отставать от исходников.
+    wasm2 = os.path.join(ROOT, "docs", "web", "v2", "pkg", "core_bg.wasm")
+    if os.path.exists(wasm2):
+        wasm2_t = os.path.getmtime(wasm2)
+        core2 = [
+            "src/game.rs", "src/ai.rs", "src/rulecode.rs", "src/i18n.rs",
+            "src/logging.rs", "src/bin/web_core.rs",
+        ]
+        stale2 = [
+            f for f in core2
+            if os.path.exists(os.path.join(ROOT, f))
+            and os.path.getmtime(os.path.join(ROOT, f)) > wasm2_t
+        ]
+        if stale2:
+            errors.append(
+                "DOM-ядро web (v2) старше исходников (%s) — пересоберите tools/build_web.ps1"
+                % ", ".join(stale2)
+            )
 
 
 def main():

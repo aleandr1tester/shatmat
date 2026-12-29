@@ -17,6 +17,12 @@ wasm-bindgen --target web --out-dir docs\web\pkg --out-name shatmat $wasm
 # Web Worker для ИИ: отдельная wasm-сборка (те же game/ai) — src/bin/ai_worker.rs
 $worker = $wasm -replace 'shatmat\.wasm$', 'ai_worker.wasm'
 wasm-bindgen --target web --out-dir docs\web\pkg --out-name ai_worker $worker
+# Ядро DOM-версии (docs/web/v2): game/rulecode/traps/i18n/logging без egui — src/bin/web_core.rs
+$coreWasm = $wasm -replace 'shatmat\.wasm$', 'web_core.wasm'
+if (Test-Path $coreWasm) {
+    New-Item -ItemType Directory -Force docs\web\v2\pkg | Out-Null
+    wasm-bindgen --target web --out-dir docs\web\v2\pkg --out-name core $coreWasm
+}
 
 # --- Cache-busting для GitHub Pages (кэширует статику на 10 минут) ---
 # В index.html/ai_worker.js и в сгенерированных JS прописываем ?v=<хеш wasm>,
@@ -55,5 +61,26 @@ $f = "docs\web\ai_worker.js"
 $t = [IO.File]::ReadAllText((Join-Path (Get-Location) $f), [Text.Encoding]::UTF8)
 $t = $t -replace '(\./pkg/ai_worker\.js\?v=)[0-9a-f]{8}', ('${1}' + $hashA)
 Set-TextFile $f $t
+# DOM-версия (docs/web/v2): core.js + app.js/app.css.
+$v2 = "docs\web\v2"
+if (Test-Path "$v2\pkg\core_bg.wasm") {
+    $hashC = Get-ShortHash "$v2\pkg\core_bg.wasm"
+    $f = "$v2\pkg\core.js"
+    if (Test-Path $f) {
+        $t = [IO.File]::ReadAllText((Join-Path (Get-Location) $f), [Text.Encoding]::UTF8)
+        $t = $t -replace "new URL\('core_bg\.wasm(\?v=[0-9a-f]+)?', import\.meta\.url\)", "new URL('core_bg.wasm?v=$hashC', import.meta.url)"
+        Set-TextFile $f $t
+    }
+    $f = "$v2\app.js"
+    $t = [IO.File]::ReadAllText((Join-Path (Get-Location) $f), [Text.Encoding]::UTF8)
+    $t = $t -replace "('./pkg/core\.js)(\?v=[0-9a-f]+)?'", "`$1?v=$hashC'"
+    Set-TextFile $f $t
+    $f = "$v2\index.html"
+    $t = [IO.File]::ReadAllText((Join-Path (Get-Location) $f), [Text.Encoding]::UTF8)
+    $t = $t -replace '(\./app\.css\?v=)[0-9a-f]{8}', ('${1}' + $hashC)
+    $t = $t -replace '(\./app\.js\?v=)[0-9a-f]{8}', ('${1}' + $hashC)
+    Set-TextFile $f $t
+    Write-Host "cache-busting v2: core=$hashC"
+}
 Write-Host "cache-busting: shatmat=$hashS ai_worker=$hashA"
 Write-Host "готово: docs/web/ (index.html + ai_worker.js + pkg/)"

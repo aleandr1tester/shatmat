@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShatMat — фигуры меняют природу</title>
+<meta name="description" content="ShatMat — гибрид шахмат и шашек: фигуры меняют природу по ходу партии. Играйте в браузере: вдвоём, с компьютером или по сети.">
+<meta name="theme-color" content="#0b0910">
+<link rel="icon" type="image/x-icon" href="../favicon.ico">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="./app.css?v=a9d7921d">
+<!-- Google Tag Manager: аналитика сайта (GTM-WS7DR3HX) -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WS7DR3HX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../../" aria-label="ShatMat">
+    <span class="logo">ShatMat</span>
+    <span class="tagline" data-i18n="фигуры меняют природу"></span>
+  </a>
+  <div class="top-right">
+    <a class="top-link" href="../" data-i18n="canvas-версия"></a>
+    <span class="ver">v0.1 · DOM · <span data-i18n="бета"></span></span>
+  </div>
+</header>
+
+<main>
+  <!-- ======================= ЛОББИ ======================= -->
+  <section id="lobby" class="screen lobby">
+    <div class="lobby-grid">
+      <div class="card lobby-card">
+        <h2 data-i18n="Новая партия"></h2>
+
+        <div class="row">
+          <span class="label" data-i18n="СОПЕРНИК"></span>
+          <div class="chips" id="modeChips">
+            <button class="chip" data-mode="hotseat" data-i18n="вдвоём"></button>
+            <button class="chip" data-mode="computer" data-i18n="с компьютером"></button>
+            <button class="chip" data-mode="network" data-i18n="по сети"></button>
+          </div>
+        </div>
+
+        <div class="row" id="difficultyRow">
+          <span class="label" data-i18n="СЛОЖНОСТЬ"></span>
+          <div class="chips" id="difficultyChips">
+            <button class="chip" data-diff="easy" data-i18n="легко"></button>
+            <button class="chip" data-diff="medium" data-i18n="средне"></button>
+            <button class="chip" data-diff="hard" data-i18n="сложно"></button>
+            <button class="chip" data-diff="expert" data-i18n="эксперт"></button>
+          </div>
+        </div>
+
+        <div class="row" id="sideRow">
+          <span class="label" data-i18n="ВЫ ИГРАЕТЕ"></span>
+          <div class="chips" id="sideChips">
+            <button class="chip" data-side="w" data-i18n="белыми"></button>
+            <button class="chip" data-side="b" data-i18n="чёрными"></button>
+          </div>
+        </div>
+
+        <div id="netLobby" class="net-lobby" hidden>
+          <div class="net-row" id="netLobbyIdle">
+            <button id="createRoomBtn" class="btn primary" data-i18n="Создать комнату"></button>
+            <div class="join-row">
+              <input id="joinCode" class="input" type="text" maxlength="12" autocomplete="off"
+                     spellcheck="false" data-i18n-ph="код комнаты" aria-label="код комнаты">
+              <button id="joinRoomBtn" class="btn" data-i18n="Войти по коду"></button>
+            </div>
+          </div>
+          <div class="net-room" id="netLobbyRoom" hidden>
+            <div class="label" data-i18n="Код комнаты"></div>
+            <div class="room-line">
+              <span id="lobbyRoomCode" class="room-code">------</span>
+              <button id="copyRoomCode" class="icon-btn" title="Копировать">⧉</button>
+            </div>
+            <div class="label" data-i18n="Ссылка-приглашение"></div>
+            <div class="invite-line">
+              <span id="lobbyInviteLink" class="invite-link"></span>
+              <button id="copyInvite" class="icon-btn" title="Копировать">⧉</button>
+            </div>
+            <button id="cancelRoomBtn" class="btn" data-i18n="Отменить ожидание"></button>
+          </div>
+          <div id="lobbyNetStatus" class="net-status"></div>
+        </div>
+
+        <div class="lobby-actions">
+          <button id="playBtn" class="btn primary big" data-i18n="Играть"></button>
+          <button id="settingsBtn" class="btn" data-i18n="Настройки"></button>
+        </div>
+        <p id="lobbyHint" class="hint"></p>
+      </div>
+
+      <div class="card lobby-side">
+        <h2 data-i18n="Правила партии"></h2>
+        <p id="rulesSummary" class="rules-summary"></p>
+        <div class="code-row">
+          <code id="rulesCode" class="rules-code"></code>
+          <button id="copyRulesCode" class="icon-btn" title="Копировать">⧉</button>
+          <button id="rulesBtn" class="btn small" data-i18n="Правила"></button>
+        </div>
+        <div class="divider"></div>
+        <button id="lobbyLogBtn" class="btn small" data-i18n="Скачать лог" hidden></button>
+        <div class="label" data-i18n="ЯЗЫК" style="margin-top:12px"></div>
+        <div class="chips langs" id="langChips">
+          <button class="chip" data-lang="ru">RU</button>
+          <button class="chip" data-lang="en">EN</button>
+          <button class="chip" data-lang="es">ES</button>
+          <button class="chip" data-lang="de">DE</button>
+          <button class="chip" data-lang="fr">FR</button>
+          <button class="chip" data-lang="tr">TR</button>
+        </div>
+        <p class="hint" data-i18n="Сетевая игра использует наш сервер Cloudflare; если он недоступен — остаются партии вдвоём и с компьютером."></p>
+        <p class="hint small"><span data-i18n="DOM-оболочка"></span> · <a href="../" data-i18n="canvas-версия"></a> · <a href="../../" data-i18n="на главную"></a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= ИГРА ======================= -->
+  <section id="game" class="screen game" hidden>
+    <div class="board-col">
+      <div class="board-frame">
+        <div id="board" class="board" role="grid" aria-label="Доска"></div>
+        <div id="promo" class="promo" hidden>
+          <div class="promo-title" data-i18n="Превращение пешки"></div>
+          <div class="promo-sub" data-i18n="Выберите фигуру"></div>
+          <div class="promo-pieces" id="promoPieces"></div>
+        </div>
+        <div id="pauseVeil" class="pause-veil" hidden>
+          <div class="pause-title" data-i18n="Пауза"></div>
+          <div class="pause-sub" id="pauseSub"></div>
+          <button id="resumeBtn" class="btn primary" data-i18n="Продолжить"></button>
+        </div>
+        <div id="twilightVeil" class="twilight-veil" hidden>
+          <div class="twilight-text" id="twilightText"></div>
+        </div>
+      </div>
+      <div class="cap-mobile" id="capMobile"></div>
+    </div>
+
+    <aside class="card side">
+      <div class="side-head">
+        <span id="phaseBadge" class="phase-badge"></span>
+        <span id="sideStatus" class="status-line"></span>
+      </div>
+      <div class="clocks">
+        <div class="clock-main" id="phaseClock">0:00</div>
+        <div class="clock-sub" id="phaseSub"></div>
+      </div>
+      <div class="bar"><div class="bar-fill" id="phaseBar"></div></div>
+      <div class="turn-line"><span class="dot" id="turnDot"></span><span id="turnText"></span></div>
+      <div class="players-line" id="playersLine"></div>
+      <div id="resultLine" class="result-line" hidden></div>
+      <div class="moves-block">
+        <div class="label" data-i18n="ХОДЫ"></div>
+        <div id="moves" class="moves"></div>
+      </div>
+      <div class="captured-row" id="capturedRow">
+        <div class="captured-side"><div class="label" id="capWLabel"></div><div id="capW" class="captured"></div></div>
+        <div class="captured-side"><div class="label" id="capBLabel"></div><div id="capB" class="captured"></div></div>
+      </div>
+      <div class="notes" id="notes" hidden></div>
+
+      <div id="netPanel" class="net-panel" hidden>
+        <div class="net-panel-head">
+          <span class="label" data-i18n="Сетевая игра"></span>
+          <span id="netRoomLabel" class="net-room-label"></span>
+        </div>
+        <div id="netStatusLine" class="net-status"></div>
+        <div class="chat-block">
+          <div class="label" data-i18n="Чат"></div>
+          <div id="chatLog" class="chat-log"></div>
+          <form id="chatForm" class="chat-form" autocomplete="off">
+            <input id="chatInput" class="input" type="text" maxlength="200" data-i18n-ph="сообщение…" aria-label="сообщение">
+            <button type="submit" class="btn small" data-i18n="Отправить"></button>
+          </form>
+        </div>
+      </div>
+
+      <div class="side-buttons">
+        <button id="pauseBtn" class="btn" data-i18n="Пауза"></button>
+        <button id="drawBtn" class="btn" data-i18n="Ничья" hidden></button>
+        <button id="resignBtn" class="btn danger" data-i18n="Сдаться" hidden></button>
+        <button id="acceptDrawBtn" class="btn primary" data-i18n="Принять ничью" hidden></button>
+        <button id="declineDrawBtn" class="btn" data-i18n="Отклонить" hidden></button>
+        <button id="rematchBtn" class="btn primary" data-i18n="Реванш" hidden></button>
+        <button id="acceptRematchBtn" class="btn primary" data-i18n="Принять реванш" hidden></button>
+        <button id="declineRematchBtn" class="btn" data-i18n="Отклонить" hidden></button>
+<button id="swapBtn" class="btn" data-i18n="Поменяться цветами" hidden></button>
+        <button id="newBtn" class="btn primary" data-i18n="Новая партия" hidden></button>
+        <button id="menuBtn" class="btn" data-i18n="В меню"></button>
+        <button id="settingsBtn2" class="btn" data-i18n="Настройки"></button>
+        <button id="rulesBtn2" class="btn" data-i18n="Правила"></button>
+        <button id="logBtn" class="btn" data-i18n="Скачать лог"></button>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h2 id="modalTitle"></h2>
+      <button id="modalClose" class="icon-btn" aria-label="Закрыть">✕</button>
+    </div>
+    <div id="modalBody" class="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<noscript><p style="color:#efe9e1;padding:24px">Для игры нужен JavaScript.</p></noscript>
+<script type="module" src="./app.js?v=a9d7921d"></script>
+</body>
+</html>

@@ -4,6 +4,34 @@
 (`docs/WEB_PLAN.md`): **браузер + ИИ + хотсит + онлайн по коду комнаты**
 через Cloudflare Worker + Durable Object.
 
+## Две версии в браузере: canvas (`/web/`) и DOM (`/web/v2/`)
+
+| | canvas-версия `/web/` | DOM-версия `/web/v2/` (бета) |
+|---|---|---|
+| Интерфейс | Rust + eframe/egui, всё рисуется в одном `<canvas>` (WebGL2) | HTML/CSS/JS: доска — 64 `div` с SVG-фигурами, лобби/панель/окна — обычный DOM |
+| Ядро | `src/main.rs` (весь egui) → `pkg/shatmat_bg.wasm`, ~9 МБ | `src/bin/web_core.rs` (правила, код правил, лог, i18n; без egui) → `pkg/core_bg.wasm`, ~0,7 МБ |
+| ИИ | `ai_worker` (Web Worker) | тот же `ai_worker` |
+| Сеть | `src/net_wasm.rs` (Rust, WebSocket) | `docs/web/v2/net.js` (JS, тот же протокол) |
+| Мобильные | вёрстка 1240 px, адаптива нет | адаптив: доска на всю ширину, панель под ней (проверено 390×844) |
+| Статус | рабочая, основная | бета, доступна по ссылке с лендингов |
+
+Обе версии играют по сети друг с другом: протокол один (приветствие с 6 байтами правил, seed, ходы, часы, чат, пауза, ничья, сдача, реванш, sync/bye) и один релей.
+
+### DOM-версия (`docs/web/v2/`) — что внутри
+
+- `src/bin/web_core.rs` — wasm-ядро (`Core`, wasm-bindgen): `set_rules`/`rule_bytes`/`apply_rule_bytes`, `start_game`, `tick`, `click`/`deselect`/`choose_promotion`/`choose_free_promotion`/`end_chain`, `force_move`/`auto_move`, `export_state`/`import_state`, `position_hash`, `clock_sync`, `resign`/`agree_draw`, `set_paused`, `log_text`, `state_json()` (снимок партии для DOM), `rules_code`/`rules_summary`, `tr`/`lang`/`set_lang`. Модули `game`, `ai`, `rulecode`, `i18n`, `logging`, `traps`, `net_min` подключены через `#[path]` — общий код с desktop.
+- `docs/web/v2/index.html`, `app.css`, `app.js` — лобби, игра, сайдбар, модалки настроек/правил, чат, лог.
+- `docs/web/v2/net.js` — транспорт релея и кодирование сообщений (совместимо с `net.rs`/`net_wasm.rs`).
+- `docs/web/v2/audio.js` + `audio/` — WebAudio: `move.wav`/`capture.wav` (встроенные CC0), `twilight.mp3`, `win.wav`, `theme.wav`.
+- `docs/web/v2/pieces/` — 12 SVG из `packs/standard/pieces/` (обычные `<img>`, не вшиты в wasm).
+- `docs/web/v2/pkg/` — сгенерировано wasm-bindgen (`core.js`, `core_bg.wasm`).
+
+`tools/build_web.ps1` собирает всё за один запуск: `shatmat` (canvas) → `ai_worker` → `web_core` → wasm-bindgen в `docs/web/v2/pkg`, затем cache-busting для обеих версий (`app.css?v=`, `app.js?v=`, `pkg/core.js?v=`, wasm). `tools/check_all.py` проверяет свежесть и `pkg/shatmat_bg.wasm`, и `v2/pkg/core_bg.wasm` относительно общего ядра.
+
+**Что умеет DOM-версия:** лобби (вдвоём / с компьютером 4 уровня / по сети, выбор стороны); доска (подсветка выбора/легальных ходов/последнего хода/шаха, превращение с выбором фигуры и свободное после сумерек); часы хода/фазы, полоса и подсказка смены; сайдбар (фаза, ходы, срубленные, заметки, чат); настройки (все правила чипами/слайдерами, звук/музыка, язык), правила с кодом и копированием; 6 языков (строки ядра — из `.po`, новые строки оболочки — `EXTRA`-словарь в `app.js`); звуки/музыку (по умолчанию звук вкл 21%, музыка выкл); скачивание лога `.txt` (и в игре, и из лобби); сеть: комната/ссылка `?room=`, `?relay=`, правила хоста гостю, чат, пауза, ничья, сдача, реванш с чипом «Поменяться цветами», реконнект и сверка хеша; адаптив (@980px/560px, проверено 390×844).
+
+**Чего в DOM-версии пока нет** (отличия от canvas): «Ловушки» и мины (всегда выключены), разбор партии и листание ходов, окно журнала (только `.txt`), история логов, «Сообщить о проблеме», «Обновления», паки/шрифты с диска, LAN, зрители/рейтинг, серверная проверка ходов. Новые строки оболочки переведены на en полностью, на es/de/fr/tr — частично (остальное показывает русский текст). Анимации перетекания фигур и сумерек упрощены (CSS-подсветки/плашки). Настройки DOM-версии — в cookie `shatmat.v2` (mode, difficulty, humanSide, rules, sound, soundVol, music, musicVol, hostBlack, chatInPause, greet); язык — общий `shatmat.lang`, ID игрока — `shatmat.id`.
+
 ## Как собрать
 
 Один раз:
@@ -13,7 +41,7 @@
 
 ```
 tools/build_web.ps1        # cargo build --target wasm32 + wasm-bindgen → docs/web/pkg
-tools/serve_web.py         # локальный сервер → http://127.0.0.1:8123/
+tools/serve_web.py         # локальный сервер → http://127.0.0.1:8123/ (canvas) и /v2/ (DOM)
 ```
 
 Раздаётся как статика: `docs/web/index.html` + `docs/web/pkg/` (js + wasm).

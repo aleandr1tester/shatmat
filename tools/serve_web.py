@@ -16,7 +16,14 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-socketserver.TCPServer.allow_reuse_address = True
-with socketserver.TCPServer(("127.0.0.1", PORT), H) as s:
-    print("ShatMat web: http://127.0.0.1:%d/" % PORT, flush=True)
-    s.serve_forever()
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+    # По умолчанию backlog 5: браузер открывает пачку соединений на 32
+    # картинки доски, и лишние запросы отбиваются (часть фигур «битая»).
+    request_queue_size = 128
+
+if __name__ == "__main__":
+    with Server(("127.0.0.1", PORT), H) as s:
+        print("ShatMat web: http://127.0.0.1:%d/" % PORT, flush=True)
+        s.serve_forever()

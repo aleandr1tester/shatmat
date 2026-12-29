@@ -204,7 +204,10 @@ All of these can be replaced:
 - **Packs** — folders in `packs/`: a set of piece pictures, sounds and music.
   The settings show the choice of packs. Copy `packs/standard`, replace the
   pictures and `name=` in `pack.txt` — you get your own set.
-- **Sounds** — `sounds/`: `move`, `capture`, `twilight` (`.wav` or `.mp3`).
+- **Sounds** — built-in (default): the new move/capture recordings
+  (`sounds/builtin/`, CC0) plus synthesized twilight/win. "From the sounds
+  folder" — the old default sounds or your `move`, `capture`, `twilight`, `win`
+  (`.wav` or `.mp3`) in `sounds/`.
   **Music** — `music/`: `theme.wav` is the system theme; it ships switched off
   as `-theme.wav` — rename it to `theme.wav` and it plays first. Your own
   tracks: `1.name.mp3`, `2.name.mp3`… (files starting with `0` or `-` are off).

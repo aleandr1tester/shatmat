@@ -908,3 +908,11 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod default_state_tests {
+    #[test]
+    fn music_is_disabled_by_default() {
+        assert!(!super::enabled(), "музыка по умолчанию выключена");
+    }
+}

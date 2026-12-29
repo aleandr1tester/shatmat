@@ -36,7 +36,7 @@
 <script type="module">
   // Прогресс загрузки: wasm качаем сами (потоком), показываем % и МБ,
   // затем отдаём байты в init(). Размер подставляется tools/build_web.ps1.
-  import init from "./pkg/shatmat.js?v=1f50e6cf";
+  import init from "./pkg/shatmat.js?v=8a800e19";
   const WASM_SIZE = 8991170; // bytes; обновляется tools/build_web.ps1
   const textEl = document.getElementById("loading-text");
   const stateEl = document.getElementById("loading-state");
@@ -51,7 +51,7 @@
   (async () => {
     try {
       if (WASM_SIZE > 0) setProgress(0, WASM_SIZE);
-      const url = new URL("./pkg/shatmat_bg.wasm?v=1f50e6cf", import.meta.url);
+      const url = new URL("./pkg/shatmat_bg.wasm?v=8a800e19", import.meta.url);
       const resp = await fetch(url);
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       // Content-Length — это размер СЖАТОГО ответа (br/gzip), а reader отдаёт

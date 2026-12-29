@@ -1,8 +1,13 @@
 //! Короткие звуки игры.
 //!
-//! Папка `sounds` рядом с программой — точка замены: положите туда свои
-//! `move.wav`, `capture.wav` и `twilight.wav`, и они будут играть вместо
-//! встроенных. Если файла нет, звук синтезируется в памяти.
+//! Два источника звука:
+//! - **встроенные (по умолчанию)** — вшиты в бинарник: ход и взятие — новые
+//!   записи CC0 (`sounds/builtin/{move,capture}.wav`, JJTaynos/Freesound),
+//!   сумерки и победа синтезируются кодом (`src/sound.rs`);
+//! - **из папки `sounds`** — старые звуки по умолчанию (синтезированные) и
+//!   любые пользовательские `move`, `capture`, `twilight`, `win` (WAV/MP3):
+//!   играют, когда в настройках выбран источник «Из папки sounds» (или такой
+//!   файл подложен в папку выбранного пака).
 //!
 //! Два движка намеренно разделены:
 //! - короткие звуки (ход, взятие, победа) — через `PlaySound`, асинхронно,
@@ -10,18 +15,20 @@
 //! - сумерки — через отдельный MCI-канал, потому что звук длинный и его
 //!   нельзя обрывать коротким «тыком».
 //!
-//! Встроенные звуки синтезируются в PCM 16 бит / моно / 22,05 кГц — тот же
-//! формат, в который приводится любой пользовательский файл (включая MP3).
-//! Благодаря этому `PlaySound` играет всё одинаково и не зависит от кодеков
-//! системы.
+//! Встроенные сумерки/победа синтезируются в PCM 16 бит / моно / 22,05 кГц —
+//! тот же формат, в который приводится любой пользовательский файл (включая
+//! MP3). Благодаря этому `PlaySound` играет всё одинаково и не зависит от
+//! кодеков системы.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 /// Выключены ли эффекты. Атомарный флаг, потому что читается из потока
 /// отрисовки, а переключается из настроек.
 static ENABLED: AtomicBool = AtomicBool::new(true);
-/// Разрешено ли подхватывать пользовательские файлы из `sounds`.
-static USE_FILES: AtomicBool = AtomicBool::new(true);
+/// Разрешено ли играть файлы из `sounds` вместо встроенных звуков.
+/// По умолчанию **false** — играют встроенные (новые CC0-записи хода/взятия);
+/// «Из папки sounds» включает игрок в настройках.
+static USE_FILES: AtomicBool = AtomicBool::new(false);
 /// Громкость эффектов, проценты 0..100 (100 — как раньше).
 static VOLUME: AtomicU32 = AtomicU32::new(21);
 
@@ -141,19 +148,19 @@ use web_time::Instant;
         }
     }
 
-    /// Короткий одиночный «тык» — фигуру поставили.
+    /// Короткий одиночный «тык» — фигуру поставили (встроенная запись CC0).
     pub fn piece_move() {
-        play(MOVE_FILE, &MOVE_WAV, move_samples);
+        play(MOVE_FILE, &MOVE_WAV, builtin_move_wav);
     }
 
-    /// Низкий удар при взятии.
+    /// Низкий удар при взятии (встроенная запись CC0).
     pub fn capture() {
-        play(CAPTURE_FILE, &CAPTURE_WAV, capture_samples);
+        play(CAPTURE_FILE, &CAPTURE_WAV, builtin_capture_wav);
     }
 
     /// Короткая фанфара в конце партии.
     pub fn win() {
-        play(WIN_FILE, &WIN_WAV, win_samples);
+        play(WIN_FILE, &WIN_WAV, || wav_bytes(&win_samples()));
     }
 
     /// Долгий шум-волна при сумерках.
@@ -178,7 +185,7 @@ use web_time::Instant;
         // Сумерки играют на своём MCI-канале, а ход/взятие — через PlaySound:
         // так короткий звук не обрывает длинную музыку перехода.
         if !play_twilight_channel() {
-            play(TWILIGHT_FILE, &TWILIGHT_WAV, twilight_samples);
+            play(TWILIGHT_FILE, &TWILIGHT_WAV, || wav_bytes(&twilight_samples()));
         }
     }
 
@@ -266,7 +273,7 @@ use web_time::Instant;
     ///    как есть (вдруг это не RIFF, а что-то, что Windows понимает).
     /// 4. Ничего не вышло — играем встроенный звук, синтезированный один раз
     ///    и закэшированный в `cache`.
-    fn play(file: &str, cache: &'static OnceLock<Vec<u8>>, samples: fn() -> Vec<i16>) {
+    fn play(file: &str, cache: &'static OnceLock<Vec<u8>>, builtin: fn() -> Vec<u8>) {
         if !super::enabled() {
             return;
         }
@@ -319,8 +326,19 @@ use web_time::Instant;
                 // MP3 не декодировался — ниже сыграем встроенный звук.
             }
         }
-        let wav = cache.get_or_init(|| wav_bytes(&samples()));
+        let wav = cache.get_or_init(builtin);
         play_memory(wav);
+    }
+
+    /// Встроенные (по умолчанию) звуки хода и взятия — новые записи CC0
+    /// (JJTaynos / Freesound «Chess Pieces Move (Close)»), вшиты в бинарник.
+    /// Старые звуки по умолчанию лежат в папке `sounds/` и играют при выборе
+    /// источника «Из папки sounds».
+    fn builtin_move_wav() -> Vec<u8> {
+        include_bytes!("../sounds/builtin/move.wav").to_vec()
+    }
+    fn builtin_capture_wav() -> Vec<u8> {
+        include_bytes!("../sounds/builtin/capture.wav").to_vec()
     }
 
     /// Играет PCM прямо из памяти — без файла и без его метаданных.
@@ -497,9 +515,10 @@ use web_time::Instant;
 
     /// Создаёт папку `sounds` и недостающие стандартные файлы.
     ///
-    /// Нужна, чтобы пользователь увидел, какие файлы можно заменить:
-    /// рядом появляются `move.wav`, `capture.wav` и остальные. Существующие
-    /// файлы не трогаются — это может быть пользовательская замена.
+    /// Это **старые** звуки по умолчанию (синтезированные): они играют при
+    /// выборе источника «Из папки sounds» и служат образцом для замены.
+    /// Встроенные (новые CC0) лежат в бинарнике и не зависят от папки.
+    /// Существующие файлы не трогаются — это может быть пользовательская замена.
     pub fn prepare() {
         let dir = sounds_dir();
         let _ = std::fs::create_dir_all(&dir);
@@ -509,7 +528,8 @@ use web_time::Instant;
         write_missing(&dir, WIN_FILE, &win_samples());
     }
 
-    /// Записывает все стандартные звуки (для сборки релиза).
+    /// Записывает все стандартные звуки «из папки» (старые синтезированные,
+    /// для сборки релиза).
     ///
     /// В отличие от `prepare`, перезаписывает файлы: при сборке дистрибутива
     /// нужны именно свежие версии.
@@ -816,9 +836,11 @@ mod imp_wasm {
     use wasm_bindgen_futures::JsFuture;
 
     // 0 — ход, 1 — взятие, 2 — сумерки, 3 — победа.
+    // Встроенные (по умолчанию) звуки: ход и взятие — новые CC0-записи
+    // (sounds/builtin), сумерки и победа — синтезированные файлы из sounds/.
     const SOUNDS: [&[u8]; 4] = [
-        include_bytes!("../sounds/move.wav"),
-        include_bytes!("../sounds/capture.wav"),
+        include_bytes!("../sounds/builtin/move.wav"),
+        include_bytes!("../sounds/builtin/capture.wav"),
         include_bytes!("../sounds/twilight.mp3"),
         include_bytes!("../sounds/win.wav"),
     ];
@@ -961,3 +983,35 @@ pub fn prepare() {}
 
 #[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn write_defaults(_dir: &std::path::Path) {}
+
+#[cfg(test)]
+mod builtin_sound_tests {
+    use super::*;
+
+    #[test]
+    fn builtin_move_and_capture_are_embedded_cc0_wav() {
+        for b in [
+            include_bytes!("../sounds/builtin/move.wav").as_slice(),
+            include_bytes!("../sounds/builtin/capture.wav").as_slice(),
+        ] {
+            assert_eq!(&b[0..4], b"RIFF", "встроенный звук — WAV");
+            assert_eq!(&b[8..12], b"WAVE", "встроенный звук — WAV");
+        }
+    }
+
+    #[test]
+    fn folder_defaults_differ_from_builtin() {
+        let old = std::fs::read("sounds/move.wav").expect("sounds/move.wav в репозитории");
+        assert_ne!(
+            old.as_slice(),
+            include_bytes!("../sounds/builtin/move.wav").as_slice(),
+            "в папке — старые звуки по умолчанию, встроенные — новые CC0"
+        );
+    }
+
+    #[test]
+    fn builtin_sounds_play_by_default() {
+        assert!(!use_files(), "по умолчанию играют встроенные звуки");
+        assert!(enabled(), "звуки включены по умолчанию");
+    }
+}

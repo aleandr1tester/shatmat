@@ -9260,8 +9260,14 @@ impl App {
             Nature::Chess => "chess",
             Nature::Checkers => "checkers",
         };
+        // Версия 2 (web): музыка появилась — старые cookies с music_volume=0
+        // (заглушка) больше не глушат её по умолчанию.
+        #[cfg(target_arch = "wasm32")]
+        let ver = 2;
+        #[cfg(not(target_arch = "wasm32"))]
+        let ver = 1;
         format!(
-            "version=1
+            "version={ver}
 \
 mode={mode}
 \
@@ -9460,7 +9466,12 @@ hints_done={}
         // `no_move_loss`/`hide_switch_hint` из settings.cfg терялись).
         rules.no_move_loss = flag("no_move_loss", rules.no_move_loss);
         rules.hide_switch_hint = flag("hide_switch_hint", rules.hide_switch_hint);
-        music::set_volume(num("music_volume", music::volume() as f32) as u32);
+        // web: в прежних версиях музыка была заглушкой и music_volume=0
+        // сохранялся как «0%»; для старых настроек (version<2) ставим 12%.
+        let music_vol = num("music_volume", music::volume() as f32) as u32;
+        #[cfg(target_arch = "wasm32")]
+        let music_vol = if (num("version", 1.0) as u32) < 2 { 12 } else { music_vol };
+        music::set_volume(music_vol);
         rules.apply(&mut self.game);
         // 0.26.3: «Ловушки» убраны из игры — старые settings.cfg с go_traps=1
         // и код правил с битом 41 их не включают.
@@ -9753,8 +9764,6 @@ hints_done={}
 
         }
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
             text(
                 painter,
                 Pos2::new(x, ly),
@@ -9868,7 +9877,6 @@ hints_done={}
             }
             ly += 30.0;
 
-        }
         text(
             painter,
             Pos2::new(x, ly),

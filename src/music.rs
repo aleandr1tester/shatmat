@@ -615,65 +615,240 @@ pub use imp::{
     tick, track_count, volume,
 };
 
+// ---------------------------------------------------------------------------
+// WebAudio: фоновая музыка в браузере
+// ---------------------------------------------------------------------------
+
+/// Встроенная тема `music/-theme.wav` (синтезирована для проекта, лицензия
+/// проекта). На десктопе тема поставляется выключенной (`-theme.wav`), а в
+/// web её включает сам игрок в настройках — поэтому файл просто вшит в wasm.
+#[cfg(target_arch = "wasm32")]
+mod imp_wasm {
+    use std::cell::RefCell;
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+    use wasm_bindgen::JsCast;
+    use wasm_bindgen_futures::JsFuture;
+
+    const THEME: &[u8] = include_bytes!("../music/-theme.wav");
+
+    static ENABLED: AtomicBool = AtomicBool::new(false);
+    /// Громкость музыки, проценты 0..100 (как у MCI на десктопе).
+    static VOLUME: AtomicU32 = AtomicU32::new(12);
+
+    thread_local! {
+        static CTX: RefCell<Option<web_sys::AudioContext>> = RefCell::new(None);
+        static BUF: RefCell<Option<web_sys::AudioBuffer>> = RefCell::new(None);
+        static GAIN: RefCell<Option<web_sys::GainNode>> = RefCell::new(None);
+        static SOURCE: RefCell<Option<web_sys::AudioBufferSourceNode>> = RefCell::new(None);
+        static DECODING: RefCell<bool> = RefCell::new(false);
+    }
+
+    fn ctx() -> Option<web_sys::AudioContext> {
+        CTX.with(|c| {
+            if c.borrow().is_none() {
+                if let Ok(cx) = web_sys::AudioContext::new() {
+                    *c.borrow_mut() = Some(cx);
+                }
+            }
+            c.borrow().clone()
+        })
+    }
+
+    fn volume_level() -> f32 {
+        (VOLUME.load(Ordering::Relaxed) as f32 / 100.0).clamp(0.0, 1.0)
+    }
+
+    /// Декодирует встроенную тему один раз (асинхронно; результат — в BUF).
+    fn decode(cx: &web_sys::AudioContext) {
+        if BUF.with(|b| b.borrow().is_some()) || DECODING.with(|d| *d.borrow()) {
+            return;
+        }
+        DECODING.with(|d| *d.borrow_mut() = true);
+        let arr = js_sys::Uint8Array::from(THEME);
+        let ab = arr.buffer();
+        if let Ok(promise) = cx.decode_audio_data(&ab) {
+            wasm_bindgen_futures::spawn_local(async move {
+                if let Ok(v) = JsFuture::from(promise).await {
+                    if let Ok(buf) = v.dyn_into::<web_sys::AudioBuffer>() {
+                        BUF.with(|b| *b.borrow_mut() = Some(buf));
+                    }
+                }
+                DECODING.with(|d| *d.borrow_mut() = false);
+            });
+        } else {
+            DECODING.with(|d| *d.borrow_mut() = false);
+        }
+    }
+
+    fn stop_source() {
+        SOURCE.with(|s| {
+            if let Some(src) = s.borrow_mut().take() {
+                let _ = src.stop();
+                let _ = src.disconnect();
+            }
+        });
+    }
+
+    /// Запускает трек, если музыка включена, буфер уже декодирован и плеер
+    /// ещё не играет. Тема играет по кругу (loop), как повтор на десктопе.
+    fn start_if_ready() {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return;
+        }
+        let Some(cx) = ctx() else {
+            return;
+        };
+        let _ = cx.resume();
+        decode(&cx);
+        let Some(buf) = BUF.with(|b| b.borrow().clone()) else {
+            return;
+        };
+        if SOURCE.with(|s| s.borrow().is_some()) {
+            return;
+        }
+        let Ok(src) = cx.create_buffer_source() else {
+            return;
+        };
+        src.set_buffer(Some(&buf));
+        src.set_loop(true);
+        if let Ok(gain) = cx.create_gain() {
+            gain.gain().set_value(volume_level());
+            let _ = src.connect_with_audio_node(gain.as_ref());
+            let _ = gain.connect_with_audio_node(cx.destination().as_ref());
+            GAIN.with(|g| *g.borrow_mut() = Some(gain));
+        } else {
+            let _ = src.connect_with_audio_node(cx.destination().as_ref());
+        }
+        let _ = src.start();
+        SOURCE.with(|s| *s.borrow_mut() = Some(src));
+    }
+
+    pub fn available() -> bool {
+        true
+    }
+    pub fn enabled() -> bool {
+        ENABLED.load(Ordering::Relaxed)
+    }
+    pub fn set_enabled(on: bool) {
+        ENABLED.store(on, Ordering::Relaxed);
+        if on {
+            start_if_ready();
+        } else {
+            stop_source();
+        }
+    }
+    pub fn volume() -> u32 {
+        VOLUME.load(Ordering::Relaxed)
+    }
+    pub fn set_volume(percent: u32) {
+        VOLUME.store(percent.min(100), Ordering::Relaxed);
+        let v = volume_level();
+        GAIN.with(|g| {
+            if let Some(gain) = g.borrow().as_ref() {
+                gain.gain().set_value(v);
+            }
+        });
+    }
+    pub fn next() {}
+    /// В web один трек, он всегда играет по кругу — кнопка «повтор» активна.
+    pub fn is_repeat_one() -> bool {
+        true
+    }
+    pub fn set_repeat_one(_on: bool) {}
+    pub fn track_count() -> usize {
+        1
+    }
+    pub fn current_label() -> Option<String> {
+        if enabled() {
+            Some(crate::i18n::tr("Тема ShatMat").to_string())
+        } else {
+            None
+        }
+    }
+    pub fn set_music_root(_dir: Option<std::path::PathBuf>) {}
+    /// Вызывается каждый кадр: после первого жеста пользователя браузер
+    /// разрешает звук — будим контекст и запускаем трек, если он включён
+    /// (например, настройка сохранилась с прошлого запуска).
+    pub fn tick() {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return;
+        }
+        if let Some(cx) = ctx() {
+            if cx.state() == web_sys::AudioContextState::Suspended {
+                let _ = cx.resume();
+            } else {
+                start_if_ready();
+            }
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub use imp_wasm::{
+    available, current_label, enabled, is_repeat_one, next, set_enabled, set_music_root,
+    set_repeat_one, set_volume, tick, track_count, volume,
+};
+
 /// Корень музыки на не-Windows не используется.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn set_music_root(_dir: Option<std::path::PathBuf>) {}
 
 /// Музыки нет: на не-Windows MCI недоступен.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn available() -> bool {
     false
 }
 
 /// Музыка всегда выключена на не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn enabled() -> bool {
     false
 }
 
 /// Включение музыки ничего не делает на не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn set_enabled(_on: bool) {}
 
 
 /// Музыки нет: громкость некуда применять.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn volume() -> u32 {
     0
 }
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn set_volume(_percent: u32) {}
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn next() {}
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn is_repeat_one() -> bool {
     false
 }
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn set_repeat_one(_on: bool) {}
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn track_count() -> usize {
     0
 }
 
 /// Заглушка для не-Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn current_label() -> Option<String> {
     None
 }
 
 /// Перезапуск трека не нужен: музыки нет.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn tick() {}
 
 #[cfg(test)]

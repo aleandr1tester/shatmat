@@ -3,7 +3,7 @@
 //
 // Сообщение из главного потока: [id, difficulty, seedLo, seedHi, budgetMs, state(Uint8Array)]
 // Ответ: [id] — хода нет/ошибка; иначе [id, fx, fy, tx, ty, cx, cy, seedLo, seedHi].
-import init, { ai_move } from "./pkg/ai_worker.js?v=8b089f0c";
+import init, { ai_move } from "./pkg/ai_worker.js?v=eb3a1aba";
 
 const ready = init();
 
